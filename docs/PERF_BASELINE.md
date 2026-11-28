@@ -38,7 +38,7 @@ Regression gates:
 | Edycja wiersza     | 2,6 s   | ~0 s*  | 43 s    | ~0 s*  |
 | Scroll 0→100→0 ×10 | const   | flat   | const   | flat   |
 
-\* `editMs` zawiera 1,2 s sztucznego waita harnessu — wartość realna poniżej.
+\* Historyczne `editMs` zawiera 1,2 s sztucznego waita harnessu — nie jest to czas edycji. Aktualny harness raportuje `editHandlerMs`: czas synchronicznego handlera `excelOnRzednaChange`, bez opóźnionego odświeżenia/debounce. Tych wartości nie należy porównywać jako tego samego pomiaru ani interpretować jako pełnego czasu reakcji UI.
 
 Wniosek: DOM w ON stały (~12k z chromem strony) niezależnie od N; legacy nie do użytku przy tysiącach wierszy.
 

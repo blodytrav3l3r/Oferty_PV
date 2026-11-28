@@ -12,6 +12,7 @@ const BASE = process.env.BENCH_BASE_URL || 'http://localhost:3000';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { measureFirstRzednaHandler } = require('./excelVirtualBenchMeasure.cjs');
 const {
     chromeLaunchOptions,
     getLaunchArgs,
@@ -68,7 +69,7 @@ function buildWells(n) {
 }
 
 async function measure(frame, n) {
-    return frame.evaluate(async (count) => {
+    const result = await frame.evaluate(async (count) => {
         const out = {};
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const nodes = () => document.getElementsByTagName('*').length;
@@ -107,18 +108,12 @@ async function measure(frame, n) {
         }
         out.cycleMin = mn;
         out.cycleMax = mx;
-        // edycja pierwszego wiersza
-        const row = document.querySelector('#excel-table-container tbody tr[data-widx]');
-        const wIdx = row ? parseInt(row.getAttribute('data-widx'), 10) : -1;
-        const inp = row ? row.querySelector('input[data-field="rzednaWlazu"]') : null;
-        if (inp) inp.value = '7.7';
-        const t1 = performance.now();
-        excelOnRzednaChange(wIdx);
-        await wait(1200);
-        out.editMs = Math.round(performance.now() - t1);
-        out.ok = wells[wIdx] && wells[wIdx].rzednaWlazu === 7.7;
         return out;
     }, n);
+    const edit = await frame.evaluate(
+        `(${measureFirstRzednaHandler.toString()})(7.7)`
+    );
+    return { ...result, ...edit };
 }
 
 (async () => {
@@ -202,7 +197,7 @@ async function measure(frame, n) {
                 const r = await measure(frame, n);
                 benchRows.push({ n, mode, ...r });
                 console.log(
-                    `BENCH n=${n} ${mode} rows=${r.rows} openMs=${r.openMs} editMs=${r.editMs} ok=${r.ok}`
+                    `BENCH n=${n} ${mode} rows=${r.rows} openMs=${r.openMs} editHandlerMs=${r.editHandlerMs} ok=${r.ok}`
                 );
                 console.log(
                     `  nodesByScroll=${JSON.stringify(r.nodesByScroll)} cycleMin=${r.cycleMin} cycleMax=${r.cycleMax}`
