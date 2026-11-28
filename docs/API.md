@@ -888,7 +888,9 @@ Odpowiedź po przekroczeniu: `429` + nagłówek `Retry-After`.
 | 422    | Błąd semantyczny: nieznany typ wersji, `NON_FINITE_SCORE` w AI batch                                                                                            |
 | 429    | Rate limit (`Retry-After`); także zapis w toku (lock)                                                                                                           |
 | 500    | Wewnętrzny błąd serwera (generyczny, bez wycieku szczegółów)                                                                                                    |
-| 503    | Niedostępne: DB niegotowa (`/health/ready`), Chromium (`/health/pdf`), AI OFF, flagi                                                                            |
+| 503    | Niedostępne: chwilowa awaria weryfikacji sesji (`AUTH_UNAVAILABLE`), DB niegotowa (`/health/ready`), Chromium (`/health/pdf`), AI OFF, flagi                    |
+
+`requireAuth` zwraca `401` dla braku, wygaśnięcia lub unieważnienia sesji. Jeśli PostgreSQL chwilowo nie pozwala potwierdzić sesji albo użytkownika, zwraca generyczne `503 { error: "Uwierzytelnienie chwilowo niedostępne", code: "AUTH_UNAVAILABLE" }`. Szczegóły bazy pozostają wyłącznie w logach. Klient powinien zachować stan logowania i umożliwić ponowienie; nie może traktować `503` jak `401`.
 
 ---
 

@@ -120,6 +120,89 @@ describe('requireAuth', () => {
         expect(res.statusCode).toBe(401);
     });
 
+    it('powinien zwrócić generyczne 503, gdy nie można zweryfikować sesji w bazie', async () => {
+        mockPrisma.sessions.findUnique.mockRejectedValue(new Error('DB down: connection refused'));
+
+        const app = express();
+        app.use(cookieParser());
+        app.get('/protected', requireAuth, (_req, res) => res.json({ ok: true }));
+
+        const res = await request(app)
+            .get('/protected')
+            .set('Cookie', 'authToken=database-down-token');
+
+        expect(res.statusCode).toBe(503);
+        expect(res.body).toEqual({
+            error: 'Uwierzytelnienie chwilowo niedostępne',
+            code: 'AUTH_UNAVAILABLE'
+        });
+        expect(JSON.stringify(res.body)).not.toContain('connection refused');
+    });
+
+    it('powinien zwrócić generyczne 503, gdy baza nie może zweryfikować użytkownika', async () => {
+        mockPrisma.sessions.findUnique.mockResolvedValue({
+            token: hashToken('user-lookup-down-token'),
+            userId: 'user1',
+            createdAt: BigInt(Date.now())
+        });
+        mockPrisma.users.findUnique.mockRejectedValue(new Error('database secret message'));
+
+        const app = express();
+        app.use(cookieParser());
+        app.get('/protected', requireAuth, (_req, res) => res.json({ ok: true }));
+
+        const res = await request(app)
+            .get('/protected')
+            .set('Cookie', 'authToken=user-lookup-down-token');
+
+        expect(res.statusCode).toBe(503);
+        expect(res.body).toEqual({
+            error: 'Uwierzytelnienie chwilowo niedostępne',
+            code: 'AUTH_UNAVAILABLE'
+        });
+        expect(JSON.stringify(res.body)).not.toContain('database secret message');
+    });
+
+    it('nie używa cache użytkownika jako obejścia weryfikacji sesji podczas awarii bazy', async () => {
+        const token = 'cached-user-database-down-token';
+        mockPrisma.sessions.findUnique.mockResolvedValue({
+            token: hashToken(token),
+            userId: 'user1',
+            createdAt: BigInt(Date.now())
+        });
+        mockPrisma.users.findUnique.mockResolvedValue({
+            id: 'user1',
+            username: 'testuser',
+            password: 'hashed',
+            role: 'user',
+            firstName: 'Test',
+            lastName: 'User',
+            subUsers: null
+        });
+
+        const app = express();
+        app.use(cookieParser());
+        app.get('/protected', requireAuth, (_req, res) => res.json({ ok: true }));
+        const authenticatedRequest = () =>
+            request(app).get('/protected').set('Cookie', `authToken=${token}`);
+
+        const initialResponse = await authenticatedRequest();
+        expect(initialResponse.statusCode).toBe(200);
+
+        mockPrisma.sessions.findUnique.mockRejectedValue(new Error('database unavailable'));
+        const unavailableResponse = await authenticatedRequest();
+        expect(unavailableResponse.statusCode).toBe(503);
+
+        mockPrisma.sessions.findUnique.mockResolvedValue({
+            token: hashToken(token),
+            userId: 'user1',
+            createdAt: BigInt(Date.now())
+        });
+        const recoveredResponse = await authenticatedRequest();
+        expect(recoveredResponse.statusCode).toBe(200);
+        expect(mockPrisma.users.findUnique).toHaveBeenCalledTimes(1);
+    });
+
     it('powinien dołączyć obiekt użytkownika, gdy sesja jest prawidłowa', async () => {
         const now = BigInt(Date.now());
         mockPrisma.sessions.findUnique.mockResolvedValue({

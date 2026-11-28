@@ -146,7 +146,7 @@ export async function createSession(userId: string): Promise<string> {
 
 export interface SessionStatus {
     session: Session | null;
-    reason: SessionExpiredReason | null;
+    reason: SessionExpiredReason | 'unavailable' | null;
 }
 
 function lastActivityOf(session: { createdAt: bigint; lastActivity?: bigint | null }): number {
@@ -197,7 +197,7 @@ export async function getSessionWithStatus(token: string | undefined): Promise<S
         return { session: null, reason };
     } catch (e) {
         logger.error('Auth', 'Błąd odczytu sesji', e);
-        return { session: null, reason: null };
+        return { session: null, reason: 'unavailable' };
     }
 }
 
@@ -339,6 +339,13 @@ export async function getActiveSessionsByUser(now = Date.now()): Promise<ActiveS
  */
 const authenticatedRequests = new WeakSet<Request>();
 
+function respondAuthUnavailable(res: Response): void {
+    res.status(503).json({
+        error: 'Uwierzytelnienie chwilowo niedostępne',
+        code: 'AUTH_UNAVAILABLE'
+    });
+}
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
     if (authenticatedRequests.has(req)) return next();
     // Cookie-only: legacy shim x-auth-token usunięty (sunset) — nagłówek ignorowany.
@@ -354,6 +361,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const cached = authCacheGet(tokenHash);
     const { session, reason } = await getSessionWithStatus(token);
     if (!session) {
+        if (reason === 'unavailable') {
+            respondAuthUnavailable(res);
+            return;
+        }
         if (cached) authCacheInvalidateToken(tokenHash);
         if (reason === 'idle') {
             res.status(401).json({
@@ -397,7 +408,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         next();
     } catch (e) {
         logger.error('Auth', 'Błąd bazy danych w requireAuth', e);
-        res.status(500).json({ error: 'Błąd bazy danych' });
+        respondAuthUnavailable(res);
     }
 }
 

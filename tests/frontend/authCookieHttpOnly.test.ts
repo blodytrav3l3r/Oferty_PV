@@ -145,13 +145,13 @@ describe('wariant A: httpOnly-first (P1.4c/d)', () => {
         expect(calls).toBe(1);
     });
 
-    it('authReady() nie cache’uje błędu przejściowego (5xx) — ponawia i loguje', async () => {
+    it('authReady() nie cache’uje niedostępności auth (503) — ponawia i loguje', async () => {
         const { sandbox } = baseSandbox();
         loadAuth(sandbox);
         let calls = 0;
         sandbox.fetch = () => {
             calls += 1;
-            if (calls === 1) return Promise.resolve({ ok: false, status: 500 });
+            if (calls === 1) return Promise.resolve({ ok: false, status: 503 });
             return Promise.resolve({
                 ok: true,
                 status: 200,
