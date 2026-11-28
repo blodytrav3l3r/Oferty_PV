@@ -4,6 +4,20 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.66.1](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.66.0...v1.66.1) (2026-11-28)
+
+### Features
+
+- **telemetry:** dodaj status ai danych studni w ofercie ([d9a77c8](https://github.com/blodytrav3l3r/Oferty_PV/commit/d9a77c8f5be082ad1d27c7a711b306edc2d99429))
+
+### Bug Fixes
+
+- **auth:** report temporary session verification outages ([23873ca](https://github.com/blodytrav3l3r/Oferty_PV/commit/23873cabc5439657c86c3fec368c47d5772fcf24))
+- **security:** ogranicz status ai do listy uczenia ([67a5683](https://github.com/blodytrav3l3r/Oferty_PV/commit/67a5683f91abdae7ff7443ceaab6b2719a4edb8a))
+- **telemetry:** zabezpiecz podział danych treningowych ([96c09f0](https://github.com/blodytrav3l3r/Oferty_PV/commit/96c09f010bf86d76a03044dfa1ea8f3f5e1355ae))
+- **test:** report measured excel benchmark gains ([d6ca24d](https://github.com/blodytrav3l3r/Oferty_PV/commit/d6ca24d8bce84f903fc042ba17e78319c9f306a9))
+- **ui:** zawijaj akcje uczenia na małych ekranach ([f49c5cf](https://github.com/blodytrav3l3r/Oferty_PV/commit/f49c5cffb59cc4814cb02a15e75595a0e9bca4c0))
+
 ## [1.66.0](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.65.0...v1.66.0) (2026-11-28)
 
 ### Features
