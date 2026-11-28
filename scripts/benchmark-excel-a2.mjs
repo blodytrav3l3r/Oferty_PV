@@ -260,10 +260,10 @@ function benchDom(n) {
 console.log('=== A2 Benchmark — Map/memo/polling/DOM (baseline vs A1 4/7) ===\n');
 
 console.log('1) Map vs indexOf (tabWells 70% of N, avg per render, 10 runs)');
-for (const n of [50, 200, 1000, 5000, 10000]) {
-    const r = benchMapVsIndexOf(n);
+const mapBenchmarks = [50, 200, 1000, 5000, 10000].map((n) => ({ n, ...benchMapVsIndexOf(n) }));
+for (const r of mapBenchmarks) {
     console.log(
-        `  n=${String(n).padStart(5)}  indexOf ${r.tIdx.toFixed(2)}ms  Map ${r.tMap.toFixed(2)}ms  gain ${r.gain}%`
+        `  n=${String(r.n).padStart(5)}  indexOf ${r.tIdx.toFixed(2)}ms  Map ${r.tMap.toFixed(2)}ms  gain ${r.gain}%`
     );
 }
 console.log('\n2) Snapshot 200→500ms (per snapshot, 100 runs)');
@@ -274,8 +274,10 @@ for (const n of [1000, 5000, 10000]) {
     );
 }
 console.log('\n3) Memo _excelBuildComponentColumns (1000 calls, 3 prod)');
+let memoGain;
 try {
     const m = benchMemo();
+    memoGain = m.gain;
     console.log(
         `  no-memo ${m.tNoMemo.toFixed(1)}ms  memo ${m.tMemo.toFixed(1)}ms  gain ${m.gain}%`
     );
@@ -295,11 +297,17 @@ for (const n of [50, 200, 1000, 5000]) {
     }
 }
 console.log('\n5) Wniosek A2:');
-console.log('  - Map eliminuje O(n²) w _excelRenderTbody (84% gain przy 10k)');
-console.log('  - Memo ~95% gain przy powtarzalnym DN (800 prod → O(1))');
-console.log('  - Polling 500ms = 2× mniej CPU niż 200ms, watchdog via _excelDirty');
+const map10k = mapBenchmarks.find(({ n }) => n === 10000);
+if (map10k)
+    console.log(`  - Porównanie wyszukiwania Map przy 10k: poprawa ${map10k.gain}% w tym pomiarze`);
+if (memoGain !== undefined) {
+    console.log(`  - Budowanie kolumn z memo: poprawa ${memoGain}% w tym pomiarze`);
+}
 console.log(
-    '  - DOM 10k × ~50 col = ~500k TD nadal bottleneck — virtual B wymagane (60 fps wymaga ~50 wierszy, nie 10k)'
+    '  - Polling 500ms oznacza 2.5× mniej wybudzeń niż 200ms; to nie jest pomiar zużycia CPU'
+);
+console.log(
+    '  - Wynik DOM dotyczy generowania HTML bez layoutu i paint; wnioski o płynności wymagają pomiaru w przeglądarce'
 );
 console.log(
     '  - Real browser longtask/frame budget wymaga benchmarku w Chrome (public/benchmark-excel-a2.html) — ten skrypt to kalibracja bez layout'
