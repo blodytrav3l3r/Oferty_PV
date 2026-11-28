@@ -11,6 +11,7 @@ import { logger } from '../src/utils/logger';
 
 const store = {
     created: [] as Array<Record<string, unknown>>,
+    events: [] as Array<Record<string, unknown>>,
     logs: [] as Array<Record<string, unknown>>
 };
 
@@ -25,7 +26,23 @@ jest.mock('../src/prismaClient', () => ({
                 return data;
             }),
             findMany: jest.fn(async () => store.logs.map((l) => ({ ...l })))
-        }
+        },
+        $transaction: jest.fn(async (callback: (tx: any) => Promise<unknown>) =>
+            callback({
+                ai_telemetry_logs: {
+                    create: jest.fn(async ({ data }: any) => {
+                        store.created.push(data);
+                        return data;
+                    })
+                },
+                ai_telemetry_events: {
+                    create: jest.fn(async ({ data }: any) => {
+                        store.events.push(data);
+                        return data;
+                    })
+                }
+            })
+        )
     }
 }));
 
@@ -54,6 +71,7 @@ function createApp() {
 
 beforeEach(() => {
     store.created = [];
+    store.events = [];
     store.logs = [];
     currentUser = { id: 'u1', role: 'admin' };
     jest.clearAllMocks();
@@ -69,6 +87,11 @@ describe('telemetry POST /override', () => {
         expect(typeof res.body.id).toBe('string');
         expect(store.created).toHaveLength(1);
         expect(store.created[0]).toMatchObject({ userId: 'u1', wasModified: true });
+        expect(store.events).toHaveLength(1);
+        expect(store.events[0]).toMatchObject({
+            eventType: 'modify',
+            changeReason: 'telemetry_override'
+        });
     });
 
     it('brak overrideReason -> 400 (Zod, nie 500)', async () => {

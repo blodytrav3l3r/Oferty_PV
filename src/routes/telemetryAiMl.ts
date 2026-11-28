@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from 'express';
+import crypto from 'node:crypto';
 import { modelRegistry, type StoredModel } from '../services/ml/ModelRegistry';
 import { trainingPipeline } from '../services/ml/TrainingPipeline';
 import { selfEvaluation } from '../services/ml/SelfEvaluation';
@@ -646,8 +647,26 @@ async function applyRewardItem(
             },
             async (tx) => {
                 if (!targetId || (data.action !== 'MODIFY' && data.action !== 'REJECT')) return;
+                const labelAvailableAt = new Date().toISOString();
                 await tx.ai_telemetry_logs.update({ where: { id: targetId }, data: flags });
                 await featureExtractor.updateLabelByTelemetry(targetId, label, tx);
+                await tx.ai_telemetry_events.create({
+                    data: {
+                        id: crypto.randomUUID(),
+                        telemetryId: targetId,
+                        eventType: data.action === 'MODIFY' ? 'label_modify' : 'label_reject',
+                        userId: user?.id ?? null,
+                        wellId: data.wellId,
+                        componentId: null,
+                        previousValue: null,
+                        newValue: null,
+                        changeReason: `reward_${data.action.toLowerCase()}`,
+                        msSinceConfig: null,
+                        orderInSession: null,
+                        sequenceNo: 0,
+                        createdAt: labelAvailableAt
+                    }
+                });
             }
         );
         shouldConsumeProof = true;

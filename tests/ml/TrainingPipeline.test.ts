@@ -22,6 +22,7 @@ const mockRunUpdateMany = jest.fn<any>();
 const mockRunFindFirst = jest.fn<any>();
 const mockRunDeleteMany = jest.fn<any>().mockResolvedValue({ count: 0 });
 const mockSettingsFindUnique = jest.fn<any>();
+const mockFeatureLabels = new Map<string, { label: string; createdAt: string }>();
 
 function setEligibleFeatures(count: number): void {
     mockEligibleFeatures.mockResolvedValue(
@@ -39,8 +40,8 @@ jest.mock('../../src/prismaClient', () => ({
                     return Promise.resolve(
                         query.where.id.in.map((id: string) => ({
                             id,
-                            offerId: 'shared-offer',
-                            wellId: 'shared-well'
+                            offerId: `offer-${id}`,
+                            wellId: `well-${id}`
                         }))
                     );
                 }
@@ -58,6 +59,33 @@ jest.mock('../../src/prismaClient', () => ({
         },
         ai_transition_snapshots: {
             findMany: (...args: any[]) => mockTransitionFindMany(...args)
+        },
+        ai_telemetry_events: {
+            findMany: async (...args: any[]) => {
+                const ids: string[] = args[0]?.where?.telemetryId?.in ?? [];
+                return ids.flatMap((id) => {
+                    const feature = mockFeatureLabels.get(id);
+                    if (!feature) return [];
+                    const timestamp = new Date(
+                        Date.parse(feature.createdAt) + 3_600_000
+                    ).toISOString();
+                    const types =
+                        feature.label === 'ACCEPTED'
+                            ? ['label_accept']
+                            : feature.label === 'REJECTED'
+                              ? ['label_reject']
+                              : feature.label === 'MODIFIED'
+                                ? ['label_modify']
+                                : feature.label === 'ACCEPTED_AFTER_MODIFICATION'
+                                  ? ['label_modify', 'label_accept']
+                                  : [];
+                    return types.map((eventType) => ({
+                        telemetryId: id,
+                        eventType,
+                        createdAt: timestamp
+                    }));
+                });
+            }
         },
         aiFeature: {
             findFirst: (...args: any[]) => mockFindFirst(...args),
@@ -127,6 +155,7 @@ jest.mock('../../src/utils/logger', () => ({
 describe('FeatureExtractor', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockFeatureLabels.clear();
         mockRunUpdateMany.mockResolvedValue({ count: 0 });
         mockSettingsFindUnique.mockResolvedValue({
             key: 'ai_training_user_ids',
@@ -632,29 +661,36 @@ describe('Split 70/15/15 (ETAP 2)', () => {
         mockRunFindFirst.mockResolvedValue(null);
         mockCount.mockResolvedValue(500);
         // 250 rekordów: n < minDatasetForSplit (300) → SKIPPED przed balansem klas
-        const mixed = Array.from({ length: 250 }, (_, i) => ({
-            dn: 1000,
-            heightMm: 3000,
-            warehouse: 'KLB',
-            wellType: 'standard',
-            hasReduction: false,
-            hasPsiaBuda: false,
-            hasStyczna: false,
-            ringCount: 3,
-            connectionCount: 2,
-            transitionsAboveDennica: 1,
-            totalPrice: 2500 + i,
-            totalWeight: 5000 + i,
-            ringVariety: 1,
-            season: 'summer',
-            bottomType: 'unknown',
-            topType: 'unknown',
-            kinetaType: '',
-            dennicaHeight: 0,
-            label: i % 2 === 0 ? 'ACCEPTED' : 'REJECTED',
-            createdAt: `2026-07-${String((i % 28) + 1).padStart(2, '0')}T12:00:00Z`,
-            telemetryId: `tel-${i}`
-        }));
+        const mixed = Array.from({ length: 250 }, (_, i) => {
+            const createdAt = new Date(Date.UTC(2026, 6, 1) + i * 86400000).toISOString();
+            const label = i % 2 === 0 ? 'ACCEPTED' : 'REJECTED';
+            const feature = {
+                id: `feature-${i}`,
+                dn: 1000,
+                heightMm: 3000,
+                warehouse: 'KLB',
+                wellType: 'standard',
+                hasReduction: false,
+                hasPsiaBuda: false,
+                hasStyczna: false,
+                ringCount: 3,
+                connectionCount: 2,
+                transitionsAboveDennica: 1,
+                totalPrice: 2500 + i,
+                totalWeight: 5000 + i,
+                ringVariety: 1,
+                season: 'summer',
+                bottomType: 'unknown',
+                topType: 'unknown',
+                kinetaType: '',
+                dennicaHeight: 0,
+                label,
+                createdAt,
+                telemetryId: `tel-${i}`
+            };
+            mockFeatureLabels.set(feature.telemetryId, { label, createdAt });
+            return feature;
+        });
         mockFindMany.mockResolvedValue(mixed);
 
         const res = await trainingPipeline.run();
@@ -749,6 +785,7 @@ describe('ModelRegistry', () => {
 describe('TrainingPipeline.run() — guardy (K6)', () => {
     beforeEach(async () => {
         jest.clearAllMocks();
+        mockFeatureLabels.clear();
         mockRunUpdateMany.mockResolvedValue({ count: 0 });
         // Bramka czyta trwały stan z DB (AiTrainingRun SUCCESS), nie z RAM —
         // domyślnie: brak poprzedniego SUCCESS + 500 kwalifikujących (gate przepuszcza).
@@ -762,7 +799,8 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
     });
 
     function makeFeature(label: string, i = 0): any {
-        return {
+        const feature = {
+            id: `feature-${i}`,
             dn: 1000,
             heightMm: 3000,
             warehouse: 'KLB',
@@ -787,6 +825,8 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
             createdAt: new Date(Date.UTC(2026, 6, 1) + i * 86400000).toISOString(),
             telemetryId: `tel-${i}`
         };
+        mockFeatureLabels.set(feature.telemetryId, { label, createdAt: feature.createdAt });
+        return feature;
     }
 
     async function setupRun(): Promise<any> {
@@ -817,7 +857,7 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
         const res = await trainingPipeline.run();
 
         expect(res.trained).toBe(false);
-        expect(res.reason).toMatch(/insufficient_data/);
+        expect(res.reason).toMatch(/insufficient_labeled_samples/);
     });
 
     it('za mało NOWYCH danych (A-14) → insufficient_new_data przy force=false, bez wiersza', async () => {
@@ -910,6 +950,7 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
         const mixed = Array.from({ length: 400 }, (_, i) => {
             const f = makeFeature('ACCEPTED', i);
             f.telemetryId = i % 2 === 0 ? `tel-a-${i}` : `tel-b-${i}`;
+            mockFeatureLabels.set(f.telemetryId, { label: f.label, createdAt: f.createdAt });
             return f;
         });
         mockFindMany.mockResolvedValue([...mixed].reverse());
@@ -919,6 +960,8 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
             const ids: string[] = args?.where?.id?.in || [];
             return ids.map((id) => ({
                 id,
+                offerId: `offer-${id}`,
+                wellId: `well-${id}`,
                 userId: id.startsWith('tel-a-') ? 'userA' : 'userB',
                 trainingEligible: true
             }));
@@ -1009,8 +1052,8 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
                 },
                 groupOverlapDiagnostics: {
                     status: 'available',
-                    well: { groupsAcrossSplits: 1 },
-                    offer: { groupsAcrossSplits: 1 }
+                    well: { groupsAcrossSplits: 0 },
+                    offer: { groupsAcrossSplits: 0 }
                 },
                 solverVersion: null,
                 rulesVersion: null,
@@ -1028,29 +1071,11 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
         }
     });
 
-    it('nie blokuje treningu, gdy diagnostyczny odczyt grup nie działa', async () => {
+    it('blokuje promocję, gdy nie da się zweryfikować tożsamości próbek', async () => {
         const { trainingPipeline } = await setupRun();
         const { modelRegistry } = await import('../../src/services/ml/ModelRegistry');
         const { default: prisma } = await import('../../src/prismaClient');
         const saveSpy = jest.spyOn(modelRegistry, 'saveModel').mockResolvedValue('candidate-v');
-        const trainSpy = jest
-            .spyOn(AcceptanceModel.prototype, 'train')
-            .mockImplementation(() => {});
-        const evaluateSpy = jest.spyOn(trainingPipeline as any, 'evaluateModel').mockReturnValue({
-            accuracy: 0.8,
-            precision: 0.8,
-            recall: 0.8,
-            f1: 0.8,
-            rocAuc: 0.9,
-            prAuc: 0.85,
-            logLoss: 0.3,
-            brierScore: 0.1,
-            ece: 0.05,
-            confusion: { tp: 1, fp: 1, fn: 1, tn: 1 },
-            trainSize: 280,
-            valSize: 60,
-            testRocAuc: 0.9
-        });
         const originalTelemetryFindMany = (prisma.ai_telemetry_logs as any).findMany;
         const features = Array.from({ length: 400 }, (_, i) =>
             makeFeature(i % 2 === 0 ? 'ACCEPTED' : 'REJECTED', i)
@@ -1070,20 +1095,60 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
 
         try {
             const result = await trainingPipeline.run();
-            const lineageSnapshot = JSON.parse(saveSpy.mock.calls[0][12] as string);
 
-            expect(result.trained).toBe(true);
-            expect(lineageSnapshot.groupOverlapDiagnostics).toMatchObject({
-                status: 'unavailable',
-                reason: 'lookup_failed',
-                totalRows: 400
-            });
-            expect(evaluateSpy).toHaveBeenCalledTimes(1);
+            expect(result.trained).toBe(false);
+            expect(result.reason).toMatch(/failed_error:/);
+            expect(saveSpy).not.toHaveBeenCalled();
         } finally {
             (prisma.ai_telemetry_logs as any).findMany = originalTelemetryFindMany;
             saveSpy.mockRestore();
-            trainSpy.mockRestore();
-            evaluateSpy.mockRestore();
+        }
+    });
+
+    it('nie zmienia identyfikatora ani wersji aktywnego modelu przy braku dowodu czasu etykiety', async () => {
+        const { trainingPipeline } = await setupRun();
+        const { modelRegistry } = await import('../../src/services/ml/ModelRegistry');
+        const { default: prisma } = await import('../../src/prismaClient');
+        const activeRecord = {
+            id: 'active-model-id',
+            version: 'v-test-7',
+            weights: '[]',
+            bias: 0,
+            metrics: '{}',
+            features: '[]',
+            featureMins: '[]',
+            featureMaxs: '[]',
+            trainingRows: 300,
+            active: true,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            featureVersion: 'v7',
+            state: 'PRODUCTION',
+            seed: 42,
+            featureDistributions: null
+        };
+        mockFindFirst.mockResolvedValue(activeRecord);
+        const before = await modelRegistry.getActiveModel();
+        const activeIdentityBefore = { id: before?.id, version: before?.version };
+        const saveSpy = jest.spyOn(modelRegistry, 'saveModel').mockResolvedValue('candidate');
+        const originalEventsFindMany = (prisma.ai_telemetry_events as any).findMany;
+        const features = Array.from({ length: 400 }, (_, index) =>
+            makeFeature(index % 2 === 0 ? 'ACCEPTED' : 'REJECTED', index)
+        );
+        mockFindMany.mockResolvedValue([...features].reverse());
+        (prisma.ai_telemetry_events as any).findMany = jest.fn<any>().mockResolvedValue([]);
+
+        try {
+            const result = await trainingPipeline.run();
+            const after = await modelRegistry.getActiveModel();
+
+            expect(result.trained).toBe(false);
+            expect(result.reason).toMatch(/insufficient_verified_samples:0/);
+            expect({ id: after?.id, version: after?.version }).toEqual(activeIdentityBefore);
+            expect(saveSpy).not.toHaveBeenCalled();
+        } finally {
+            (prisma.ai_telemetry_events as any).findMany = originalEventsFindMany;
+            mockFindFirst.mockReset();
+            saveSpy.mockRestore();
         }
     });
 
@@ -1208,6 +1273,7 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
 
 describe('TrainingPipeline AiTrainingRun (ETAP 1)', () => {
     beforeEach(() => {
+        mockFeatureLabels.clear();
         jest.clearAllMocks();
         mockRunUpdateMany.mockResolvedValue({ count: 0 });
         mockSettingsFindUnique.mockResolvedValue({
@@ -1224,7 +1290,8 @@ describe('TrainingPipeline AiTrainingRun (ETAP 1)', () => {
     });
 
     function makeFeature(label: string, i = 0): any {
-        return {
+        const feature = {
+            id: `feature-${i}`,
             dn: 1000,
             heightMm: 3000,
             warehouse: 'KLB',
@@ -1244,9 +1311,11 @@ describe('TrainingPipeline AiTrainingRun (ETAP 1)', () => {
             kinetaType: '',
             dennicaHeight: 0,
             label,
-            createdAt: '2026-07-01T12:00:00Z',
+            createdAt: new Date(Date.UTC(2026, 6, 1) + i * 86400000).toISOString(),
             telemetryId: `tel-${i}`
         };
+        mockFeatureLabels.set(feature.telemetryId, { label, createdAt: feature.createdAt });
+        return feature;
     }
 
     it('run() tworzy AiTrainingRun RUNNING na start i kończy SKIPPED przy za mało danych', async () => {
@@ -1277,7 +1346,7 @@ describe('TrainingPipeline AiTrainingRun (ETAP 1)', () => {
                 data: expect.objectContaining({
                     status: 'SKIPPED',
                     finishedAt: expect.any(String),
-                    error: expect.stringContaining('insufficient_data')
+                    error: expect.stringContaining('insufficient_labeled_samples')
                 })
             })
         );

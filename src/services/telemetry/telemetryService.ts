@@ -225,15 +225,26 @@ class TelemetryService {
                 // extractAndStore policzy deriveLabel() z pełnego stanu flag
                 // (wasModified z reward + wasAccepted z ORDER_CONFIRM) i da
                 // poprawną etykietę zamiast cicho gubić ją na updateMany=0.
-                await prisma.ai_telemetry_logs.updateMany({
-                    where: { id: payload.parentConfigId, wellId: payload.wellId },
-                    data: {
-                        ...(payload.wasAccepted ? { wasAccepted: true, lastAcceptedAt: now } : {}),
-                        ...(payload.wasRejected ? { wasRejected: true, lastRejectedAt: now } : {}),
-                        ...(payload.wasModified ? { wasModified: true } : {})
-                    }
+                await prisma.$transaction(async (tx) => {
+                    const update = await tx.ai_telemetry_logs.updateMany({
+                        where: { id: payload.parentConfigId, wellId: payload.wellId },
+                        data: {
+                            ...(payload.wasAccepted
+                                ? { wasAccepted: true, lastAcceptedAt: now }
+                                : {}),
+                            ...(payload.wasRejected
+                                ? { wasRejected: true, lastRejectedAt: now }
+                                : {}),
+                            ...(payload.wasModified ? { wasModified: true } : {})
+                        }
+                    });
+                    if (update.count === 0) return;
+                    await featureExtractor.updateLabelByTelemetry(
+                        payload.parentConfigId,
+                        label,
+                        tx
+                    );
                 });
-                await featureExtractor.updateLabelByTelemetry(payload.parentConfigId, label);
             }
         } catch (labelErr) {
             const msg = labelErr instanceof Error ? labelErr.message : String(labelErr);
@@ -248,6 +259,14 @@ class TelemetryService {
     async recordConfig(
         payload: TelemetryConfigPayload,
         userId?: string
+    ): Promise<TelemetryRecordResponse> {
+        return this._recordConfig(payload, userId, false);
+    }
+
+    private async _recordConfig(
+        payload: TelemetryConfigPayload,
+        userId: string | undefined,
+        isValidatedManualAcceptance: boolean
     ): Promise<TelemetryRecordResponse> {
         const now = new Date().toISOString();
         const telemetryId = crypto.randomUUID();
@@ -309,6 +328,26 @@ class TelemetryService {
                 await tx.ai_telemetry_logs.create({
                     data: this._buildLogRow(payload, telemetryId, now, userId)
                 });
+                if (
+                    isValidatedManualAcceptance &&
+                    payload.solverSource === 'MANUAL' &&
+                    payload.wasAccepted === true &&
+                    payload.wasRejected !== true &&
+                    payload.wasModified !== true
+                ) {
+                    await tx.ai_telemetry_events.create({
+                        data: this._buildEventRow(
+                            {
+                                telemetryId,
+                                eventType: 'label_accept',
+                                wellId: payload.wellId,
+                                changeReason: 'manual_offer_acceptance'
+                            },
+                            userId,
+                            now
+                        )
+                    });
+                }
 
                 // 2. Zapis wersji historii konfiguracji (jeśli wellId znany)
                 const historyRow = this._buildHistoryRow(payload, configHistoryId, now, userId);
@@ -640,15 +679,25 @@ class TelemetryService {
                     );
                 }
                 if (eventContext) {
+                    const event: TelemetryEventInput = target
+                        ? {
+                              ...eventContext.event,
+                              telemetryId: target.id,
+                              eventType: accepted ? 'label_accept' : 'label_reject',
+                              changeReason: accepted ? 'offer_saved_user_accept' : 'offer_rejected'
+                          }
+                        : { ...eventContext.event, eventType: accepted ? 'accept' : 'reject' };
                     await tx.ai_telemetry_events.create({
-                        data: this._buildEventRow(eventContext.event, eventContext.userId, now)
+                        data: this._buildEventRow(event, eventContext.userId, now)
                     });
                 }
             });
         } catch (e) {
             const errorType = e instanceof Error ? e.name : 'UnknownError';
             logger.error('Telemetry', `Nie udało się zaktualizować acceptance (${errorType})`);
-            throw e;
+            // Pasywna telemetria nie blokuje zapisania oferty.
+            // Transakcja wycofała etykietę i zdarzenie, więc próbka nie przejdzie
+            // późniejszej weryfikacji pochodzenia w pipeline treningowym.
         }
     }
 
@@ -672,7 +721,7 @@ class TelemetryService {
                 select: { id: true }
             });
             if (existing) return { created: false as const };
-            const res = await this.recordConfig({ ...payload, wellId }, userId);
+            const res = await this._recordConfig({ ...payload, wellId }, userId, true);
             return { created: true as const, telemetryId: res.telemetryId };
         });
         if (!r.acquired) return { created: false };
@@ -840,8 +889,14 @@ class TelemetryService {
                 // Event zawsze (jak single recordEvent po acceptance).
                 eventRows.push({
                     id: crypto.randomUUID(),
-                    telemetryId: data.telemetryId || null,
-                    eventType: accepted ? 'accept' : 'reject',
+                    telemetryId: target?.id ?? null,
+                    eventType: target
+                        ? accepted
+                            ? 'label_accept'
+                            : 'label_reject'
+                        : accepted
+                          ? 'accept'
+                          : 'reject',
                     userId: userId || null,
                     wellId: data.wellId || null,
                     changeReason: accepted ? 'offer_saved_user_accept' : 'offer_rejected',

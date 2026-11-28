@@ -173,6 +173,12 @@ describe('telemetryEventSchema', () => {
         expect(r.success).toBe(false);
     });
 
+    it('odrzuca wewnętrzne typy label_* niedostępne dla klienta', () => {
+        ['label_accept', 'label_reject', 'label_modify'].forEach((eventType) => {
+            expect(telemetryEventSchema.safeParse({ eventType }).success).toBe(false);
+        });
+    });
+
     it('akceptuje well_deleted z reason unknown (§8a, pomiar bez etykietowania)', () => {
         const r = telemetryEventSchema.safeParse({
             eventType: 'well_deleted',

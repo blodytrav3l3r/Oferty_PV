@@ -13,6 +13,7 @@ type EventRow = Record<string, any>;
 
 const logs: LogRow[] = [];
 const events: EventRow[] = [];
+let failNextTransaction = false;
 
 function matchWhere(row: LogRow, where: any): boolean {
     if (!where) return true;
@@ -75,6 +76,17 @@ jest.mock('../src/prismaClient', () => ({
                 logs.push({ usageCount: 1, wasAccepted: false, wasRejected: false, ...data });
                 return data;
             }),
+            createMany: jest.fn(async ({ data }: any) => {
+                logs.push(
+                    ...data.map((row: any) => ({
+                        usageCount: 1,
+                        wasAccepted: false,
+                        wasRejected: false,
+                        ...row
+                    }))
+                );
+                return { count: data.length };
+            }),
             findFirst: jest.fn(async ({ where, orderBy }: any) => {
                 const rows = logs.filter((r) => matchWhere(r, where));
                 if (orderBy?.createdAt === 'desc')
@@ -108,6 +120,10 @@ jest.mock('../src/prismaClient', () => ({
         ai_config_history: { create: jest.fn(async ({ data }: any) => data) },
         ai_transition_snapshots: { createMany: jest.fn(async () => ({ count: 0 })) },
         $transaction: jest.fn(async (fn: any) => {
+            if (failNextTransaction) {
+                failNextTransaction = false;
+                throw new Error('synthetic telemetry transaction failure');
+            }
             if (typeof fn === 'function') {
                 const tx = {
                     ai_telemetry_logs: {
@@ -132,9 +148,23 @@ jest.mock('../src/prismaClient', () => ({
                                 ...data
                             });
                             return data;
+                        }),
+                        createMany: jest.fn(async ({ data }: any) => {
+                            logs.push(
+                                ...data.map((row: any) => ({
+                                    usageCount: 1,
+                                    wasAccepted: false,
+                                    wasRejected: false,
+                                    ...row
+                                }))
+                            );
+                            return { count: data.length };
                         })
                     },
-                    ai_config_history: { create: jest.fn(async ({ data }: any) => data) },
+                    ai_config_history: {
+                        create: jest.fn(async ({ data }: any) => data),
+                        createMany: jest.fn(async () => ({ count: 0 }))
+                    },
                     ai_transition_snapshots: {
                         createMany: jest.fn(async () => ({ count: 0 }))
                     },
@@ -182,6 +212,7 @@ describe('D-FIX-3 acceptance idempotentne', () => {
     beforeEach(() => {
         logs.length = 0;
         events.length = 0;
+        failNextTransaction = false;
         jest.clearAllMocks();
         app = buildApp();
     });
@@ -231,6 +262,33 @@ describe('D-FIX-3 acceptance idempotentne', () => {
         expect(logs.find((r) => r.id === 't1')).toEqual(
             expect.objectContaining({ wasAccepted: false, wasRejected: true, usageCount: 1 })
         );
+    });
+
+    test('błąd zapisu telemetry nie przerywa acceptance i nie utrwala częściowej etykiety', async () => {
+        logs.push({
+            id: 't-failed-telemetry',
+            wellId: 'w-failed-telemetry',
+            wasAccepted: false,
+            wasRejected: false,
+            usageCount: 0,
+            createdAt: '2026-01-01'
+        });
+        failNextTransaction = true;
+
+        await expect(
+            telemetryService.recordAcceptance('t-failed-telemetry', true, 'w-failed-telemetry', {
+                event: {
+                    eventType: 'accept',
+                    telemetryId: 't-failed-telemetry',
+                    wellId: 'w-failed-telemetry'
+                }
+            })
+        ).resolves.toBeUndefined();
+
+        expect(logs.find((row) => row.id === 't-failed-telemetry')).toEqual(
+            expect.objectContaining({ wasAccepted: false, wasRejected: false, usageCount: 0 })
+        );
+        expect(events).toHaveLength(0);
     });
 
     test('akceptacja wiąże istniejącą telemetrię z ofertą, jeśli nie miała powiązania', async () => {
@@ -312,8 +370,48 @@ describe('D-FIX-3 acceptance idempotentne', () => {
         // BEZ fixa (check-then-act poza lockiem): 2 wiersze. Z fixem: 1.
         expect(manualRows).toHaveLength(1);
         expect(manualRows[0].usageCount).toBe(1);
-        // Oba requesty zaobserwowane jako eventy (log requestów, nie stanu).
-        expect(events.filter((e) => e.wellId === 'w2')).toHaveLength(2);
+        // Zwykłe eventy requestów nie są dowodem; MANUAL capture zapisuje
+        // jeden wewnętrzny label event pod dokładnym ID nowej telemetrii.
+        expect(events.filter((e) => e.wellId === 'w2' && e.eventType === 'accept')).toHaveLength(1);
+        expect(
+            events.filter(
+                (e) => e.telemetryId === manualRows[0].id && e.eventType === 'label_accept'
+            )
+        ).toHaveLength(2);
+    });
+
+    test('publiczny config z flagą wasAccepted nie tworzy zaufanego label eventu', async () => {
+        const response = await request(app).post('/api/telemetry/ai/config').send({
+            solverSource: 'MANUAL',
+            wasAccepted: true,
+            wasRejected: false,
+            wasModified: false,
+            wellId: 'config-forged-label'
+        });
+
+        expect(response.status).toBe(200);
+        expect(logs.find((row) => row.wellId === 'config-forged-label')?.wasAccepted).toBe(true);
+        expect(events.filter((event) => event.eventType.startsWith('label_'))).toHaveLength(0);
+
+        const batchResponse = await request(app)
+            .post('/api/telemetry/ai/config-batch')
+            .send({
+                items: [
+                    {
+                        solverSource: 'MANUAL',
+                        wasAccepted: true,
+                        wasRejected: false,
+                        wasModified: false,
+                        wellId: 'batch-config-forged-label'
+                    }
+                ]
+            });
+
+        expect(batchResponse.status).toBe(200);
+        expect(logs.find((row) => row.wellId === 'batch-config-forged-label')?.wasAccepted).toBe(
+            true
+        );
+        expect(events.filter((event) => event.eventType.startsWith('label_'))).toHaveLength(0);
     });
 
     test('accept bez wellId i bez rekordu: 200, brak crashu, brak wierszy', async () => {

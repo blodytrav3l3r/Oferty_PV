@@ -47,6 +47,11 @@ import {
     type TrainingGroupDiagnostics,
     type TrainingGroupRow
 } from './trainingGroupDiagnostics';
+import {
+    resolveLabelAvailableAt,
+    splitChronologicalGroups,
+    type TemporalTrainingSample
+} from './temporalGroupSplit';
 import { getVersion } from '../../version';
 import {
     countEligibleNewFeatures,
@@ -80,7 +85,7 @@ export const TRAINING_HYPERPARAMETERS = {
     epochs: 5000,
     l2Lambda: 0.01,
     forgettingLambda: 0.01,
-    splitPolicyVersion: 'chronological-70-15-15-v1',
+    splitPolicyVersion: 'chronological-trusted-label-events-offer-well-purged-70-15-15-v3',
     preprocessingVersion: 'train-only-minmax-v1'
 } as const;
 
@@ -103,6 +108,19 @@ export interface TrainingGateStatus {
         finishedAt: string | null;
     } | null;
     running: boolean;
+}
+
+interface TrainingRecord extends TemporalTrainingSample {
+    telemetryId: string | null;
+    createdAt: string;
+    hasTelemetry: boolean;
+}
+
+interface TrainingExample {
+    sampleId: string;
+    vec: number[];
+    label: number;
+    weight: number;
 }
 
 /**
@@ -680,24 +698,64 @@ export class TrainingPipeline {
             }
             features.reverse();
 
-            if (features.length < ML_CONFIG.minFeatureCountForTraining) {
-                logger.info(
-                    'TrainingPipeline',
-                    `Za mało danych: ${features.length} < ${ML_CONFIG.minFeatureCountForTraining}`
-                );
-                return finish(TRAINING_STATUS.SKIPPED, `insufficient_data:${features.length}`);
-            }
-
             const { examples, dim, records } = await this.loadTrainingExamples(features);
-
-            // ===== Split raw features 70/15/15 chronologiczny =====
-            // TRAIN (najstarsze) → VALIDATION → TEST (najnowsze).
-            const n = examples.length;
-            const trainIdx = Math.floor(n * 0.7);
-            const valIdx = Math.floor(n * 0.85);
-            const trainExamples = examples.slice(0, trainIdx);
-            const valExamples = examples.slice(trainIdx, valIdx);
-            const testExamples = examples.slice(valIdx);
+            if (examples.length === 0) {
+                return finish(
+                    TRAINING_STATUS.SKIPPED,
+                    `insufficient_labeled_samples:0;unlabeled_samples=${features.length}`
+                );
+            }
+            const split = splitChronologicalGroups(records);
+            if (split.status === 'skipped') {
+                return finish(TRAINING_STATUS.SKIPPED, split.reason);
+            }
+            const examplesById = new Map(examples.map((example) => [example.sampleId, example]));
+            const selectExamples = (rows: readonly TemporalTrainingSample[]) =>
+                rows.flatMap((row) => {
+                    const example = examplesById.get(row.sampleId);
+                    return example
+                        ? [{ vec: example.vec, label: example.label, weight: example.weight }]
+                        : [];
+                });
+            const trainExamples = selectExamples(split.train);
+            const valExamples = selectExamples(split.validation);
+            const testExamples = selectExamples(split.test);
+            const n = trainExamples.length + valExamples.length + testExamples.length;
+            if (n < ML_CONFIG.minFeatureCountForTraining) {
+                return finish(
+                    TRAINING_STATUS.SKIPPED,
+                    `insufficient_verified_samples:${n};missing_label_time=${split.diagnostics.excludedMissingLabelTime};invalid_group_identity=${split.diagnostics.excludedInvalidGroupIdentity};purged_groups=${split.diagnostics.purgedGroups};purged_samples=${split.diagnostics.purgedSamples}`
+                );
+            }
+            const testPositive = testExamples.filter((example) => example.label === 1).length;
+            const testNegative = testExamples.length - testPositive;
+            const guardFail =
+                n < ML_CONFIG.minDatasetForSplit ||
+                trainExamples.length < ML_CONFIG.minTrain ||
+                valExamples.length < ML_CONFIG.minVal ||
+                testExamples.length < ML_CONFIG.minTest ||
+                testPositive < ML_CONFIG.minTestPositive ||
+                testNegative < ML_CONFIG.minTestNegative;
+            if (guardFail) {
+                return finish(
+                    TRAINING_STATUS.SKIPPED,
+                    `split_guard:dataset=${n},train=${trainExamples.length},val=${valExamples.length},test=${testExamples.length},testPos=${testPositive},testNeg=${testNegative};missing_label_time=${split.diagnostics.excludedMissingLabelTime};invalid_group_identity=${split.diagnostics.excludedInvalidGroupIdentity};purged_samples=${split.diagnostics.purgedSamples}`
+                );
+            }
+            const groupOverlapDiagnostics = this.loadTrainingGroupDiagnostics(records, split);
+            if (
+                groupOverlapDiagnostics.status !== 'available' ||
+                groupOverlapDiagnostics.well.groupsAcrossSplits > 0 ||
+                groupOverlapDiagnostics.offer.groupsAcrossSplits > 0 ||
+                groupOverlapDiagnostics.well.pairwiseOverlap.trainValidation > 0 ||
+                groupOverlapDiagnostics.well.pairwiseOverlap.trainTest > 0 ||
+                groupOverlapDiagnostics.well.pairwiseOverlap.validationTest > 0 ||
+                groupOverlapDiagnostics.offer.pairwiseOverlap.trainValidation > 0 ||
+                groupOverlapDiagnostics.offer.pairwiseOverlap.trainTest > 0 ||
+                groupOverlapDiagnostics.offer.pairwiseOverlap.validationTest > 0
+            ) {
+                return finish(TRAINING_STATUS.SKIPPED, 'group_integrity_failed');
+            }
             const { mins, maxs } = fitMinMax(
                 trainExamples.map((example) => example.vec),
                 FEATURE_NAMES.length
@@ -711,30 +769,6 @@ export class TrainingPipeline {
             valSize = valSet.length;
             testSize = testSet.length;
             datasetSize = n;
-
-            const testPositive = testSet.filter((ex) => ex.label === 1).length;
-            const testNegative = testSet.length - testPositive;
-            const guardFail =
-                n < ML_CONFIG.minDatasetForSplit ||
-                trainSize < ML_CONFIG.minTrain ||
-                valSize < ML_CONFIG.minVal ||
-                testSize < ML_CONFIG.minTest ||
-                testPositive < ML_CONFIG.minTestPositive ||
-                testNegative < ML_CONFIG.minTestNegative;
-            if (guardFail) {
-                logger.info(
-                    'TrainingPipeline',
-                    `Guard rozmiaru nie przeszedł (n=${n}, train=${trainSize}, val=${valSize}, test=${testSize}, testPos=${testPositive}, testNeg=${testNegative}) — SKIPPED`
-                );
-                return finish(
-                    TRAINING_STATUS.SKIPPED,
-                    `split_guard:dataset=${n},train=${trainSize},val=${valSize},test=${testSize},testPos=${testPositive},testNeg=${testNegative}`
-                );
-            }
-
-            const groupOverlapDiagnostics = await measureStage('groupOverlapDiagnostics', () =>
-                this.loadTrainingGroupDiagnostics(records, trainIdx, valIdx)
-            );
 
             // Fingerprint bazuje na dokładnych znormalizowanych wektorach,
             // efektywnych wagach i przypisaniu do splitu; nie zawiera ID użytkownika ani rekordu.
@@ -756,8 +790,8 @@ export class TrainingPipeline {
                     splitPolicyVersion
                 );
                 fingerprint = fingerprints.datasetFingerprint;
-                datasetStartAt = records[0].createdAt;
-                datasetEndAt = records[records.length - 1].createdAt;
+                datasetStartAt = split.train[0]?.labelAvailableAt ?? null;
+                datasetEndAt = split.test[split.test.length - 1]?.labelAvailableAt ?? null;
                 const trainingConfig: TrainingLineageSnapshot['trainingConfig'] = {
                     ...TRAINING_HYPERPARAMETERS,
                     maxTrainingDurationMs: ML_CONFIG.maxTrainingDurationMs,
@@ -1135,15 +1169,36 @@ export class TrainingPipeline {
     private async loadTrainingExamples(
         features: Awaited<ReturnType<typeof prisma.aiFeature.findMany>>
     ): Promise<{
-        examples: Array<{ vec: number[]; label: number; weight: number }>;
+        examples: TrainingExample[];
         dim: number;
-        records: Array<{ telemetryId: string | null; createdAt: string }>;
+        records: TrainingRecord[];
     }> {
         // Cechy przejść: agregaty z ai_transition_snapshots (configId == telemetryId).
         const transIds = features.map((f) => f.telemetryId).filter(Boolean) as string[];
-        const transRows = await prisma.ai_transition_snapshots.findMany({
-            where: transIds.length > 0 ? { configId: { in: transIds } } : { configId: { in: [''] } }
-        });
+        const telemetryIds = [...new Set(transIds)];
+        const [transRows, telemetryRows, feedbackEvents] = await Promise.all([
+            prisma.ai_transition_snapshots.findMany({
+                where:
+                    telemetryIds.length > 0
+                        ? { configId: { in: telemetryIds } }
+                        : { configId: { in: [''] } }
+            }),
+            telemetryIds.length > 0
+                ? prisma.ai_telemetry_logs.findMany({
+                      where: { id: { in: telemetryIds } },
+                      select: { id: true, offerId: true, wellId: true }
+                  })
+                : [],
+            telemetryIds.length > 0
+                ? prisma.ai_telemetry_events.findMany({
+                      where: {
+                          telemetryId: { in: telemetryIds },
+                          eventType: { in: ['label_accept', 'label_reject', 'label_modify'] }
+                      },
+                      select: { telemetryId: true, eventType: true, createdAt: true }
+                  })
+                : []
+        ]);
         const groups = new Map<string, Array<(typeof transRows)[number]>>();
         for (const row of transRows) {
             if (!row.configId) continue;
@@ -1156,99 +1211,102 @@ export class TrainingPipeline {
             const agg = aggregateTransitionFeatures(group);
             if (agg) transAggByConfig.set(configId, agg);
         }
-        const examples = features
+        const telemetryById = new Map(telemetryRows.map((row) => [row.id, row]));
+        const eventsByTelemetry = new Map<
+            string,
+            Array<{ eventType: string; createdAt: string | null }>
+        >();
+        for (const event of feedbackEvents) {
+            if (!event.telemetryId) continue;
+            const linkedEvents = eventsByTelemetry.get(event.telemetryId) ?? [];
+            eventsByTelemetry.set(event.telemetryId, [
+                ...linkedEvents,
+                { eventType: event.eventType, createdAt: event.createdAt }
+            ]);
+        }
+        const labeledFeatures = features
             // NO_FEEDBACK (brak jakiegokolwiek sygnału użytkownika) nie niesie
             // informacji — wrzucenie go do klasy negatywnej zanieczyściłoby model.
-            .filter((f) => f.label !== 'NO_FEEDBACK')
-            .map((f) => {
-                const raw: Record<string, unknown> = {
-                    dn: f.dn,
-                    heightMm: f.heightMm,
-                    warehouse: f.warehouse,
-                    wellType: f.wellType,
-                    hasReduction: f.hasReduction,
-                    hasPsiaBuda: f.hasPsiaBuda,
-                    hasStyczna: f.hasStyczna,
-                    ringCount: f.ringCount,
-                    connectionCount: f.connectionCount,
-                    transitionsAboveDennica: f.transitionsAboveDennica,
-                    totalPrice: f.totalPrice,
-                    totalWeight: f.totalWeight,
-                    ringVariety: f.ringVariety,
-                    season: f.season,
-                    bottomType: f.bottomType,
-                    topType: f.topType,
-                    kinetaType: f.kinetaType,
-                    dennicaHeight: f.dennicaHeight
-                };
-                const agg = f.telemetryId ? transAggByConfig.get(f.telemetryId) : undefined;
-                if (agg) Object.assign(raw, agg);
-                const createdAt = new Date(f.createdAt);
-                const ageDays = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24);
-                return {
-                    vec: oneHotEncode(raw),
-                    label:
-                        f.label === 'ACCEPTED' || f.label === 'ACCEPTED_AFTER_MODIFICATION' ? 1 : 0,
-                    ageDays,
-                    featureLabel: f.label
-                };
-            });
+            .filter((feature) => feature.label !== 'NO_FEEDBACK');
+        const records: TrainingRecord[] = labeledFeatures.map((feature) => {
+            const telemetry = feature.telemetryId
+                ? telemetryById.get(feature.telemetryId)
+                : undefined;
+            return {
+                sampleId: feature.id,
+                telemetryId: feature.telemetryId,
+                createdAt: feature.createdAt,
+                offerId: telemetry?.offerId ?? null,
+                wellId: telemetry?.wellId ?? null,
+                hasTelemetry: Boolean(telemetry),
+                labelAvailableAt: resolveLabelAvailableAt(
+                    feature.label,
+                    feature.telemetryId ? (eventsByTelemetry.get(feature.telemetryId) ?? []) : []
+                )
+            };
+        });
+        const examples = labeledFeatures.map((f, index) => {
+            const raw: Record<string, unknown> = {
+                dn: f.dn,
+                heightMm: f.heightMm,
+                warehouse: f.warehouse,
+                wellType: f.wellType,
+                hasReduction: f.hasReduction,
+                hasPsiaBuda: f.hasPsiaBuda,
+                hasStyczna: f.hasStyczna,
+                ringCount: f.ringCount,
+                connectionCount: f.connectionCount,
+                transitionsAboveDennica: f.transitionsAboveDennica,
+                totalPrice: f.totalPrice,
+                totalWeight: f.totalWeight,
+                ringVariety: f.ringVariety,
+                season: f.season,
+                bottomType: f.bottomType,
+                topType: f.topType,
+                kinetaType: f.kinetaType,
+                dennicaHeight: f.dennicaHeight
+            };
+            const agg = f.telemetryId ? transAggByConfig.get(f.telemetryId) : undefined;
+            if (agg) Object.assign(raw, agg);
+            const createdAt = new Date(f.createdAt);
+            const ageDays = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24);
+            return {
+                sampleId: records[index].sampleId,
+                vec: oneHotEncode(raw),
+                label: f.label === 'ACCEPTED' || f.label === 'ACCEPTED_AFTER_MODIFICATION' ? 1 : 0,
+                ageDays,
+                featureLabel: f.label
+            };
+        });
 
         const dim = FEATURE_NAMES.length;
         const trainingExamples = examples.map((ex) => ({
+            sampleId: ex.sampleId,
             vec: ex.vec,
             label: ex.label,
             weight:
                 applyForgetting(ex.ageDays) * labelToTrainingWeight(ex.featureLabel as FeatureLabel)
         }));
 
-        const records = features
-            .filter((f) => f.label !== 'NO_FEEDBACK')
-            .map((f) => ({
-                telemetryId: f.telemetryId,
-                createdAt: f.createdAt
-            }));
-
         return { examples: trainingExamples, dim, records };
     }
 
-    private async loadTrainingGroupDiagnostics(
-        records: readonly { telemetryId: string | null }[],
-        trainIdx: number,
-        valIdx: number
-    ): Promise<TrainingGroupDiagnostics> {
-        const telemetryIds = [
-            ...new Set(
-                records
-                    .map((record) => record.telemetryId)
-                    .filter((id): id is string => Boolean(id))
-            )
+    private loadTrainingGroupDiagnostics(
+        records: readonly TrainingRecord[],
+        split: Exclude<
+            ReturnType<typeof splitChronologicalGroups<TrainingRecord>>,
+            { status: 'skipped' }
+        >
+    ): TrainingGroupDiagnostics {
+        const diagnosticRows: TrainingGroupRow[] = [
+            ...split.train.map((record) => ({ ...record, split: 'train' as const })),
+            ...split.validation.map((record) => ({ ...record, split: 'validation' as const })),
+            ...split.test.map((record) => ({ ...record, split: 'test' as const }))
         ];
-        if (telemetryIds.length === 0) {
-            return unavailableTrainingGroupDiagnostics(records.length, 'no_telemetry_links');
+        if (diagnosticRows.length === 0) {
+            return unavailableTrainingGroupDiagnostics(records.length, 'no_examples');
         }
-
-        try {
-            const telemetryRows = await prisma.ai_telemetry_logs.findMany({
-                where: { id: { in: telemetryIds } },
-                select: { id: true, offerId: true, wellId: true }
-            });
-            const telemetryById = new Map(telemetryRows.map((row) => [row.id, row]));
-            const diagnosticRows: TrainingGroupRow[] = records.map((record, index) => {
-                const telemetry = record.telemetryId
-                    ? telemetryById.get(record.telemetryId)
-                    : undefined;
-                return {
-                    split: index < trainIdx ? 'train' : index < valIdx ? 'validation' : 'test',
-                    hasTelemetry: Boolean(telemetry),
-                    offerId: telemetry?.offerId ?? null,
-                    wellId: telemetry?.wellId ?? null
-                };
-            });
-            return computeTrainingGroupDiagnostics(diagnosticRows);
-        } catch {
-            return unavailableTrainingGroupDiagnostics(records.length, 'lookup_failed');
-        }
+        return computeTrainingGroupDiagnostics(diagnosticRows);
     }
 
     private evaluateModel(

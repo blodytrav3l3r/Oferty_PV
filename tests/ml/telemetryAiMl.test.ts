@@ -207,9 +207,11 @@ jest.mock('../../src/services/ml/RewardCalculator', () => ({
 const mockUpdateLabelByTelemetry = jest.fn<any>().mockResolvedValue(undefined);
 const mockRewardTelemetryUpdate = jest.fn<any>().mockResolvedValue({ id: 'updated' });
 const mockRewardFeatureUpdate = jest.fn<any>().mockResolvedValue({ count: 1 });
+const mockRewardEventCreate = jest.fn<any>().mockResolvedValue({ id: 'feedback-event' });
 const mockRewardTransaction = {
     ai_telemetry_logs: { update: (...args: any[]) => mockRewardTelemetryUpdate(...args) },
-    aiFeature: { updateMany: (...args: any[]) => mockRewardFeatureUpdate(...args) }
+    aiFeature: { updateMany: (...args: any[]) => mockRewardFeatureUpdate(...args) },
+    ai_telemetry_events: { create: (...args: any[]) => mockRewardEventCreate(...args) }
 };
 
 async function applyRewardTransaction(_event: unknown, onApplied?: (tx: unknown) => Promise<void>) {
@@ -1132,6 +1134,13 @@ describe('POST /api/telemetry/ai/reward', () => {
             'MODIFIED',
             mockRewardTransaction
         );
+        expect(mockRewardEventCreate).toHaveBeenCalledWith({
+            data: expect.objectContaining({
+                telemetryId: 'latest-log',
+                eventType: 'label_modify',
+                wellId: 'well-1'
+            })
+        });
         expect(mockRecordPredictionResult).toHaveBeenCalledWith(0, 0.8, 'model-v1');
     });
 

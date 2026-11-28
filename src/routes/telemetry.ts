@@ -23,16 +23,37 @@ router.post(
             const userId = authReq.user?.id;
 
             const id = crypto.randomUUID();
+            const createdAt = new Date().toISOString();
 
-            await prisma.ai_telemetry_logs.create({
-                data: {
-                    id,
-                    userId: userId || '',
-                    original_auto_config: JSON.stringify(originalConfig),
-                    final_user_config: JSON.stringify(finalConfig),
-                    override_reason: overrideReason,
-                    wasModified: true
-                }
+            await prisma.$transaction(async (tx) => {
+                await tx.ai_telemetry_logs.create({
+                    data: {
+                        id,
+                        userId: userId || '',
+                        original_auto_config: JSON.stringify(originalConfig),
+                        final_user_config: JSON.stringify(finalConfig),
+                        override_reason: overrideReason,
+                        wasModified: true,
+                        createdAt
+                    }
+                });
+                await tx.ai_telemetry_events.create({
+                    data: {
+                        id: crypto.randomUUID(),
+                        telemetryId: id,
+                        eventType: 'modify',
+                        userId: userId ?? null,
+                        wellId: null,
+                        componentId: null,
+                        previousValue: null,
+                        newValue: null,
+                        changeReason: 'telemetry_override',
+                        msSinceConfig: null,
+                        orderInSession: null,
+                        sequenceNo: 0,
+                        createdAt
+                    }
+                });
             });
 
             return res.json({ success: true, id });

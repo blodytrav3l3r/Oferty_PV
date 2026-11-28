@@ -43,6 +43,7 @@ const mockLogsCreateMany = jest.fn<any>().mockResolvedValue({ count: 1 });
 const mockHistoryCreateMany = jest.fn<any>().mockResolvedValue({ count: 1 });
 const mockTransitionsCreateMany = jest.fn<any>().mockResolvedValue({ count: 0 });
 const mockLogsCreate = jest.fn<any>().mockResolvedValue({});
+const mockEventsCreate = jest.fn<any>().mockResolvedValue({});
 const mockHistoryCreate = jest.fn<any>().mockResolvedValue({});
 const mockTransaction = jest.fn<any>().mockImplementation(async (fn: any) =>
     fn({
@@ -53,6 +54,7 @@ const mockTransaction = jest.fn<any>().mockImplementation(async (fn: any) =>
             createMany: (...args: any[]) => (mockLogsCreateMany as any)(...args)
         },
         ai_telemetry_events: {
+            create: (...args: any[]) => (mockEventsCreate as any)(...args),
             createMany: (...args: any[]) => (mockEventsCreateMany as any)(...args)
         },
         ai_config_history: {
@@ -195,7 +197,7 @@ describe('POST /api/telemetry/ai/acceptance-batch', () => {
         );
     });
 
-    it('brak rekordu + snapshot → MANUAL capture przez recordConfigs', async () => {
+    it('brak rekordu + snapshot → MANUAL capture z zaufanym zdarzeniem acceptance', async () => {
         const res = await request(app)
             .post('/api/telemetry/ai/acceptance-batch')
             .send({ items: [item('t9', 'w9')] });
@@ -208,6 +210,14 @@ describe('POST /api/telemetry/ai/acceptance-batch', () => {
         const row = (mockLogsCreate.mock.calls[0][0] as any).data;
         expect(row.solverSource).toBe('MANUAL');
         expect(row.wellId).toBe('w9');
+        expect(mockEventsCreate).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    eventType: 'label_accept',
+                    changeReason: 'manual_offer_acceptance'
+                })
+            })
+        );
     });
 
     it('51 itemów → 400; pusto → 400', async () => {

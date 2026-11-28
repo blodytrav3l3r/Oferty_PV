@@ -158,7 +158,7 @@ describe('POST /api/telemetry/ai/config-batch', () => {
         expect((mockLogsCreateMany.mock.calls[0][0] as any).data).toHaveLength(1);
     });
 
-    it('parentConfigId propaguje etykietę (updateLabelByTelemetry)', async () => {
+    it('parentConfigId z klienta nie tworzy zaufanej etykiety treningowej', async () => {
         const res = await request(app)
             .post('/api/telemetry/ai/config-batch')
             .send({
@@ -173,6 +173,6 @@ describe('POST /api/telemetry/ai/config-batch', () => {
             });
         expect(res.status).toBe(200);
         expect(res.body.created).toHaveLength(1);
-        expect(mockUpdateLabel).toHaveBeenCalledWith('par-1', 'MODIFIED');
+        expect(mockUpdateLabel).not.toHaveBeenCalled();
     });
 });

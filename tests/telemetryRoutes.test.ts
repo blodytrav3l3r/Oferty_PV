@@ -88,6 +88,12 @@ describe('telemetryRoutes E2E - schema walidacja', () => {
         expect(telemetryEventSchema.safeParse({ eventType: 'hack' }).success).toBe(false);
     });
 
+    it('nie dopuszcza wewnętrznych typów zdarzeń potwierdzających etykietę', () => {
+        ['label_accept', 'label_reject', 'label_modify'].forEach((eventType) => {
+            expect(telemetryEventSchema.safeParse({ eventType }).success).toBe(false);
+        });
+    });
+
     it('akceptuje version schema dla wszystkich typów', () => {
         ['solver', 'rules', 'ai', 'embedding'].forEach((t) => {
             expect(
@@ -359,7 +365,7 @@ describe('Reward feedback transaction — PostgreSQL', () => {
             ).toEqual(expect.objectContaining({ wasAccepted: false, wasRejected: true }));
             expect(await prisma.ai_telemetry_events.findMany({ where: { telemetryId } })).toEqual([
                 expect.objectContaining({
-                    eventType: 'reject',
+                    eventType: 'label_reject',
                     userId,
                     wellId,
                     changeReason: 'offer_rejected'
@@ -428,6 +434,37 @@ describe('Reward feedback transaction — PostgreSQL', () => {
         } finally {
             await prisma.ai_telemetry_events.deleteMany({ where: { telemetryId } });
             await prisma.aiFeature.deleteMany({ where: { id: featureId } });
+            await prisma.ai_telemetry_logs.deleteMany({ where: { id: telemetryId } });
+        }
+    });
+
+    it('wiąże event legacy acceptance z rozpoznanym UUID rekordu telemetrii', async () => {
+        const suffix = crypto.randomUUID();
+        const telemetryId = `acceptance-legacy-link-${suffix}`;
+        const wellId = `acceptance-legacy-well-${suffix}`;
+        await prisma.ai_telemetry_logs.create({ data: { id: telemetryId, wellId } });
+
+        try {
+            await telemetryService.recordAcceptance(wellId, false, wellId, {
+                event: {
+                    eventType: 'reject',
+                    telemetryId: wellId,
+                    wellId,
+                    changeReason: 'offer_rejected'
+                }
+            });
+
+            const linkedEvents = await prisma.ai_telemetry_events.findMany({
+                where: { telemetryId }
+            });
+            expect(linkedEvents).toEqual([
+                expect.objectContaining({ telemetryId, eventType: 'label_reject' })
+            ]);
+            expect(await prisma.ai_telemetry_events.count({ where: { telemetryId: wellId } })).toBe(
+                0
+            );
+        } finally {
+            await prisma.ai_telemetry_events.deleteMany({ where: { telemetryId } });
             await prisma.ai_telemetry_logs.deleteMany({ where: { id: telemetryId } });
         }
     });
@@ -699,7 +736,7 @@ describe('telemetryService - deduplikacja AUTO_JS', () => {
         expect(row?.trainingEligible).toBe(false);
     });
 
-    it('recordConfig z parentConfigId propaguje etykiete i flagi na sugestie (G3)', async () => {
+    it('recordConfig propaguje etykiete, ale nie tworzy zaufanego dowodu feedbacku', async () => {
         // 1. Sugestia AUTO (rekord bazowy)
         const sugg = await telemetryService.recordConfig(
             qualityPayload({ solverSource: 'AUTO_JS', wellId: QUALITY_PREFIX + '-g3' })
@@ -721,6 +758,11 @@ describe('telemetryService - deduplikacja AUTO_JS', () => {
         });
         expect(suggRow?.wasAccepted).toBe(true);
         expect(suggRow?.wasModified).toBe(true);
+        const linkedFeedback = await prisma.ai_telemetry_events.findMany({
+            where: { telemetryId: sugg.telemetryId },
+            select: { telemetryId: true, eventType: true }
+        });
+        expect(linkedFeedback).toEqual([]);
     });
 });
 
