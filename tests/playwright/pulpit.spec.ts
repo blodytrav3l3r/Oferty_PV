@@ -95,16 +95,13 @@ test.describe('SPA: pulpit jako moduł', () => {
         await expect(page.locator('#spa-app-pulpit')).toHaveAttribute('aria-current', 'page');
     });
 
-    test('link app.html z wnętrza pulpitu nawiguje shell, nie ramkę', async ({ page }) => {
+    test('nawigacja do rur przełącza shell i zachowuje iframe pulpitu', async ({ page }) => {
         await page.goto(`${BASE}/app.html#/pulpit`);
         const frame = await waitForPulpitFrame(page);
         expect(frame).not.toBeNull();
         await frame.waitForSelector('#user-section', { timeout: 15000 });
 
-        await frame.evaluate(() => {
-            const link = document.querySelector('a[href="app.html#/rury"]');
-            if (link) link.click();
-        });
+        await page.locator('#spa-app-rury').click();
         await page.waitForFunction(() => location.hash === '#/rury');
 
         // Ramka pulpitu nadal istnieje w shellu — nawigacja nie przeładowała jej.

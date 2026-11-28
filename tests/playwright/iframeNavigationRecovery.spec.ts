@@ -25,7 +25,8 @@ async function failNextStudnieNavigation(page) {
         })
     );
     await page.locator('#spa-app-studnie').click();
-    await expect(page.locator('[data-spa-retry]')).toBeVisible({ timeout: 10000 });
+    // Router exposes recovery only after IFRAME_READY_TIMEOUT_MS (12 s).
+    await expect(page.locator('[data-spa-retry]')).toBeVisible({ timeout: 15000 });
     await expect(page.locator('[role="alert"]')).toContainText('Nie udało się wczytać widoku');
     await expect(page.locator('#spa-iframe-pulpit')).toBeVisible();
 }
