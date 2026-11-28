@@ -78,6 +78,19 @@ describe('AI training source status', () => {
         expect(html).toContain('Sprawdź odziedziczoną listę');
     });
 
+    it('allows the allowlist action buttons to wrap on narrow screens', async () => {
+        const window = loadMlPanels({ status: 'CONFIGURED', configured: true, userIds: ['u1'] }, [
+            { id: 'u1', username: 'user1', role: 'USER' }
+        ]);
+
+        const html = await renderTrainingSources(window);
+        const css = fs.readFileSync(path.resolve(__dirname, '../../public/css/index.css'), 'utf8');
+
+        expect(html).toContain('class="ai-training-users-actions"');
+        expect(css).toMatch(/\.ai-training-users-actions\s*\{[^}]*flex-wrap:\s*wrap[^}]*\}/);
+        expect(css).toMatch(/\.ai-training-users-actions\s*\{[^}]*min-width:\s*0[^}]*\}/);
+    });
+
     it('allows a malformed allowlist to be replaced from the admin panel', async () => {
         const window = loadMlPanels({ status: 'INVALID', configured: false, userIds: [] }, [
             { id: 'u1', username: 'user1', role: 'USER' }

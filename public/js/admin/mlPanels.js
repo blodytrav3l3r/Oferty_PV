@@ -148,7 +148,7 @@
                     (tiles || '<div class="card-note">Brak użytkowników do wyboru.</div>') +
                     '</div>' +
                     '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;margin-bottom:8px;flex-wrap:wrap">' +
-                    '<div style="display:flex;align-items:center;gap:10px">' +
+                    '<div class="ai-training-users-actions">' +
                     '<button type="button" id="ai-sources-select-all" class="btn btn-sm" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:var(--fs-xs);font-weight:600;cursor:pointer;border-radius:var(--radius-sm);background:rgba(var(--accent-rgb),0.16);border:1px solid var(--accent);color:var(--accent-text);transition:all 0.15s ease" title="Zaznacz wszystkich użytkowników"><i data-lucide="check-square" class="icon-xs"></i> Zaznacz wszystkich</button>' +
                     '<button type="button" id="ai-sources-select-none" class="btn btn-sm" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:var(--fs-xs);font-weight:600;cursor:pointer;border-radius:var(--radius-sm);background:rgba(var(--warn-rgb),0.12);border:1px solid var(--warn-border);color:var(--warn);transition:all 0.15s ease" title="Odznacz wszystkich (wyłącza zbieranie od wszystkich)"><i data-lucide="square" class="icon-xs"></i> Odznacz wszystkich</button>' +
                     '</div>' +

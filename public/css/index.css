@@ -2039,6 +2039,14 @@ a.admin-stat-card {
     line-height: 1.5;
 }
 
+.ai-training-users-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--tile-gap-xs-plus);
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
 .ai-prediction-section-title {
     margin-bottom: var(--tile-gap-xs-plus);
     font-size: var(--fs-2xl);
