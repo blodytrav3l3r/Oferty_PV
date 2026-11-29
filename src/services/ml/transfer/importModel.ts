@@ -45,6 +45,16 @@ function alreadyImportedResult(
     };
 }
 
+async function findCompletedImport(packageFingerprint: string) {
+    return prisma.aiTransfer.findFirst({
+        where: {
+            packageFingerprint,
+            direction: 'IMPORT',
+            status: 'COMPLETED'
+        }
+    });
+}
+
 function isUniqueConstraintError(error: unknown): boolean {
     return (
         typeof error === 'object' &&
@@ -152,13 +162,7 @@ export async function importPackage(
     }
 
     // Idempotencja: ten sam pakiet już zaimportowany → ALREADY_IMPORTED.
-    const prior = await prisma.aiTransfer.findFirst({
-        where: {
-            packageFingerprint: manifest.packageFingerprint,
-            direction: 'IMPORT',
-            status: 'COMPLETED'
-        }
-    });
+    const prior = await findCompletedImport(manifest.packageFingerprint);
     if (prior) {
         return alreadyImportedResult(prior, dryRun.report);
     }
@@ -169,6 +173,12 @@ export async function importPackage(
         where: { version: manifest.model.version }
     });
     if (existingModel) {
+        // Równoległy import mógł zatwierdzić model i transfer po pierwszym
+        // sprawdzeniu idempotencji. Transakcja zapisuje oba atomowo.
+        const concurrentImport = await findCompletedImport(manifest.packageFingerprint);
+        if (concurrentImport) {
+            return alreadyImportedResult(concurrentImport, dryRun.report);
+        }
         throw new TransferError(
             'MODEL_DUPLICATE',
             `Wersja ${manifest.model.version} już istnieje (model ${existingModel.id})`
@@ -316,13 +326,7 @@ export async function importPackage(
         });
     } catch (error) {
         if (!isUniqueConstraintError(error)) throw error;
-        const concurrentImport = await prisma.aiTransfer.findFirst({
-            where: {
-                packageFingerprint: manifest.packageFingerprint,
-                direction: 'IMPORT',
-                status: 'COMPLETED'
-            }
-        });
+        const concurrentImport = await findCompletedImport(manifest.packageFingerprint);
         if (!concurrentImport) throw error;
         return alreadyImportedResult(concurrentImport, report);
     }

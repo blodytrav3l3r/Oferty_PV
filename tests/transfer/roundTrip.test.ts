@@ -321,10 +321,10 @@ describe('P7 round-trip', () => {
         await prisma.aiModel.delete({ where: { id: freshId } });
         const { record } = await runDryRun(pkg.buffer, UID);
 
-        const results = await Promise.allSettled([
-            importPackage(pkg.buffer, record.id, UID),
-            importPackage(pkg.buffer, record.id, UID)
-        ]);
+        const importCount = 8;
+        const results = await Promise.allSettled(
+            Array.from({ length: importCount }, () => importPackage(pkg.buffer, record.id, UID))
+        );
         const fulfilled = results.flatMap((result) =>
             result.status === 'fulfilled' ? [result.value] : []
         );
@@ -336,7 +336,16 @@ describe('P7 round-trip', () => {
             .map((result) => (result.status === 'fulfilled' ? result.value.status : 'REJECTED'))
             .sort();
 
-        expect(statuses).toEqual(['ALREADY_IMPORTED', 'IMPORTED']);
+        expect(statuses).toEqual([
+            'ALREADY_IMPORTED',
+            'ALREADY_IMPORTED',
+            'ALREADY_IMPORTED',
+            'ALREADY_IMPORTED',
+            'ALREADY_IMPORTED',
+            'ALREADY_IMPORTED',
+            'ALREADY_IMPORTED',
+            'IMPORTED'
+        ]);
         expect(await prisma.aiModel.count({ where: { version: freshVersion } })).toBe(1);
         expect(
             await prisma.aiTransfer.count({
