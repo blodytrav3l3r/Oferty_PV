@@ -1,10 +1,10 @@
 # Architektura — S.O.K. — System Ofert i Kalkulacji
 
-**Wersja:** 1.66.1  
-**Ostatnia aktualizacja:** 2026-11-06<br>
+**Wersja:** 1.67.0  
+**Ostatnia weryfikacja kodu:** 2026-11-29 · HEAD `4f35a2b4`<br>
 **Stack:** Express + Prisma 7 + PostgreSQL 18 + VanillaJS SPA + ML Pipeline
 
-> **Snapshot architektury:** szczegóły opisano i zweryfikowano na HEAD `5ab15ac0` (2026-11-06); wskazane w treści linie i wyniki odnoszą się do tego punktu. Wydanie `1.56.4` oraz walidacja PG18.6 są historyczne i nie dowodzą stanu bieżącego, produkcyjnego cutoveru ani czystej instalacji Linux. Najnowszy ograniczony przegląd i otwarte luki opisuje [`documentation-audit.md`](documentation-audit.md); wersja aplikacji w nagłówku jest automatycznie propagowanym markerem, nie datą weryfikacji treści.
+> **Zakres snapshotu:** kod, konfigurację i wybrane przepływy zweryfikowano na funkcjonalnym HEAD `4f35a2b4` (2026-11-29). Wersja aplikacji w nagłówku jest automatycznie propagowanym markerem, nie datą weryfikacji. Historyczne wyniki PostgreSQL 18.6 nie dowodzą stanu produkcji ani czystej instalacji Linux. Ograniczenia przeglądu opisuje [`documentation-audit.md`](documentation-audit.md).
 
 ---
 
@@ -251,6 +251,15 @@ Aplikacja S.O.K. — System Ofert i Kalkulacji to pojedyncza aplikacja webowa (m
   `/ai/knowledge/patterns` zwraca `telemetryCount`, `patternsTotal`, `patternsOtherDn`,
   `lastRunAt`, `minConfidence`; `public/js/admin/aiDashboard.js` renderuje komunikat
   diagnostyczny `patternsEmptyHtml` (brak danych / brak cyklu / inne DN / niski próg).
+- **Statystyki grup technologicznych**: `src/services/ml/technologyGroup.ts`
+  klasyfikuje DN i typ studni; `technologyGroupTelemetry.ts` agreguje logi oraz
+  powiązane decyzje; `technologyGroupDiagnostics.ts` liczy split/metryki testowe
+  dla danych danego treningu. `TrainingPipeline.ts` zapisuje tę diagnostykę w
+  lineage, a administrator pobiera ją wraz z telemetrią przez
+  `GET /api/telemetry/ai/technology-groups/training-stats`. Dashboard renderuje
+  widok w `public/js/admin/mlPanels.js`. To obserwacja wspólnego modelu: telemetria
+  nie ma wersji modelu, starsze runy mogą nie mieć diagnostyki, a drift grupowy
+  nie ma osobnego baseline’u. Szczegóły: [`AI_ML_TECHNOLOGY_GROUPS.md`](AI_ML_TECHNOLOGY_GROUPS.md).
 
 ### Konfiguracja
 

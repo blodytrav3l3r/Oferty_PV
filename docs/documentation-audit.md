@@ -1,5 +1,35 @@
 # Audyt dokumentacji i zależności SQLite
 
+## Uzupełnienie dokumentacji — 2026-11-29
+
+**FACT:** stan kodu i konfiguracji porównano z aktywnymi instrukcjami UI, API,
+architektury, wdrażania, bezpieczeństwa i release na funkcjonalnym HEAD
+`4f35a2b4838e6c0e2323966a12651399448d2a7a`. Przed release `VERSION` wskazywał
+`1.66.1`; przed bumpem lokalny podgląd release przewidywał `1.67.0` na podstawie
+commitów od poprzedniego wydania.
+
+**FACT:** poprawiono nieaktualne opisy harmonogramu treningu, endpointów ML,
+statystyk grup technologicznych, klienta Prisma w buildzie, ręcznej migracji,
+zmiennych Compose, uwierzytelniania cookie-only oraz procedury release.
+Dodano przewodnik statystyk grup, a także odświeżono mapę przepływu danych,
+architekturę i przewodnik administratora. Skrypt propagacji wersji pomija
+historyczny `docs/AUDIT.md`, zgodnie z checkpointami archiwalnymi.
+
+**Zakres:** odświeżenie markerów wersji obejmuje aktywne dokumenty wskazane przez
+`scripts/auto-docs-version.mjs`. Przegląd treści objął dokumenty zmienione w tym
+uzgodnieniu oraz wcześniej wskazane przez audyt repozytorium rozbieżności; nie
+jest to osobna weryfikacja każdego twierdzenia w każdym z aktywnych plików.
+Historia audytów, ADR, planów, baseline i przykładów zachowuje swój checkpoint.
+Nie potwierdzono tutaj stanu produkcji, czystej instalacji Linux ani zdalnego CI.
+
+**Weryfikacja:** `npm run validate` zakończył się kodem 0. `test:quick` zaliczył
+kontrakt Windows, dokumentację, migracje, Jest, testy instalatora Linux i testy
+metryk; jeden test migracyjny został warunkowo pominięty. `prices:verify` zwrócił
+OK, z ostrzeżeniami o rozbieżnościach istniejącego ACTIVE studni/preco względem
+seedów. `npm run version:check` przed release zakończył się kodem 0; po release
+wersja i commit zostaną potwierdzone osobno. Nie interpretuj tego checkpointu
+jako dowodu wdrożenia ani zdalnego CI.
+
 - **Zaktualizowano:** 2026-11-24
 - **Repozytorium:** `blodytrav3l3r/Oferty_PV`
 - **Baza kodu przeglądu:** HEAD `0aa625c2738b64d97f2cd24016bc599cd3f4afd6` (`main`), `VERSION` i `package.json`: `1.64.24`; szczegóły w sekcji z 2026-11-24.

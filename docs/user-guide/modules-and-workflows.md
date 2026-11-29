@@ -7,6 +7,7 @@
 - **Data poprzedniej weryfikacji treści:** 2026-11-06. Przewodnik nie został ponownie zweryfikowany w całości na HEAD `e582174efc6559917782b70f06c76764ee195170`; ostatni przegląd dokumentacji nie testował wszystkich ścieżek UI w przeglądarce.
 - **Klasyfikacja:** `FACT` — potwierdzone w kodzie/teście/dokumentacji; `INFERENCE` — wniosek z faktów; `UNKNOWN` — brak wystarczającego dowodu.
 - **Zakres:** sześć modułów SPA. Dokument nie zastępuje walidatorów, uprawnień backendu, zasad cenników ani procedur operacyjnych.
+- **Uzupełnienie 2026-11-29:** opis panelu statystyk AI/ML według grup technologicznych sprawdzono na kodzie, trasie API i testach na `4f35a2b4838e6c0e2323966a12651399448d2a7a`. Pozostałe przepływy przewodnika nie zostały w tej aktualizacji ponownie zweryfikowane w UI/E2E.
 
 ## Jak czytać ten przewodnik
 
@@ -112,6 +113,14 @@ Nazwy i położenie ustawień mogą się różnić zależnie od wersji i języka
 **Cel — FACT.** Pulpit jest główną stroną startową i osadzonym modułem `index.html?host=pulpit`. Wyświetla sekcje nawigacyjne, pracę/obsługę ofert, kolejkę opieki, powiadomienia, wskaźniki portfela i numery do odzysku; admin otrzymuje dodatkowe ustawienia systemowe i narzędzia administracyjne: [router.js](../../public/js/spa/router.js#L302-L310), [index.html](../../public/index.html#L321-L321), [index.html](../../public/index.html#L458-L620), [index.html](../../public/index.html#L694-L715).
 
 **Potwierdzone funkcje.** Pulpit sprawdza sesję, pokazuje dane użytkownika, widgety opieki/follow-up, numery do odzysku, kafle wersji cenników admina i operacje administracyjne. UI zawiera również nawigację do pozostałych modułów: [dashboard.js](../../public/js/shared/dashboard.js#L440-L550), [dashboard.js](../../public/js/shared/dashboard.js#L270-L397), [index.html](../../public/index.html#L119-L158), [index.html](../../public/index.html#L821-L856).
+
+**Statystyki AI/ML administratora — FACT.** Panel `ai-dashboard-container` zawiera
+sekcję statystyk telemetrii i diagnostyki treningu według grup technologicznych.
+Administrator może filtrować okres i wersję modelu, wybrać przebieg oraz grupę.
+Telemetria nie jest filtrowana wersją modelu, bo jej logi nie zapisują tej wersji;
+metryki per grupa pochodzą z testowego holdoutu zapisanego w lineage runu. Szczegóły
+interpretacji: [statystyki grup AI/ML](../AI_ML_TECHNOLOGY_GROUPS.md); endpoint:
+[`GET /api/telemetry/ai/technology-groups/training-stats`](../API.md#statystyki-grup-technologicznych--get-apitelemetryaitechnology-groupstraining-stats).
 
 **Główne dane/API — FACT.** Sesja: `/api/auth/me`; kolejka/powiadomienia/SLA: `/api/care`; statystyki follow-up: `/api/offers-rury/followups/stats`; numery do odzysku: `/api/orders-studnie/recycled`; admin: m.in. `/api/pricelist-versions/summary`, `/api/admin/sessions`, `/api/users`, `/api/settings/*`. Źródła: [dashboard.js](../../public/js/shared/dashboard.js#L253-L294), [dashboard.js](../../public/js/shared/dashboard.js#L343-L380), [dashboard.js](../../public/js/shared/dashboard.js#L477-L538), [mountRoutes.ts](../../src/mountRoutes.ts#L98-L157), [app.ts](../../src/app.ts#L209-L231).
 

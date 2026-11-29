@@ -25,7 +25,7 @@ Kolejność ładowania w każdej wejściówce (index, app, rury, studnie, kartot
 > **Zasada:** wspólne klasy NIE mogą być nadpisywane per moduł. Warianty modułowe
 > tworzymy przez klasy modyfikatorów (np. `.nav-tile--studnie`), nie przez nadpisania bazowych.
 
-## 2. Design Tokens (SSoT: `public/css/style.base.css:3-316`)
+## 2. Design Tokens (SSoT: `:root` w `public/css/style.base.css`)
 
 Wszystkie wartości (kolory, fonty, rozmiary, radius, shadow, z-index) wyłącznie przez
 zmienne `var(--...)`. **Zakaz gołych hexów/kolorów poza `:root`** (wyjątek: pliki vendor).

@@ -4,6 +4,17 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+## [1.67.0](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.66.1...v1.67.0) (2026-11-29)
+
+### Features
+
+- **telemetry:** dodaj statystyki grup technologicznych ([878c499](https://github.com/blodytrav3l3r/Oferty_PV/commit/878c49955ab886c1432dc8d035351c5de4c9161e))
+- **telemetry:** rozszerz statystyki grup technologicznych ([51517bf](https://github.com/blodytrav3l3r/Oferty_PV/commit/51517bfeac5b1f04ef7f4f503ea65fb8eeff3fb6))
+
+### Bug Fixes
+
+- **api:** handle concurrent package imports ([4f35a2b](https://github.com/blodytrav3l3r/Oferty_PV/commit/4f35a2b4838e6c0e2323966a12651399448d2a7a))
+
 ### [1.66.1](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.66.0...v1.66.1) (2026-11-28)
 
 ### Features

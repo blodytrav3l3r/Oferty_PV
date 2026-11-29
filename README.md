@@ -4,7 +4,7 @@
     <img src="public/images/logo-sok.svg" alt="S.O.K. — System Ofert i Kalkulacji" width="480" />
 </div>
 
-**Wersja:** 1.66.1  
+**Wersja:** 1.67.0  
 **Stack:** Express + Prisma 7 + PostgreSQL 18 + VanillaJS SPA + ML Pipeline<br>
 **Licencja:** Własnościowa — szczegóły w pliku [LICENSE](LICENSE)  
 **Autor:** Łukasz Kobyłka
@@ -189,7 +189,12 @@ Wymagają jawnego `DATABASE_URL` wskazującego PostgreSQL 18. Do instalacji
 serwerowej użyj `install-linux-server.sh`, który konfiguruje Compose i
 kontrolowany bootstrap PostgreSQL.
 
-**Wariant B — kroki ręczne:**
+**Wariant B — kroki ręczne (deweloperski / przygotowana lokalna baza):**
+
+Ta ścieżka zakłada działający PostgreSQL 18 z utworzonymi rolami i grantami
+oraz URL-ami dostępnymi z procesu uruchamianego na hoście. Nie używaj jej do
+nowego serwera produkcyjnego ani hostowego procesu z adresem Compose `postgres`;
+do instalacji serwerowej użyj `install-linux-server.sh`.
 
 ```bash
 # 1. Zainstaluj Node.js 22.x (LTS, >= 22.13)
@@ -203,9 +208,11 @@ cd Oferty_PV
 # 3. Instalacja
 npm ci
 cp .env.example .env
-nano .env  # ustaw DEFAULT_ADMIN_PASSWORD
+nano .env  # ustaw URL-e ról PostgreSQL i DEFAULT_ADMIN_PASSWORD
 npx prisma generate
-npx prisma migrate deploy
+# Wyeksportuj MIGRATION_DATABASE_URL z secret managera do środowiska procesu.
+DATABASE_URL="$MIGRATION_DATABASE_URL" npx prisma migrate deploy
+node scripts/grant-postgres-roles.mjs
 
 # 4. Baza danych — opcje:
 #    a) Zasiej dane początkowe (nowa instalacja):
@@ -215,9 +222,6 @@ npx ts-node scripts/import-active-pricelists.ts data/pricelists/active-pricelist
 
 # 5. Zbuduj projekt
 npm run build
-#    Linux: po surowym `npm run build` (bez build.sh) skopiuj klienta Prisma:
-mkdir -p dist/generated && cp -r generated/prisma-postgres dist/generated/
-#    (build.bat/build.sh robią to automatycznie)
 
 # 6. Uruchom (zalecane przez PM2)
 npm install -g pm2
@@ -331,8 +335,8 @@ npm run build
 npm start
 ```
 
-> **Uwaga (Linux):** po surowym `npm run build` (bez `build.sh`) skopiuj klienta Prisma do `dist/`:
-> `mkdir -p dist/generated && cp -r generated/prisma-postgres dist/generated/` — albo użyj `build.bat`/`build.sh`, które robią to automatycznie.
+> `npm run build` generuje i kopiuje klienta Prisma do `dist/` przez
+> `scripts/copy-prisma-client.mjs`; ręczne kopiowanie nie jest potrzebne.
 
 Aplikacja: domyślnie `http://localhost:3000`; `start-dev.bat` wybierze port 3001–3100, gdy port 3000 jest zajęty (lokalnie; w produkcji przez HTTPS — patrz sekcja [HTTPS / Reverse proxy](#https--reverse-proxy-produkcja)).
 
@@ -737,12 +741,15 @@ System zawiera zintegrowany pipeline uczenia maszynowego do rankowania rozwiąza
 - **Model:** Logistic Regression w czystym TypeScript (bez zależności zewnętrznych)
 - **Dual-ranking:** `Final = 0.6 × Technical + 0.4 × AI × 100` z 5% exploracją
 - **Learning Engine:** Zbieranie telemetrii, Knowledge Base, Preference Engine, Pattern Detector
-- **Trenowanie:** Cron co 15 minut (`TrainingPipeline`)
+- **Trenowanie:** cykl `TrainingPipeline` co 4 godziny
 - **Samoocena:** Cron co 24h (`SelfEvaluation`)
 - **Paradygmat:** feedback-based learning (decyzje użytkownika + reward + samoocena AUC), nie reinforcement learning — brak state/action/policy/update rule
 - **Forgetting curve:** Wykładniczy zanik λ=0.01 (~69 dni półtrwania dla nieużywanych danych)
-- **Auto-rollback:** Gdy ROC-AUC < 0.65
-- **Endpointy:** `/api/ml/predict`, `/api/ml/reward`, `/api/ml/status`, `/api/ml/models`, `/api/ml/train`, `/api/ml/rollback`, `/api/telemetry-ai/*`, `/api/telemetry-ai-dashboard/*`
+- **Ocena aktywnego modelu:** przy zapisanym ROC-AUC < 0.65 samoocena próbuje promować najlepszy dostępny model; rollback następuje tylko, gdy taki alternatywny model istnieje. Niska sliding AUC sama w sobie generuje ostrzeżenie.
+- **Endpointy:** `/api/telemetry/ai/*`; obejmują predykcje, trening, modele,
+  transfer oraz statystyki treningu i telemetrii według grup technologicznych.
+  Szczegóły: [API](docs/API.md) i
+  [statystyki grup technologicznych](docs/AI_ML_TECHNOLOGY_GROUPS.md).
 
 ---
 

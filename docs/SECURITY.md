@@ -1,7 +1,7 @@
 # Bezpieczeństwo — S.O.K. — System Ofert i Kalkulacji
 
-**Wersja:** 1.66.1  
-**Ostatnia aktualizacja:** 2026-11-22 — przegląd wybranych opisów HTTPS, backupu i restore; nie jest to pełny audyt bezpieczeństwa.
+**Wersja:** 1.67.0  
+**Ostatnia aktualizacja:** 2026-11-29 — sprostowano transport tokena sesji; wcześniejszy przegląd wybranych opisów HTTPS, backupu i restore nie był pełnym audytem bezpieczeństwa.
 
 > Szczegółowa macierz uprawnień per trasa: `docs/security/permission-matrix.md` (uzupełnienie tego dokumentu, nie drugi SSoT).
 
@@ -20,16 +20,16 @@ System używa tokenów sesji do uwierzytelniania użytkowników.
 | Idle timeout   | 1h bezczynności (`SESSION_IDLE_TIMEOUT_MS`, kolumna `sessions.lastActivity`; aktywność przedłuża, dotknięcie throttled 5 min) |
 | Absolute max   | 7 dni od utworzenia (`SESSION_ABSOLUTE_MAX_MS`)                                                                               |
 | Kody 401       | `SESSION_IDLE_EXPIRED` (idle) / `SESSION_EXPIRED` (absolute)                                                                  |
-| Przechowywanie | Baza danych (`sessions`), HttpOnly cookie (główne) + nagłówek (shim)                                                          |
+| Przechowywanie | Baza danych (`sessions`); token jest przekazywany wyłącznie w HttpOnly cookie `authToken`                                     |
 
 ```typescript
-// src/middleware/auth.ts
+// Tworzenie sesji w src/middleware/auth.ts; cookie ustawia src/routes/auth.ts.
 const token = crypto.randomBytes(32).toString('hex');
 // Token zapisany w bazie i zwrócony w ciasteczku
 res.cookie('authToken', token, {
     httpOnly: true,
     maxAge: SESSION_MAX_AGE_MS,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isCookieSecure(req),
     sameSite: 'lax',
     path: '/'
 });
@@ -37,9 +37,12 @@ res.cookie('authToken', token, {
 
 ### Przekazywanie tokena
 
-Podstawowy mechanizm to ciasteczko `authToken` (HttpOnly, Secure w produkcji, SameSite=Lax) — frontend nie przechowuje tokenu (decyzja `e2-auth-decision`, wariant A httpOnly-first).
+Podstawowy mechanizm to ciasteczko `authToken` (HttpOnly, SameSite=Lax) —
+Secure wyznacza `isCookieSecure(req)` według HTTPS/proxy i konfiguracji środowiska.
+Frontend nie przechowuje tokenu.
 
-Nagłówek `x-auth-token` działa wyłącznie jako tymczasowy shim wstecznej kompatybilności API (nie drugi mechanizm docelowy).
+Autoryzacja jest cookie-only. Wycofany nagłówek `x-auth-token` jest ignorowany;
+surowy token sesji nie jest zwracany w body odpowiedzi.
 
 ### Role
 

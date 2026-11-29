@@ -26,20 +26,22 @@ Wersja jest przechowywana w pliku `VERSION` w katalogu głównym projektu. Stamt
 - `GET /health` — health check (`{ status, version, ... }`)
 - `public/js/versionDisplay.js` — wyświetlana w UI (toolbar aplikacji)
 - `scripts/auto-cache-bust.mjs` — synchronizuje `?v=` w plikach HTML (`public/*.html`, `public/templates/*.html`) podczas release
-- `scripts/auto-docs-version.mjs` — synchronizuje markery wersji w `README.md` i `docs/*.md` oraz JSON `"version"`/`"dbVersion"` w `docs/API.md`
+- `scripts/auto-docs-version.mjs` — synchronizuje markery w aktywnym `README.md` i `docs/*.md` oraz przykładowy JSON `"version"`/`"dbVersion"` w `docs/API.md`; raport historyczny `docs/AUDIT.md` i katalogi historii są pomijane
 - `scripts/auto-bat-version.mjs` — synchronizuje `APP_VERSION` w `.bat` (lista w `scripts/bat-files.mjs`, 14 plików)
 
 Spójność wszystkich źródeł weryfikuje `npm run version:check` (detale i pełna lista miejsc: [RELEASE_PROCESS.md](RELEASE_PROCESS.md)).
 
 ## Automatyzacja
 
-Kanoniczna ścieżka: `npm run version:patch` (skrypt `scripts/bump-version.mjs`).
+Kanoniczna ścieżka wydania: `npm run release` (`standard-version` dobiera typ
+bumpu z Conventional Commits). `release:patch`, `release:minor` i `release:major`
+wymuszają typ; pełny proces opisuje [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 
 ```bash
-npm run version:patch    # 1.0.0 → 1.0.1
-npm run version:minor    # 1.0.0 → 1.1.0
-npm run version:major    # 1.0.0 → 2.0.0
-npm run version:bump 1.2.3   # konkretna wersja
+npm run release          # semver z commitów
+npm run release:patch    # wymuś patch
+npm run release:minor    # wymuś minor
+npm run release:major    # wymuś major
 ```
 
 Bump jest atomowy i sam propaguje numer (`npm run version:propagate`):
@@ -50,7 +52,11 @@ Bump jest atomowy i sam propaguje numer (`npm run version:propagate`):
 4. `APP_VERSION` w plikach `.bat`
 5. `package-lock.json`
 
-Poza automatem zostaje wyłącznie `CHANGELOG.md` (wpis wymaga treści zmian) — dodaj go i uruchom `npm run version:check`, który blokuje commit przy jakimkolwiek rozjeździe. Ten sam `version:propagate` uruchamia się jako hook `postbump` w `standard-version` (`npm run release:*`, ścieżka historyczna) razem z `git add -u`, żeby pliki propagacji trafiły do commita release, a nie zostały w worktree.
+Changelog generuje `standard-version` na podstawie Conventional Commits. `npm run
+version:check` sprawdza bieżące markery wersji, lecz zachowuje numery w
+historycznym `docs/AUDIT.md`, katalogach audytów/ADR/planów/baseline/przykładów.
+Ten sam `version:propagate` uruchamia się w hooku `postbump` razem z `git add -u`,
+żeby aktywne pliki propagacji trafiły do commita release.
 
 Numer wersji w dokumentacji: w runbookach i komendach deployu pisz `vX.Y.Z` (placeholder), nigdy konkretnego numeru — `version:check` zgłasza zaszyty numer w `deploy.mjs` / `git checkout v…` / `git tag -a v…` jako błąd.
 

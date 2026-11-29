@@ -20,12 +20,14 @@ test('propagates active markers and preserves historical versions and snapshots'
     const fixtureDoc = path.join(docsDir, 'install.md');
     const importExportDoc = path.join(importExportDir, 'transfer.md');
     const historicalDoc = path.join(auditsDir, 'snapshot.md');
+    const rootAudit = path.join(docsDir, 'AUDIT.md');
     fs.writeFileSync(
         fixtureDoc,
         '**Wersja dokumentacji:** 1.0.0\nWynik wydania 1.0.0 pozostaje historyczny.\n'
     );
     fs.writeFileSync(importExportDoc, '**Wersja:** 1.0.0\n');
     fs.writeFileSync(historicalDoc, '**Wersja:** 1.0.0\n');
+    fs.writeFileSync(rootAudit, '**Wersja projektu:** 1.0.0\n');
 
     try {
         const result = spawnSync(process.execPath, [scriptPath], {
@@ -40,6 +42,7 @@ test('propagates active markers and preserves historical versions and snapshots'
         );
         assert.equal(fs.readFileSync(importExportDoc, 'utf8'), '**Wersja:** 9.8.7\n');
         assert.equal(fs.readFileSync(historicalDoc, 'utf8'), '**Wersja:** 1.0.0\n');
+        assert.equal(fs.readFileSync(rootAudit, 'utf8'), '**Wersja projektu:** 1.0.0\n');
         assert.equal(
             fs.readFileSync(path.join(fixtureRoot, 'README.md'), 'utf8'),
             '**Wersja:** 9.8.7\n'

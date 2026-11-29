@@ -13,7 +13,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'fs';
-import { resolve, extname, join } from 'path';
+import { resolve, extname, join, relative } from 'path';
 
 const ROOT = resolve(process.cwd());
 
@@ -26,6 +26,7 @@ if (!VERSION) {
 const DOCS_DIR = resolve(ROOT, 'docs');
 // Snapshot/history zones keep their original release numbers; active docs are versioned.
 const SKIP_DIRS = new Set(['plans', 'audits', 'adr', 'baseline', 'examples', 'node_modules']);
+const SKIP_FILES = new Set(['AUDIT.md']);
 
 function collectMdFiles(dir) {
     const files = [];
@@ -96,6 +97,7 @@ function main() {
     console.log(`\n  auto-docs-version  |  VERSION=${VERSION}\n`);
 
     const files = collectMdFiles(DOCS_DIR)
+        .filter((file) => !SKIP_FILES.has(relative(DOCS_DIR, file).replaceAll('\\', '/')))
         .filter((f) => !f.endsWith('CHANGELOG.md'))
         .concat(resolve(ROOT, 'README.md'));
     if (files.length === 0) {

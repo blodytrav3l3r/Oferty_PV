@@ -1,7 +1,7 @@
 # Proces wydawniczy (Release Process)
 
-**Wersja:** 1.66.1  
-**Ostatnia aktualizacja:** 2026-11-24
+**Wersja:** 1.67.0  
+**Ostatnia aktualizacja:** 2026-11-29 — ponownie sprawdzono komendy release i zakres propagacji.
 
 Marker `Wersja` jest automatycznie synchronizowany z bieżącą wersją projektu i
 nie oznacza daty weryfikacji treści.
@@ -26,8 +26,8 @@ npm run release:minor  # Nowe funkcje (zgodne wstecz)
 npm run release:major  # Zmiany przełamujące kompatybilność
 ```
 
-W `package.json` nie ma komendy `npm run release`; wybierz jawnie jedną z trzech
-komend powyżej.
+`npm run release` dobiera typ bumpu na podstawie Conventional Commits. Komendy
+`release:patch`, `release:minor` i `release:major` wymuszają wskazany typ.
 
 To wykonuje:
 
@@ -43,7 +43,8 @@ To wykonuje:
     - `scripts/auto-docs-version.mjs` — aktualizuje wersję w dokumentacji
       `README.md` + aktywne `docs/*.md` (`**Wersja:**`, `**Wersja projektu:**`,
       `**Wersja dokumentacji:**`, `**Wersja aplikacji:**`, `> Wersja:`) oraz przykłady JSON
-      `"version"`/`"dbVersion"` w `docs/API.md`
+      `"version"`/`"dbVersion"` w `docs/API.md`; pomija historyczne `docs/AUDIT.md`
+      oraz katalogi historii (`plans`, `audits`, `adr`, `baseline`, `examples`)
     - `scripts/auto-bat-version.mjs` — aktualizuje wersję w skryptach `.bat`
       (lista w `scripts/bat-files.mjs`, 14 plików)
 
@@ -61,7 +62,7 @@ To wykonuje:
 3. `CHANGELOG.md` (nagłówki)
 4. `public/*.html` + `public/templates/*.html` → `?v=X.Y.Z`
 5. `*.bat` (lista w `scripts/bat-files.mjs`, 14 plików) → `APP_VERSION`
-6. `README.md` + aktywne `docs/*.md` → `**Wersja:**` / `**Wersja projektu:**` / `**Wersja dokumentacji:**` / `**Wersja aplikacji:**` / `> Wersja:`
+6. `README.md` + aktywne `docs/*.md` → `**Wersja:**` / `**Wersja projektu:**` / `**Wersja dokumentacji:**` / `**Wersja aplikacji:**` / `> Wersja:`; `docs/AUDIT.md` i katalogi historii zachowują checkpointy
 7. `docs/API.md` przykłady JSON → `"version"` / `"dbVersion"`
 
 ### 3. Weryfikacja
@@ -89,7 +90,9 @@ Push taga automatycznie uruchamia workflow `.github/workflows/release.yml`, któ
 - Release dopiero gdy zmiany są gotowe do produkcji
 - **Cache-bust assetów** (`?v=` w HTML, w tym `public/templates/*.html`) jest automatycznie synchronizowany z `VERSION` podczas release (hook `postbump` w `scripts/auto-cache-bust.mjs`). Nie zmieniamy ręcznie parametrów `?v=` w plikach HTML.
 - **Pre-push validation**: hook `.husky/pre-push` sprawdza wersję, kodowanie, nazwę, licencje, kolizje, ratchet, cenniki, lint i typecheck. Hook nie uruchamia testów; wymagane bramki testowe wykonaj osobno.
-- **`--commit-all`**: standard-version domyślnie commituje tylko pliki objęte release; flaga `--commit-all` (np. `npm run release:patch -- --commit-all`) commituje wszystkie zmiany w working tree.
+- **`--commit-all`**: skrypt `release` używa tej opcji. Obejmuje zmienione pliki
+  śledzone przez Git i pliki staged; sam nie dodaje plików nieśledzonych. Przed
+  release usuń ze staged i working tree wszystkie niepowiązane zmiany.
 - **Hooki**: nie pomijaj ich. W razie błędu ustal przyczynę, popraw ją i ponów kontrolę.
 
 ## Release — podgląd (dry run)

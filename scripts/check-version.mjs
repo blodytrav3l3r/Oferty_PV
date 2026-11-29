@@ -102,10 +102,11 @@ for (const file of VERSIONED_BAT_FILES) {
 }
 
 // ── Wersja w dokumentacji (README.md + docs/*.md) — utrzymywana przez auto-docs-version.mjs ──
-// BEZWZGLĘDNIE sprawdzana: rozjazd w markerze = błąd = blokada pre-push. Bez wyjątków.
+// Aktywne dokumenty są sprawdzane; historyczne pliki i katalogi są jawnie pomijane niżej.
 const DOCS_DIR = resolve(ROOT, 'docs');
 // Snapshot/history zones keep their original release numbers; active docs are versioned.
 const DOC_SKIP_DIRS = new Set(['plans', 'audits', 'adr', 'baseline', 'examples', 'node_modules']);
+const DOC_SKIP_FILES = new Set(['AUDIT.md']);
 // Wzorce muszą być 1:1 z auto-docs-version.mjs (2. grupa = numer wersji).
 const DOC_VERSION_RES = [
     /(\*\*Wersja:\*{0,2}\s*)(\d+\.\d+\.\d+)/g,
@@ -142,6 +143,7 @@ function collectMdFiles(dir, out) {
 }
 
 const docFiles = collectMdFiles(DOCS_DIR, [])
+    .filter((file) => !DOC_SKIP_FILES.has(file.slice(DOCS_DIR.length + 1).replaceAll('\\', '/')))
     .filter((f) => !f.endsWith('CHANGELOG.md'))
     .concat(resolve(ROOT, 'README.md'));
 const docErrors = [];

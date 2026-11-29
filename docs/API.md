@@ -1,6 +1,6 @@
 # API — dokumentacja endpointów
 
-**Wersja:** 1.66.1  
+**Wersja:** 1.67.0  
 **Ostatnia aktualizacja:** 2026-11-07
 
 **Swagger/OpenAPI:** `/api/docs` (po uruchomieniu serwera), surowy JSON: `GET /api/docs.json`. Specyfikacja jest generowana z adnotacji `@openapi` w wybranych plikach; jej pokrycie jest częściowe i nie stanowi kompletnego źródła kontraktów.
@@ -34,7 +34,7 @@ Publiczny numer wersji aplikacji.
 **Odpowiedź:**
 
 ```json
-{ "version": "1.66.1" }
+{ "version": "1.67.0" }
 ```
 
 ### `GET /health/live`
@@ -70,12 +70,12 @@ Diagnostyka systemowa (tylko admin). Zwraca `version`, `commitHash`, `branch`, `
 
 ```json
 {
-    "version": "1.66.1",
+    "version": "1.67.0",
     "commitHash": "389dd6e",
     "branch": "main",
     "buildDate": "2026-08-09T00:00:00.000Z",
     "environment": "development",
-    "dbVersion": "1.66.1",
+    "dbVersion": "1.67.0",
     "uptime": 123.45,
     "memory": { ... }
 }
@@ -644,33 +644,34 @@ Pola odpowiedzi (oprócz listy `items`):
 
 Wymaga autoryzacji.
 
-| Metoda | Ścieżka                                 | Auth  | Opis                                                 |
-| ------ | --------------------------------------- | ----- | ---------------------------------------------------- |
-| POST   | `/api/telemetry/ai/predict/batch`       | auth  | Predykcja batch dla kandydujących konfiguracji       |
-| POST   | `/api/telemetry/ai/reward`              | auth  | Zapis nagrody (reward) za akcję                      |
-| POST   | `/api/telemetry/ai/reward-batch`        | auth  | Hurtowy zapis nagród                                 |
-| GET    | `/api/telemetry/ai/settings`            | auth  | Poziom wpływu AI (`wells_ai_influence`)              |
-| POST   | `/api/telemetry/ai/settings`            | admin | Ustawienie wpływu AI 0–100                           |
-| GET    | `/api/telemetry/ai/ml-summary`          | auth  | Stan wykonywania ML, model i skonfigurowany wpływ AI |
-| GET    | `/api/telemetry/ai/ml-status`           | admin | Diagnostyka modelu, treningu, cache i retencji       |
-| GET    | `/api/telemetry/ai/health`              | admin | Health ML + metryki jakości danych                   |
-| GET    | `/api/telemetry/ai/well-selections`     | admin | Wybory studni AI                                     |
-| GET    | `/api/telemetry/ai/models`              | admin | Lista modeli                                         |
-| GET    | `/api/telemetry/ai/models/:id`          | admin | Szczegóły modelu                                     |
-| DELETE | `/api/telemetry/ai/models/:id`          | admin | Usunięcie modelu                                     |
-| POST   | `/api/telemetry/ai/models/:id/activate` | admin | Aktywacja modelu                                     |
-| POST   | `/api/telemetry/ai/models/:id/promote`  | admin | Promocja modelu                                      |
-| POST   | `/api/telemetry/ai/models/:id/approve`  | admin | Zatwierdzenie modelu                                 |
-| POST   | `/api/telemetry/ai/train`               | admin | Wymuszenie trenowania modelu                         |
-| GET    | `/api/telemetry/ai/feature-schema`      | auth  | Wersja i nazwy cech ML                               |
-| GET    | `/api/telemetry/ai/feature-importance`  | admin | Ważność cech                                         |
-| GET    | `/api/telemetry/ai/drift`               | admin | Detekcja dryfu                                       |
-| GET    | `/api/telemetry/ai/training-users`      | admin | Użytkownicy treningowi                               |
-| PUT    | `/api/telemetry/ai/training-users`      | admin | Ustawienie użytkowników treningowych                 |
-| GET    | `/api/telemetry/ai/training/runs`       | admin | Historia uruchomień treningu                         |
-| GET    | `/api/telemetry/ai/training/runs/:id`   | admin | Szczegóły uruchomienia treningu                      |
-| GET    | `/api/telemetry/ai/predictions/stats`   | admin | Statystyki predykcji                                 |
-| POST   | `/api/telemetry/ai/rollback`            | admin | Rollback do poprzedniego modelu                      |
+| Metoda | Ścieżka                                              | Auth  | Opis                                                           |
+| ------ | ---------------------------------------------------- | ----- | -------------------------------------------------------------- |
+| POST   | `/api/telemetry/ai/predict/batch`                    | auth  | Predykcja batch dla kandydujących konfiguracji                 |
+| POST   | `/api/telemetry/ai/reward`                           | auth  | Zapis nagrody (reward) za akcję                                |
+| POST   | `/api/telemetry/ai/reward-batch`                     | auth  | Hurtowy zapis nagród                                           |
+| GET    | `/api/telemetry/ai/settings`                         | auth  | Poziom wpływu AI (`wells_ai_influence`)                        |
+| POST   | `/api/telemetry/ai/settings`                         | admin | Ustawienie wpływu AI 0–100                                     |
+| GET    | `/api/telemetry/ai/ml-summary`                       | auth  | Stan wykonywania ML, model i skonfigurowany wpływ AI           |
+| GET    | `/api/telemetry/ai/ml-status`                        | admin | Diagnostyka modelu, treningu, cache i retencji                 |
+| GET    | `/api/telemetry/ai/health`                           | admin | Health ML + metryki jakości danych                             |
+| GET    | `/api/telemetry/ai/well-selections`                  | admin | Wybory studni AI                                               |
+| GET    | `/api/telemetry/ai/models`                           | admin | Lista modeli                                                   |
+| GET    | `/api/telemetry/ai/models/:id`                       | admin | Szczegóły modelu                                               |
+| DELETE | `/api/telemetry/ai/models/:id`                       | admin | Usunięcie modelu                                               |
+| POST   | `/api/telemetry/ai/models/:id/activate`              | admin | Aktywacja modelu                                               |
+| POST   | `/api/telemetry/ai/models/:id/promote`               | admin | Promocja modelu                                                |
+| POST   | `/api/telemetry/ai/models/:id/approve`               | admin | Zatwierdzenie modelu                                           |
+| POST   | `/api/telemetry/ai/train`                            | admin | Wymuszenie trenowania modelu                                   |
+| GET    | `/api/telemetry/ai/feature-schema`                   | auth  | Wersja i nazwy cech ML                                         |
+| GET    | `/api/telemetry/ai/feature-importance`               | admin | Ważność cech                                                   |
+| GET    | `/api/telemetry/ai/drift`                            | admin | Detekcja dryfu                                                 |
+| GET    | `/api/telemetry/ai/training-users`                   | admin | Użytkownicy treningowi                                         |
+| PUT    | `/api/telemetry/ai/training-users`                   | admin | Ustawienie użytkowników treningowych                           |
+| GET    | `/api/telemetry/ai/training/runs`                    | admin | Historia uruchomień treningu                                   |
+| GET    | `/api/telemetry/ai/training/runs/:id`                | admin | Szczegóły uruchomienia treningu                                |
+| GET    | `/api/telemetry/ai/predictions/stats`                | admin | Statystyki predykcji                                           |
+| GET    | `/api/telemetry/ai/technology-groups/training-stats` | admin | Telemetria i diagnostyka treningu według grup technologicznych |
+| POST   | `/api/telemetry/ai/rollback`                         | admin | Rollback do poprzedniego modelu                                |
 
 `GET /api/telemetry/ai/health` zawiera `dataFreshness.lastTelemetryAt` i
 `dataFreshness.lastFeatureAt` (czas ostatniego rekordu z PostgreSQL lub `null`)
@@ -695,6 +696,40 @@ Karty jakości w dashboardzie podają pochodzenie metryk: ROC-AUC, PR-AUC, F1, L
 Raport `/ai/drift` porównuje bieżące cechy i etykiety wyłącznie dla aktywnego modelu, zgodnego fingerprintu listy treningowej i rekordów utworzonych po zakończeniu tego treningu. Shadow AUC porównuje produkcję i kandydata na wspólnym zakresie użytkowników oraz próbkach zapisanych po zakończeniu obu treningów; bez potwierdzonego lineage nie zwraca AUC. Prediction drift oraz próbki score w `/ai/predictions/stats` obejmują wyłącznie feedback z jednorazowym dowodem wydanym i zweryfikowanym przez serwer. Dowód jest rezerwowany na czas transakcji zapisu: po sukcesie zostaje zużyty, a przy błędzie zapisu rezerwacja jest zwalniana, by poprawny retry zachował pochodzenie. Dowód, score i wersja modelu są zapisywane jako zarezerwowane metadane serwerowe w `aiRewardLog.configSnapshot`, związane z serwerowo wygenerowanym ID wpisu; dane klienta nie mogą ustawić wiarygodnego dowodu ani przenieść go między wpisami. PSI liczy się tylko dla jednej wersji aktywnego modelu. Starsze rekordy bez metadanych, błędne proofy, brak aktywnego modelu lub mniej niż 20 zweryfikowanych próbek zwracają `prediction.psi: null` i `reliability: "UNAVAILABLE"` z przyczyną. `/ai/predictions/stats` zwraca `scoreModelVersion` i próbki jednej najnowszej wersji; brak próbek jest pustą listą, nie zerowym score.
 
 Ręczny `POST /api/telemetry/ai/learning/run` wymaga administratora i włączonego AI. Limit to jedno żądanie na minutę na proces. Odpowiedź `429` zawiera `Retry-After`.
+
+### Statystyki grup technologicznych — `GET /api/telemetry/ai/technology-groups/training-stats`
+
+Endpoint wymaga sesji administratora. Przyjmuje opcjonalne parametry:
+
+| Parametr       | Walidacja i zakres                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from`, `to`   | Daty ISO z offsetem; `from` nie może być późniejsze od `to`. Telemetria domyślnie obejmuje ostatnie 90 dni, a maksymalny okres to 366 dni.        |
+| `modelVersion` | Tekst 1–100 znaków po trimowaniu; filtruje przebiegi treningu według wersji kandydata. Nie filtruje telemetrii, która nie zapisuje wersji modelu. |
+
+Odpowiedź ma postać `{ truncated, telemetryStats, runs }`. `runs` zawiera do 100
+najnowszych przebiegów (`truncated: true`, jeśli istnieje ich więcej), z liczebnością
+train/validation/test oraz `groups` z diagnostyki zapisanej w lineage danego przebiegu.
+Starsze runy bez tej diagnostyki zwracają `groups: null`.
+
+`telemetryStats` agreguje zapisane logi `ai_telemetry_logs` i powiązane zdarzenia
+`ai_telemetry_events` w okresie. Zawiera liczbę logów, unikalnych studni/ofert,
+snapshotów konfiguracji, logów `AI_SUGGEST`, zapisanych flag accept/reject/modify,
+strukturalnie kwalifikowalnych logów, brakujących pól oraz powiązanych zdarzeń.
+Zdarzenia bez powiązanego logu są raportowane osobno. To nie jest liczba wszystkich
+wywołań solvera ani liczba próbek dopuszczonych do treningu. Unikalne oferty mogą
+występować w więcej niż jednej grupie i nie należy ich sumować jako liczby globalnej.
+
+Grupy są wyznaczane z zapisanej średnicy nominalnej i typu studni: średnice DN są
+dynamiczne, studnie styczne i „psia buda” są odrębne, a brakujące lub niepoprawne
+dane trafiają do jawnych grup danych. Diagnostyka runu raportuje rozkład próbek,
+klas, wag oraz unikalnych studni/ofert dla splitów. Metryki jakości liczone są na
+niezależnym zbiorze testowym; gdy brakuje próbek, jednej z klas lub kompletnych
+score, wartości metryk i macierzy pomyłek są `null`, a status to
+`insufficient_data`.
+
+Są to obserwacyjne statystyki wspólnego modelu. Nie tworzą modeli per DN, nie
+zmieniają predykcji ani promocji modelu i nie stanowią baseline’u driftu dla grup.
+Pełny opis pól i ograniczeń: [Statystyki AI/ML według grup](AI_ML_TECHNOLOGY_GROUPS.md).
 
 ## Transfer Center P7 (`/api/telemetry/ai/transfer`)
 

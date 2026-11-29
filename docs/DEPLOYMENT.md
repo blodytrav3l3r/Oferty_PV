@@ -53,8 +53,13 @@ inicjalizacji wolumenu i nie może być użyty jako konto aplikacji. Migracje
 wykonuje `MIGRATION_DATABASE_URL`. Po migracjach `node scripts/grant-postgres-roles.mjs`
 nadaje role runtime/backup do istniejących tabel i ustawia default privileges;
 następnie seed/import używa
-`DATABASE_URL` roli `sok_app`. Backup używa `BACKUP_DATABASE_URL`. Compose wymaga
-wszystkich tych zmiennych i sekretów.
+`DATABASE_URL` roli `sok_app`. Backup używa `BACKUP_DATABASE_URL`. Zwykły
+Compose wymaga `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, haseł ról
+`SOK_*_PASSWORD` oraz URL-i `DATABASE_URL`, `MIGRATION_DATABASE_URL` i
+`BACKUP_DATABASE_URL`. `SENTRY_DSN` jest opcjonalny; `DEFAULT_ADMIN_PASSWORD`
+jest wymagane tylko dla jednorazowego serwisu `db-bootstrap` z profilem `ops`.
+Pozostałe ustawienia z wartościami domyślnymi w `docker-compose.yml` nie są
+wymagane do zwykłego startu.
 
 ## 3. Sekwencja wdrożenia release
 

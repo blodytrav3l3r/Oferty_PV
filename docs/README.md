@@ -1,10 +1,10 @@
 # Dokumentacja S.O.K.
 
-**Wersja:** 1.66.1
+**Wersja:** 1.67.0
 
-**Nawigację zweryfikowano:** 2026-11-24 · **HEAD kodu:** `0aa625c2` · **Wersja aplikacji przy weryfikacji:** `1.64.24` · **Zakres:** sprawdzono lokalne cele linków tego indeksu. Stan i ograniczenia przeglądu opisuje [`documentation-audit.md`](documentation-audit.md); to nie jest potwierdzenie pełnej aktualności każdego dokumentu.
+**Nawigację i wybrane kontrakty zweryfikowano:** 2026-11-29 · **Kod funkcjonalny:** `4f35a2b4` · **Zakres:** aktualne linki indeksu, API grup AI/ML, instalacja Compose/migratora, sesje i proces wydania. Nie jest to potwierdzenie każdego historycznego raportu ani stanu produkcji; szczegóły są w [`documentation-audit.md`](documentation-audit.md).
 
-Wyniki uzgodnienia dokumentacji z 2026-11-24, poprawione rozbieżności i ograniczenia przeglądu są w [`documentation-audit.md`](documentation-audit.md). Modułowe indeksy: [przewodniki agentów](agents/README.md) i [ADR](adr/README.md).
+Wyniki bieżącego uzgodnienia i zachowane checkpointy historyczne są w [`documentation-audit.md`](documentation-audit.md). Modułowe indeksy: [przewodniki agentów](agents/README.md) i [ADR](adr/README.md).
 
 ## Rozpoczęcie
 
@@ -20,6 +20,7 @@ Wyniki uzgodnienia dokumentacji z 2026-11-24, poprawione rozbieżności i ograni
 - [Diagramy przepływu danych](architecture/data-flows.md)
 - [Mapa runtime, modułów i grup API](architecture/runtime-and-module-map.md)
 - [API](API.md) — endpointy i znane kontrakty.
+- [Statystyki AI/ML według grup technologicznych](AI_ML_TECHNOLOGY_GROUPS.md) — źródła, filtry i ograniczenia interpretacji.
 - [Kontrakty systemowe](SYSTEM_INVARIANTS.md)
 - [Decyzje architektoniczne](adr/README.md)
 - [Komponenty UI](COMPONENTS.md), [wytyczne UI](UI_GUIDELINES.md), [inwentarz projektu UI](design/frontend-inventory.md)

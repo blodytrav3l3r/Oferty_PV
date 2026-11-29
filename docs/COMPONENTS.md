@@ -1,6 +1,6 @@
 # Katalog Komponentów — S.O.K. — System Ofert i Kalkulacji
 
-> Wersja: 1.66.1 | Data: 2026-10-24 | Źródło: analiza CSS (`public/css/` — 13 arkuszy źródłowych)
+> Wersja: 1.67.0 | Katalog: 2026-10-24 | Weryfikacja tokenów: 2026-11-29 | Źródło: analiza CSS (`public/css/` — 13 arkuszy źródłowych)
 
 > **SSoT UI/UX, HTML i CSS: `docs/UI_GUIDELINES.md`.** Ten dokument to katalog komponentów
 > (kto/co definiuje); szczegółowe reguły projektowania znajdziesz w wytycznych.
@@ -9,7 +9,7 @@
 
 ## 1. Design Tokens (zmienne CSS)
 
-**Wszystkie zmienne zdefiniowane w `:root` w `public/css/style.base.css` (linie 3–316) — jedyne źródło prawdy (SSoT) tokenów.** Pozostałe arkusze (`style.cards.css`, `style.responsive.css`, `style.utilities.css`) są ładowane we wszystkich wejściówkach i rozszerzają klasy, NIE definiują tokenów.
+**Wszystkie zmienne zdefiniowane w `:root` w `public/css/style.base.css` — jedyne źródło prawdy (SSoT) tokenów.** Pozostałe arkusze (`style.cards.css`, `style.responsive.css`, `style.utilities.css`) są ładowane we wszystkich wejściówkach i rozszerzają klasy, NIE definiują tokenów.
 
 ### Kolory
 
@@ -54,7 +54,7 @@
 --radius: 12px; /* główny */
 --radius-sm: 8px; /* mały */
 --radius-md: 16px; /* średni */
---radius-lg: 24px; /* duży */
+--radius-lg: 20px; /* duży */
 
 --transition:
     background-color 0.25s, border-color 0.25s, box-shadow 0.25s, transform 0.25s cubic-bezier(...);

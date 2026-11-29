@@ -8,6 +8,7 @@
 - **Dzień weryfikacji:** 2026-11-06.
 - **Zakres:** rejestracja modułów SPA, montowanie API Express, granice uwierzytelniania i przepływ do bazy. Wskazane numery linii dotyczą powyższego HEAD.
 - **Ograniczenie:** mapa API potwierdza prefiksy i przypisane routery na wskazanym SHA, nie specyfikuje kontraktów payloadów ani pełnej macierzy uprawnień. Zweryfikuj ją ponownie przed użyciem jako bieżącej instrukcji.
+- **Uzupełnienie 2026-11-29:** nowy wpis o statystykach treningu według grup technologicznych zweryfikowano na `4f35a2b4838e6c0e2323966a12651399448d2a7a`; pozostałe mapy i numery linii w tym snapshotcie nadal odnoszą się do HEAD z 2026-11-06.
 
 ## Przepływ runtime
 
@@ -101,6 +102,7 @@ Poniższa tabela odwzorowuje wyłącznie rejestrację w `mountRoutes.ts` i impor
 | `/api/csp-report`                       | Bez osobnego router file; bezpośredni handler `handleCspReport`                                                                                                                                                                                                               | [mountRoutes.ts](../../src/mountRoutes.ts#L160-L168) |
 
 - **FACT:** routery rejestrowane pod tym samym `/api/telemetry` mają różne middleware; dokumentowanie ich jako jednego kontraktu bez dalszej analizy byłoby nieuzasadnione. Źródło: [mountRoutes.ts](../../src/mountRoutes.ts#L136-L144).
+- **FACT:** endpoint statystyk grup technologicznych jest częścią `telemetryAiMlRoutes`: `GET /api/telemetry/ai/technology-groups/training-stats` wymaga administratora i łączy agregaty logów z diagnostyką lineage treningów. Szczegóły filtrów i semantyki: [API](../API.md#statystyki-grup-technologicznych--get-apitelemetryaitechnology-groupstraining-stats) oraz [opis funkcji](../AI_ML_TECHNOLOGY_GROUPS.md).
 - **FACT:** dodatkowe endpointy bezpośrednio rejestrowane w `app.ts` obejmują wersję, health/readiness, system-info, metryki i `/api/docs.json`; nie należą do tabeli routerów montowanych przez `mountRoutes`. Źródła: [app.ts](../../src/app.ts#L97-L164), [app.ts](../../src/app.ts#L209-L250).
 - **UNKNOWN:** tabela nie enumeruje metod, ścieżek wewnątrz routerów, request/response schemas, statusów ani uprawnień per endpoint. Ich źródłami są definicje route, walidatory i testy.
 

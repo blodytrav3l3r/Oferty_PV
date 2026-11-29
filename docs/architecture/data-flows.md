@@ -1,8 +1,8 @@
 # S.O.K. — architektura i przepływy danych
 
-- **Snapshot zweryfikowany:** 2026-11-06
-- **HEAD:** `5ab15ac077d8eb94e66bcb08bac9d3c19d09f53f`
-- **Aktualność:** opis i numery linii odnoszą się do powyższego SHA; przed decyzją o aktualnym runtime porównaj z bieżącym kodem. Wersja z markera release nie jest znacznikiem weryfikacji.
+- **Snapshot zweryfikowany:** 2026-11-29
+- **Kod funkcjonalny:** `4f35a2b4838e6c0e2323966a12651399448d2a7a`
+- **Aktualność:** przepływy i wskazane źródła sprawdzono na tym kodzie. Wersja z markera release nie jest znacznikiem weryfikacji.
 - **Zakres:** diagramy na poziomie warstw i potwierdzonych przepływów. Nie są specyfikacją payloadów ani zamiennikiem implementacji.
 - **Legenda:** stan przepływu potwierdzony przez podane źródła; rozgałęzienia i szczegóły per feature należy czytać w kodzie.
 
@@ -159,3 +159,25 @@ flowchart LR
 ```
 
 Źródła: [Compose](../../docker-compose.yml), [Dockerfile](../../Dockerfile), [bootstrap migracji](../../scripts/docker-db-bootstrap.sh), [wdrożenie](../DEPLOYMENT.md), [instalacja Linux](../../install-linux-server.sh). **UNKNOWN:** istnienie workflow skryptu nie potwierdza czystej instalacji na docelowym Linux ani produkcyjnego cutoveru.
+
+## 8. Statystyki AI/ML według grup technologicznych
+
+```mermaid
+flowchart LR
+    Admin[Administrator: filtry okresu i wersji, wybór runu/grupy]
+    UI[Dashboard AI/ML]
+    API[GET /api/telemetry/ai/technology-groups/training-stats]
+    Guard[Sesja + requireAdmin + walidacja filtrów]
+    Logs[PostgreSQL: logi i powiązane zdarzenia telemetrii]
+    Runs[PostgreSQL: runy i lineageSnapshot]
+    Classify[Dynamiczna klasyfikacja DN / typu studni]
+    Result[telemetryStats + diagnostyka grup zapisana dla runu]
+
+    Admin --> UI --> API --> Guard
+    Guard --> Logs --> Classify --> Result
+    Guard --> Runs --> Result --> UI
+```
+
+Okres filtruje oba źródła; `modelVersion` filtruje wyłącznie runy, ponieważ logi
+telemetrii nie mają przypisanej wersji modelu. Metryki grupowe pochodzą z testowego
+holduotu konkretnego runu i nie są baseline’em driftu. Źródła: [route](../../src/routes/telemetryAiMl.ts), [agregacja telemetrii](../../src/services/ml/technologyGroupTelemetry.ts), [diagnostyka runu](../../src/services/ml/technologyGroupDiagnostics.ts), [dashboard](../../public/js/admin/mlPanels.js), [kontrakt API](../API.md#statystyki-grup-technologicznych--get-apitelemetryaitechnology-groupstraining-stats).
