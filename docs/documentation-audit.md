@@ -6,7 +6,8 @@
 architektury, wdrażania, bezpieczeństwa i release na funkcjonalnym HEAD
 `4f35a2b4838e6c0e2323966a12651399448d2a7a`. Przed release `VERSION` wskazywał
 `1.66.1`; przed bumpem lokalny podgląd release przewidywał `1.67.0` na podstawie
-commitów od poprzedniego wydania.
+commitów od poprzedniego wydania. Release `v1.67.0` utworzono lokalnie w commicie
+`9f335f97`; tag i commit wskazują ten sam obiekt. Pushu ani publikacji nie było.
 
 **FACT:** poprawiono nieaktualne opisy harmonogramu treningu, endpointów ML,
 statystyk grup technologicznych, klienta Prisma w buildzie, ręcznej migracji,
@@ -26,8 +27,8 @@ Nie potwierdzono tutaj stanu produkcji, czystej instalacji Linux ani zdalnego CI
 kontrakt Windows, dokumentację, migracje, Jest, testy instalatora Linux i testy
 metryk; jeden test migracyjny został warunkowo pominięty. `prices:verify` zwrócił
 OK, z ostrzeżeniami o rozbieżnościach istniejącego ACTIVE studni/preco względem
-seedów. `npm run version:check` przed release zakończył się kodem 0; po release
-wersja i commit zostaną potwierdzone osobno. Nie interpretuj tego checkpointu
+seedów. `npm run version:check` przed i po release zakończył się kodem 0; po
+release raportował `1.67.0` spójne w źródłach. Nie interpretuj tego checkpointu
 jako dowodu wdrożenia ani zdalnego CI.
 
 - **Zaktualizowano:** 2026-11-24
