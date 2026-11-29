@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { TrainingGroupDiagnostics } from './trainingGroupDiagnostics';
+import type { TechnologyGroupDiagnostics } from './technologyGroupDiagnostics';
 
 export type TrainingSplit = 'train' | 'validation' | 'test';
 
@@ -50,6 +51,7 @@ export interface TrainingLineageSnapshot {
     splitPolicyVersion: string;
     splitFingerprints: Record<TrainingSplit, TrainingPartitionFingerprint>;
     groupOverlapDiagnostics?: TrainingGroupDiagnostics;
+    technologyGroupDiagnostics?: TechnologyGroupDiagnostics;
     solverVersion: null;
     rulesVersion: null;
     unavailableFields: string[];

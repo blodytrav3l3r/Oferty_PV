@@ -339,6 +339,350 @@
     }
     window.aiRenderTrainingRuns = renderTrainingRuns;
 
+    function formatGroupMetric(value) {
+        return value == null || !Number.isFinite(Number(value))
+            ? 'N/A — niewystarczające dane'
+            : (Number(value) * 100).toLocaleString('pl-PL', { maximumFractionDigits: 2 }) + '%';
+    }
+
+    function formatGroupCount(value) {
+        return Number.isSafeInteger(Number(value)) && Number(value) >= 0
+            ? new Intl.NumberFormat('pl-PL').format(Number(value))
+            : '—';
+    }
+
+    function formatGroupNumber(value) {
+        return value == null || !Number.isFinite(Number(value))
+            ? 'N/A — niewystarczające dane'
+            : Number(value).toLocaleString('pl-PL', { maximumFractionDigits: 4 });
+    }
+
+    function technologyGroupColor(group) {
+        if (group.kind === 'tangent') return 'ai-tech-group--tangent';
+        const diameter = Number(group.nominalDn);
+        return [1000, 1200, 1500, 2000, 2500].indexOf(diameter) >= 0
+            ? 'ai-tech-group--dn-' + diameter
+            : '';
+    }
+
+    function renderTechnologyGroupRun(host, run, selectedGroupKey) {
+        const allGroups =
+            run && run.groups && Array.isArray(run.groups.groups) ? run.groups.groups : [];
+        const groups = selectedGroupKey
+            ? allGroups.filter(function (group) {
+                  return group.key === selectedGroupKey;
+              })
+            : allGroups;
+        if (!run || !run.groups || groups.length === 0) {
+            host.innerHTML =
+                '<div class="ai-model-empty" role="status">Brak diagnostyki grup dla tego przebiegu. Starsze treningi nie zapisywały rozkładu grup; metryki są N/A.</div>';
+            return;
+        }
+
+        const rows = groups
+            .map(function (group) {
+                const total = ['train', 'validation', 'test'].reduce(function (sum, split) {
+                    return sum + Number((group.samples && group.samples[split]) || 0);
+                }, 0);
+                const train = Number((group.samples && group.samples.train) || 0);
+                const validation = Number((group.samples && group.samples.validation) || 0);
+                const test = Number((group.samples && group.samples.test) || 0);
+                const wells = ['train', 'validation', 'test']
+                    .map(function (split) {
+                        return formatGroupCount(
+                            Number((group.uniqueWells && group.uniqueWells[split]) || 0)
+                        );
+                    })
+                    .join(' / ');
+                const offers = ['train', 'validation', 'test']
+                    .map(function (split) {
+                        return formatGroupCount(
+                            Number((group.uniqueOffers && group.uniqueOffers[split]) || 0)
+                        );
+                    })
+                    .join(' / ');
+                const testClasses = (group.classes && group.classes.test) || {};
+                const metrics = group.testMetrics || {};
+                const quality =
+                    metrics.status === 'available'
+                        ? 'Wynik obserwacyjny'
+                        : 'N/A — niewystarczające dane';
+                return (
+                    '<tr class="' +
+                    technologyGroupColor(group) +
+                    '">' +
+                    '<th scope="row">' +
+                    window.escapeHtml(group.label || 'Grupa nieznana') +
+                    '</th>' +
+                    '<td>' +
+                    formatGroupCount(total) +
+                    '</td>' +
+                    '<td>' +
+                    wells +
+                    '</td>' +
+                    '<td>' +
+                    offers +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(train) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(validation) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(test) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(testClasses.positive) +
+                    ' / ' +
+                    formatGroupCount(testClasses.negative) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupMetric(metrics.rocAuc) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupMetric(metrics.f1) +
+                    '</td>' +
+                    '<td>' +
+                    window.escapeHtml(quality) +
+                    '</td>' +
+                    '<td>N/A — brak uzasadnionego progu</td>' +
+                    '<td>N/A — brak baseline per grupa</td>' +
+                    '<td>N/A — brak zweryfikowanego feedbacku per grupa</td>' +
+                    '<td>N/A — brak wiarygodnej korekty per grupa</td>' +
+                    '</tr>'
+                );
+            })
+            .join('');
+        const model = window.escapeHtml(run.modelVersion || 'brak wersji');
+        const startedAt = window.escapeHtml(run.startedAt || '');
+        const fingerprint = window.escapeHtml(run.datasetFingerprint || 'brak');
+        const period =
+            run.evaluationPeriod && run.evaluationPeriod.from && run.evaluationPeriod.to
+                ? window.escapeHtml(run.evaluationPeriod.from) +
+                  ' – ' +
+                  window.escapeHtml(run.evaluationPeriod.to)
+                : 'N/A';
+        const selected = selectedGroupKey && groups.length ? groups[0] : null;
+        const selectedMetrics = (selected && selected.testMetrics) || {};
+        const selectedClasses = (selected && selected.classes) || {};
+        const matrix = selectedMetrics.confusion;
+        const excluded = (run.groups && run.groups.excluded) || {};
+        const excludedText =
+            'Wykluczenia całego runu (nieprzypisane do grup): brak czasu etykiety ' +
+            formatGroupCount(excluded.missingLabelTime) +
+            ', brak tożsamości ' +
+            formatGroupCount(excluded.invalidGroupIdentity) +
+            ', purged próbek/grup ' +
+            formatGroupCount(excluded.purgedSamples) +
+            '/' +
+            formatGroupCount(excluded.purgedGroups) +
+            '.';
+        const detailHtml = selected
+            ? '<details class="ai-technology-groups-detail"><summary>Szczegóły: ' +
+              window.escapeHtml(selected.label) +
+              '</summary><dl>' +
+              '<dt>Zakres ewaluacji</dt><dd>test holdout · ' +
+              formatGroupCount(selectedMetrics.sampleSize) +
+              ' próbek</dd>' +
+              '<dt>Klasy testowe</dt><dd>pozytywne ' +
+              formatGroupCount(selectedMetrics.positive) +
+              ' / negatywne ' +
+              formatGroupCount(selectedMetrics.negative) +
+              '</dd>' +
+              '<dt>Klasy train / validation</dt><dd>' +
+              ['train', 'validation']
+                  .map(function (split) {
+                      const splitClasses = selectedClasses[split] || {};
+                      return (
+                          split +
+                          ': +' +
+                          formatGroupCount(splitClasses.positive) +
+                          ' / −' +
+                          formatGroupCount(splitClasses.negative)
+                      );
+                  })
+                  .join(' · ') +
+              '</dd>' +
+              '<dt>PR-AUC</dt><dd>' +
+              formatGroupMetric(selectedMetrics.prAuc) +
+              '</dd>' +
+              '<dt>Log Loss</dt><dd>' +
+              formatGroupNumber(selectedMetrics.logLoss) +
+              '</dd>' +
+              '<dt>Brier Score</dt><dd>' +
+              formatGroupNumber(selectedMetrics.brierScore) +
+              '</dd>' +
+              '<dt>ECE</dt><dd>' +
+              formatGroupMetric(selectedMetrics.ece) +
+              '</dd>' +
+              '<dt>Macierz pomyłek (TP/FP/FN/TN)</dt><dd>' +
+              (matrix
+                  ? [matrix.tp, matrix.fp, matrix.fn, matrix.tn].map(formatGroupCount).join(' / ')
+                  : 'N/A — niewystarczające dane') +
+              '</dd>' +
+              '<dt>Udział próbek w zbiorze</dt><dd>' +
+              formatGroupMetric(selected.shareOfDataset) +
+              '</dd>' +
+              '<dt>Pierwsza / ostatnia próbka</dt><dd>' +
+              window.escapeHtml(selected.firstSampleAt || 'N/A') +
+              ' / ' +
+              window.escapeHtml(selected.lastSampleAt || 'N/A') +
+              '</dd>' +
+              '<dt>Efektywna suma wag train</dt><dd>' +
+              formatGroupNumber(selected.effectiveWeight && selected.effectiveWeight.train) +
+              '</dd>' +
+              '</dl></details>'
+            : '';
+        host.innerHTML =
+            '<p class="ai-technology-groups-provenance" role="note">Wspólny model · wersja ' +
+            model +
+            ' · run ' +
+            startedAt +
+            ' · okres ewaluacji ' +
+            period +
+            ' · test niezależny od treningu · dataset ' +
+            fingerprint +
+            '. Akceptacja użytkownika nie jest Accuracy. Wynik jakości pozostaje obserwacyjny; brak zatwierdzonych progów gotowości i grupowego baseline driftu. ' +
+            window.escapeHtml(excludedText) +
+            '</p>' +
+            '<div class="ai-table-wrap"><table class="ai-table"><thead><tr>' +
+            '<th scope="col">Grupa</th><th scope="col">Próbki</th><th scope="col">Studnie Train/Walidacja/Test</th><th scope="col">Oferty Train/Walidacja/Test</th>' +
+            '<th scope="col">Train</th><th scope="col">Validation</th><th scope="col">Test</th><th scope="col">Test + / −</th>' +
+            '<th scope="col" title="ROC-AUC na niezależnym zbiorze testowym; N/A jeśli brakuje jednej z klas">AUC</th>' +
+            '<th scope="col" title="F1 przy progu 0,5 na niezależnym zbiorze testowym">F1</th><th scope="col">Status jakości</th>' +
+            '<th scope="col">Gotowość</th><th scope="col">Drift</th><th scope="col">Akceptacja</th><th scope="col">Korekty ręczne</th>' +
+            '</tr></thead><tbody>' +
+            rows +
+            '</tbody></table></div>' +
+            detailHtml;
+    }
+
+    function renderTechnologyGroups(container) {
+        const host = container.querySelector('.ai-technology-groups-host');
+        if (!host) return;
+        host.innerHTML =
+            '<section class="ai-technology-groups" aria-labelledby="ai-technology-groups-title">' +
+            '<h4 class="ai-section-title" id="ai-technology-groups-title">Statystyki AI/ML według średnic i grup technologicznych</h4>' +
+            '<form class="ai-technology-groups-filters">' +
+            '<label>Od <input class="form-input-sm" type="date" name="from"></label>' +
+            '<label>Do <input class="form-input-sm" type="date" name="to"></label>' +
+            '<label>Wersja modelu <input class="form-input-sm" type="text" name="modelVersion" maxlength="100"></label>' +
+            '<button class="ai-btn" type="submit">Filtruj</button></form>' +
+            '<div class="ai-technology-groups-limit-note" role="status"></div>' +
+            '<label class="ai-technology-groups-run-label">Przebieg treningu <select class="form-select" name="run" aria-label="Wybierz przebieg treningu"></select></label>' +
+            '<label class="ai-technology-groups-run-label">Grupa technologiczna <select class="form-select" name="group" aria-label="Wybierz grupę technologiczną"><option value="">Wszystkie grupy</option></select></label>' +
+            '<div class="ai-technology-groups-result" role="status" aria-live="polite">Ładowanie statystyk…</div></section>';
+
+        const form = host.querySelector('.ai-technology-groups-filters');
+        const result = host.querySelector('.ai-technology-groups-result');
+        const limitNote = host.querySelector('.ai-technology-groups-limit-note');
+        const runSelect = host.querySelector('[name="run"]');
+        const groupSelect = host.querySelector('[name="group"]');
+        if (!form || !result || !runSelect || !groupSelect || !limitNote) return;
+
+        let runs = [];
+        const renderSelectedRun = function (resetGroup) {
+            const selected = runs.find(function (run) {
+                return run.runId === runSelect.value;
+            });
+            if (!selected) {
+                result.innerHTML =
+                    '<div class="ai-model-empty" role="status">Brak przebiegów treningu w wybranym okresie.</div>';
+                return;
+            }
+            const groupOptions =
+                selected.groups && Array.isArray(selected.groups.groups)
+                    ? selected.groups.groups
+                    : [];
+            if (resetGroup) {
+                groupSelect.innerHTML =
+                    '<option value="">Wszystkie grupy</option>' +
+                    groupOptions
+                        .map(function (group) {
+                            return (
+                                '<option value="' +
+                                window.aiEscapeHtmlAttr(group.key) +
+                                '">' +
+                                window.escapeHtml(group.label || group.key) +
+                                '</option>'
+                            );
+                        })
+                        .join('');
+            }
+            renderTechnologyGroupRun(result, selected, groupSelect.value);
+        };
+        runSelect.addEventListener('change', function () {
+            renderSelectedRun(true);
+        });
+        groupSelect.addEventListener('change', function () {
+            renderSelectedRun(false);
+        });
+        const load = function () {
+            result.innerHTML =
+                '<div class="ai-ml-loading" role="status">Ładowanie statystyk grup…</div>';
+            const params = [];
+            const from = form.elements.from.value;
+            const to = form.elements.to.value;
+            const modelVersion = form.elements.modelVersion.value.trim();
+            if (from)
+                params.push(
+                    'from=' + encodeURIComponent(new Date(from + 'T00:00:00').toISOString())
+                );
+            if (to)
+                params.push(
+                    'to=' + encodeURIComponent(new Date(to + 'T23:59:59.999').toISOString())
+                );
+            if (modelVersion) params.push('modelVersion=' + encodeURIComponent(modelVersion));
+            const endpoint = getEndpoints().technologyGroupStats;
+            const request =
+                endpoint &&
+                window.fetchJson(endpoint + (params.length ? '?' + params.join('&') : ''));
+            if (!request) {
+                result.innerHTML = window.aiApiErrorHtml('unavailable');
+                return;
+            }
+            request
+                .then(function (data) {
+                    if (!data || data.error) {
+                        result.innerHTML = window.aiApiErrorHtml(
+                            data && data.error ? data.error : 'server'
+                        );
+                        return;
+                    }
+                    runs = Array.isArray(data.runs) ? data.runs : [];
+                    limitNote.textContent = data.truncated
+                        ? 'Pokazano najnowsze 100 przebiegów. Zawęź okres lub wersję modelu, aby zobaczyć starsze.'
+                        : '';
+                    runSelect.innerHTML = runs
+                        .map(function (run, index) {
+                            const label =
+                                (run.startedAt || '—') + ' · ' + (run.modelVersion || 'bez modelu');
+                            return (
+                                '<option value="' +
+                                window.aiEscapeHtmlAttr(run.runId) +
+                                '"' +
+                                (index === 0 ? ' selected' : '') +
+                                '>' +
+                                window.escapeHtml(label) +
+                                '</option>'
+                            );
+                        })
+                        .join('');
+                    renderSelectedRun(true);
+                })
+                .catch(function () {
+                    result.innerHTML = window.aiApiErrorHtml('server');
+                });
+        };
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            load();
+        });
+        load();
+    }
+    window.aiRenderTechnologyGroups = renderTechnologyGroups;
+
     function renderDrift(container) {
         const host = container.querySelector('.ai-drift-host');
         if (!host) return;

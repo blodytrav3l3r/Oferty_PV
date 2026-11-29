@@ -4,6 +4,7 @@ import { SOKML_FORMAT, SOKML_FORMAT_VERSION, SOKML_MANIFEST_VERSION } from './tr
 import { TransferError } from './transferErrors';
 import type { GatedEntry } from './archiveGate';
 import { trainingGroupDiagnosticsSchema } from '../trainingGroupDiagnostics';
+import { technologyGroupDiagnosticsSchema } from '../technologyGroupDiagnostics';
 
 /**
  * P7.1 — Manifest .sokml + checksumy + kanoniczny packageFingerprint.
@@ -71,6 +72,7 @@ export const trainingSnapshotSchema = z.object({
         test: partitionFingerprintSchema
     }),
     groupOverlapDiagnostics: trainingGroupDiagnosticsSchema.optional(),
+    technologyGroupDiagnostics: technologyGroupDiagnosticsSchema.optional(),
     solverVersion: z.string().min(1).nullable(),
     rulesVersion: z.string().min(1).nullable(),
     unavailableFields: z.array(z.string().min(1)),

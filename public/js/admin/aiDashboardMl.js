@@ -665,6 +665,7 @@
                 html +=
                     '<div class="ai-training-sources-host ai-ml-subsection-host"></div>' +
                     '<div class="ai-training-runs-host ai-ml-subsection-host"></div>' +
+                    '<div class="ai-technology-groups-host ai-ml-subsection-host"></div>' +
                     '<div class="ai-prediction-stats-host ai-ml-subsection-host"></div>' +
                     '<div class="ai-drift-host ai-ml-subsection-host"></div>';
                 container.innerHTML = html;
@@ -679,6 +680,9 @@
                 }
                 window.aiRenderTrainingSources(container);
                 window.aiRenderTrainingRuns(container);
+                if (typeof window.aiRenderTechnologyGroups === 'function') {
+                    window.aiRenderTechnologyGroups(container);
+                }
                 renderPredictionStats(container);
                 window.aiRenderDrift(container);
                 const aiSlider = document.getElementById('ai-influence-slider');

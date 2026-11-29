@@ -41,7 +41,9 @@ jest.mock('../../src/prismaClient', () => ({
                         query.where.id.in.map((id: string) => ({
                             id,
                             offerId: `offer-${id}`,
-                            wellId: `well-${id}`
+                            wellId: `well-${id}`,
+                            dn: '1000',
+                            wellType: 'standard'
                         }))
                     );
                 }
@@ -1054,6 +1056,30 @@ describe('TrainingPipeline.run() — guardy (K6)', () => {
                     status: 'available',
                     well: { groupsAcrossSplits: 0 },
                     offer: { groupsAcrossSplits: 0 }
+                },
+                technologyGroupDiagnostics: {
+                    source: 'training_run_split',
+                    evaluationSplit: 'test',
+                    totalSamples: 400,
+                    classifiedSamples: 400,
+                    groups: [
+                        {
+                            key: 'dn:1000',
+                            samples: { train: 280, validation: 60, test: 60 },
+                            effectiveWeight: {
+                                train: expect.any(Number),
+                                validation: expect.any(Number),
+                                test: expect.any(Number)
+                            },
+                            testMetrics: {
+                                sampleSize: 60,
+                                positive: 30,
+                                negative: 30,
+                                status: 'available',
+                                rocAuc: 0.5
+                            }
+                        }
+                    ]
                 },
                 solverVersion: null,
                 rulesVersion: null,

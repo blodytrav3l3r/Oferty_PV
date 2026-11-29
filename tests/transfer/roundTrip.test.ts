@@ -96,6 +96,54 @@ async function seedModel(version: string): Promise<string> {
                 rowsWithoutGroup: 0
             }
         },
+        technologyGroupDiagnostics: {
+            version: 1,
+            source: 'training_run_split',
+            evaluationSplit: 'test',
+            status: 'available',
+            totalSamples: 120,
+            classifiedSamples: 120,
+            excluded: {
+                missingLabelTime: 0,
+                invalidGroupIdentity: 0,
+                purgedGroups: 0,
+                purgedSamples: 0
+            },
+            groups: [
+                {
+                    key: 'dn:1000',
+                    label: 'DN 1000',
+                    kind: 'diameter',
+                    nominalDn: 1000,
+                    samples: { train: 84, validation: 18, test: 18 },
+                    effectiveWeight: { train: 84, validation: 18, test: 18 },
+                    classes: {
+                        train: { positive: 42, negative: 42 },
+                        validation: { positive: 9, negative: 9 },
+                        test: { positive: 9, negative: 9 }
+                    },
+                    uniqueWells: { train: 84, validation: 18, test: 18 },
+                    uniqueOffers: { train: 84, validation: 18, test: 18 },
+                    shareOfDataset: 1,
+                    testMetrics: {
+                        sampleSize: 18,
+                        positive: 9,
+                        negative: 9,
+                        accuracy: 0.8,
+                        precision: 0.8,
+                        recall: 0.8,
+                        f1: 0.8,
+                        rocAuc: 0.8,
+                        prAuc: 0.8,
+                        logLoss: 0.3,
+                        brierScore: 0.1,
+                        ece: 0.05,
+                        confusion: { tp: 7, fp: 2, fn: 2, tn: 7 },
+                        status: 'available'
+                    }
+                }
+            ]
+        },
         solverVersion: null,
         rulesVersion: null,
         unavailableFields: ['solverVersion: unavailable', 'rulesVersion: unavailable'],
@@ -191,6 +239,9 @@ describe('P7 round-trip', () => {
         expect(manifest.lineage.snapshot?.groupOverlapDiagnostics).toMatchObject({
             well: { groupsAcrossSplits: 2 },
             offer: { groupsAcrossSplits: 1 }
+        });
+        expect(manifest.lineage.snapshot?.technologyGroupDiagnostics).toMatchObject({
+            groups: [{ key: 'dn:1000', samples: { train: 84, test: 18 } }]
         });
     });
 

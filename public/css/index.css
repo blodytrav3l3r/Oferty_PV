@@ -2430,6 +2430,75 @@ a.admin-stat-card {
     border-radius: var(--radius-md);
 }
 
+.ai-technology-groups-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.65rem;
+    margin: 0.75rem 0;
+}
+
+.ai-technology-groups-filters label,
+.ai-technology-groups-run-label {
+    display: grid;
+    gap: 0.25rem;
+    min-width: min(100%, 10rem);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+}
+
+.ai-technology-groups-provenance {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+}
+
+.ai-technology-groups-detail {
+    margin-top: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.ai-technology-groups-detail summary {
+    cursor: pointer;
+    color: var(--accent-text);
+    font-weight: var(--fw-semibold);
+}
+
+.ai-technology-groups-detail dl {
+    display: grid;
+    grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
+    gap: 0.35rem 0.75rem;
+    margin: 0.65rem 0 0;
+}
+
+.ai-technology-groups-detail dt {
+    color: var(--text-muted);
+}
+
+.ai-technology-groups-detail dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.ai-technology-groups .ai-tech-group--dn-1000 th:first-child {
+    border-left: 3px solid var(--blue);
+}
+.ai-technology-groups .ai-tech-group--dn-1200 th:first-child {
+    border-left: 3px solid var(--success);
+}
+.ai-technology-groups .ai-tech-group--dn-1500 th:first-child {
+    border-left: 3px solid var(--warn);
+}
+.ai-technology-groups .ai-tech-group--dn-2000 th:first-child {
+    border-left: 3px solid var(--purple);
+}
+.ai-technology-groups .ai-tech-group--dn-2500 th:first-child {
+    border-left: 3px solid var(--danger);
+}
+.ai-technology-groups .ai-tech-group--tangent th:first-child {
+    border-left: 3px solid var(--pink);
+}
+
 .ai-ml-col-5 {
     grid-template-columns: repeat(5, 1fr);
 }

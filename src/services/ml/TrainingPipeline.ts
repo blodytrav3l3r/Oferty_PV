@@ -48,6 +48,11 @@ import {
     type TrainingGroupRow
 } from './trainingGroupDiagnostics';
 import {
+    computeTechnologyGroupDiagnostics,
+    type TechnologyGroupTrainingSample
+} from './technologyGroupDiagnostics';
+import { resolveTechnologyGroup, type TechnologyGroup } from './technologyGroup';
+import {
     resolveLabelAvailableAt,
     splitChronologicalGroups,
     type TemporalTrainingSample
@@ -114,6 +119,7 @@ interface TrainingRecord extends TemporalTrainingSample {
     telemetryId: string | null;
     createdAt: string;
     hasTelemetry: boolean;
+    technologyGroup: TechnologyGroup;
 }
 
 interface TrainingExample {
@@ -902,6 +908,52 @@ export class TrainingPipeline {
             // thresholdy, wybór modelu ani decyzję o treningu/deploy.
             const metrics = this.evaluateModel(model, valSet, testSet, trainSet.length);
             metricsJson = JSON.stringify(metrics);
+            const testScoresBySampleId = new Map(
+                split.test.map((record, index) => [
+                    record.sampleId,
+                    model.predict(testSet[index].vec)
+                ])
+            );
+            const technologyGroupRows: TechnologyGroupTrainingSample[] = [
+                ...split.train.map((record) => ({
+                    split: 'train' as const,
+                    group: record.technologyGroup,
+                    label: examplesById.get(record.sampleId)!.label as 0 | 1,
+                    weight: examplesById.get(record.sampleId)!.weight,
+                    wellId: record.wellId,
+                    offerId: record.offerId,
+                    observedAt: record.labelAvailableAt
+                })),
+                ...split.validation.map((record) => ({
+                    split: 'validation' as const,
+                    group: record.technologyGroup,
+                    label: examplesById.get(record.sampleId)!.label as 0 | 1,
+                    weight: examplesById.get(record.sampleId)!.weight,
+                    wellId: record.wellId,
+                    offerId: record.offerId,
+                    observedAt: record.labelAvailableAt
+                })),
+                ...split.test.map((record) => ({
+                    split: 'test' as const,
+                    group: record.technologyGroup,
+                    label: examplesById.get(record.sampleId)!.label as 0 | 1,
+                    weight: examplesById.get(record.sampleId)!.weight,
+                    wellId: record.wellId,
+                    offerId: record.offerId,
+                    observedAt: record.labelAvailableAt,
+                    score: testScoresBySampleId.get(record.sampleId)
+                }))
+            ];
+            const technologyGroupDiagnostics = computeTechnologyGroupDiagnostics(
+                technologyGroupRows,
+                computeRocAuc,
+                {
+                    missingLabelTime: split.diagnostics.excludedMissingLabelTime,
+                    invalidGroupIdentity: split.diagnostics.excludedInvalidGroupIdentity,
+                    purgedGroups: split.diagnostics.purgedGroups,
+                    purgedSamples: split.diagnostics.purgedSamples
+                }
+            );
             const lineageMetrics = {
                 accuracy: metrics.accuracy,
                 precision: metrics.precision,
@@ -929,6 +981,7 @@ export class TrainingPipeline {
                         reason: null,
                         metrics: lineageMetrics
                     },
+                    technologyGroupDiagnostics,
                     modelFingerprint
                 };
             }
@@ -1186,7 +1239,7 @@ export class TrainingPipeline {
             telemetryIds.length > 0
                 ? prisma.ai_telemetry_logs.findMany({
                       where: { id: { in: telemetryIds } },
-                      select: { id: true, offerId: true, wellId: true }
+                      select: { id: true, offerId: true, wellId: true, dn: true, wellType: true }
                   })
                 : [],
             telemetryIds.length > 0
@@ -1239,6 +1292,7 @@ export class TrainingPipeline {
                 offerId: telemetry?.offerId ?? null,
                 wellId: telemetry?.wellId ?? null,
                 hasTelemetry: Boolean(telemetry),
+                technologyGroup: resolveTechnologyGroup(telemetry?.dn, telemetry?.wellType),
                 labelAvailableAt: resolveLabelAvailableAt(
                     feature.label,
                     feature.telemetryId ? (eventsByTelemetry.get(feature.telemetryId) ?? []) : []

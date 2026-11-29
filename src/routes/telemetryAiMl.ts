@@ -44,9 +44,19 @@ import {
 import { getTrainingUserIds } from '../services/ml/trainingUsers';
 import type { VerifiedPrediction } from '../services/ml/predictionProvenance';
 import { parseTrainingGroupDiagnosticsFromSnapshot } from '../services/ml/trainingGroupDiagnostics';
+import { parseTechnologyGroupDiagnosticsFromSnapshot } from '../services/ml/technologyGroupDiagnostics';
 
 const router = Router();
 type FallbackOutcomeReason = z.infer<typeof fallbackOutcomeReasonSchema>;
+const technologyGroupStatsQuerySchema = z
+    .object({
+        from: z.string().datetime({ offset: true }).optional(),
+        to: z.string().datetime({ offset: true }).optional(),
+        modelVersion: z.string().trim().min(1).max(100).optional()
+    })
+    .refine((query) => !query.from || !query.to || Date.parse(query.from) <= Date.parse(query.to), {
+        message: 'from must not be after to'
+    });
 const COMPATIBILITY_SAMPLE_LIMIT = 500;
 const ONLINE_AUC_ERROR_LOG_INTERVAL_MS = 5 * 60 * 1000;
 let lastOnlineAucErrorLogAt: number | null = null;
@@ -1637,6 +1647,71 @@ router.post(
 );
 
 // ETAP 8: historia treningów ML (tabela AiTrainingRun) — ostatnie 20.
+router.get(
+    '/ai/technology-groups/training-stats',
+    requireAuth,
+    requireAdmin,
+    READ_LIMITER,
+    async (req: Request, res: Response) => {
+        const query = technologyGroupStatsQuerySchema.safeParse(req.query);
+        if (!query.success) {
+            res.status(400).json({ error: 'Nieprawidłowe filtry statystyk grup technologicznych' });
+            return;
+        }
+        try {
+            const { from, to, modelVersion } = query.data;
+            const startedAt = {
+                ...(from ? { gte: new Date(from).toISOString() } : {}),
+                ...(to ? { lte: new Date(to).toISOString() } : {})
+            };
+            const runs = await prisma.aiTrainingRun.findMany({
+                where: {
+                    ...(Object.keys(startedAt).length > 0 ? { startedAt } : {}),
+                    ...(modelVersion ? { candidateModelVersion: modelVersion } : {})
+                },
+                orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+                take: 101,
+                select: {
+                    id: true,
+                    startedAt: true,
+                    finishedAt: true,
+                    datasetStartAt: true,
+                    datasetEndAt: true,
+                    status: true,
+                    candidateModelVersion: true,
+                    datasetFingerprint: true,
+                    datasetSize: true,
+                    trainSize: true,
+                    validationSize: true,
+                    testSize: true,
+                    lineageSnapshot: true
+                }
+            });
+            res.json({
+                truncated: runs.length > 100,
+                runs: runs.slice(0, 100).map((run) => ({
+                    runId: run.id,
+                    startedAt: run.startedAt,
+                    finishedAt: run.finishedAt,
+                    evaluationPeriod: { from: run.datasetStartAt, to: run.datasetEndAt },
+                    status: run.status,
+                    modelVersion: run.candidateModelVersion,
+                    datasetFingerprint: run.datasetFingerprint,
+                    datasetSize: run.datasetSize,
+                    split: {
+                        train: run.trainSize,
+                        validation: run.validationSize,
+                        test: run.testSize
+                    },
+                    groups: parseTechnologyGroupDiagnosticsFromSnapshot(run.lineageSnapshot)
+                }))
+            });
+        } catch (e) {
+            sendInternalError(res, 'AiMlRoute', e);
+        }
+    }
+);
+
 router.get(
     '/ai/training/runs',
     requireAuth,

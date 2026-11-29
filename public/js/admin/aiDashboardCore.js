@@ -18,7 +18,8 @@
         trainingUsers: '/api/telemetry/ai/training-users',
         users: '/api/users',
         drift: '/api/telemetry/ai/drift',
-        predictionsStats: '/api/telemetry/ai/predictions/stats'
+        predictionsStats: '/api/telemetry/ai/predictions/stats',
+        technologyGroupStats: '/api/telemetry/ai/technology-groups/training-stats'
     };
     window.AI_ENDPOINTS = ENDPOINTS;
 
