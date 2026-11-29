@@ -16,7 +16,9 @@ function parseNominalDn(value: unknown): {
     dn: number | null;
     reason: 'missing_dn' | 'invalid_dn' | null;
 } {
-    if (value == null || value === '') return { dn: null, reason: 'missing_dn' };
+    if (value == null || (typeof value === 'string' && value.trim() === '')) {
+        return { dn: null, reason: 'missing_dn' };
+    }
     if (typeof value === 'number') {
         return Number.isSafeInteger(value) && value > 0
             ? { dn: value, reason: null }
@@ -98,4 +100,21 @@ export function resolveTechnologyGroup(dnValue: unknown, wellTypeValue: unknown)
         wellType: wellType === 'standard' ? 'standard' : 'unknown',
         reason: wellType === null ? 'missing_type' : 'recognized'
     };
+}
+
+export function resolveTechnologyGroupKey(key: string): TechnologyGroup {
+    if (key === 'type:styczna') return resolveTechnologyGroup('styczna', null);
+    if (key === 'data:unknown') return resolveTechnologyGroup(null, null);
+    if (key === 'data:invalid') return resolveTechnologyGroup('invalid', null);
+
+    const diameter = /^dn:(\d+)$/.exec(key);
+    if (diameter) return resolveTechnologyGroup(diameter[1], 'standard');
+
+    const special = /^type:psia_buda:dn:(\d+)$/.exec(key);
+    if (special) return resolveTechnologyGroup(special[1], 'psia_buda');
+
+    const unknownType = /^data:unknown_type:dn:(\d+)$/.exec(key);
+    if (unknownType) return resolveTechnologyGroup(unknownType[1], 'unknown');
+
+    throw new Error(`Unknown technology group key: ${key}`);
 }

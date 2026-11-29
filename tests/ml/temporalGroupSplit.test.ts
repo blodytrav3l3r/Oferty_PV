@@ -95,6 +95,37 @@ describe('splitChronologicalGroups', () => {
         expect([...result.train, ...result.validation, ...result.test]).toHaveLength(1);
     });
 
+    it('reports excluded and purged sample counts by the captured technology group', () => {
+        const rows = Array.from({ length: 20 }, (_, index) => ({
+            ...sample(`group-${index}`, index + 1),
+            technologyGroupKey: index % 2 ? 'dn:1200' : 'dn:1000'
+        }));
+        rows[14] = { ...rows[14], offerId: rows[13].offerId };
+        rows.push(
+            {
+                ...sample('missing-time-group', 21, { labelAvailableAt: null }),
+                technologyGroupKey: 'type:styczna'
+            },
+            {
+                ...sample('invalid-identity-group', 22, { wellId: null }),
+                technologyGroupKey: 'type:psia_buda:dn:1000'
+            }
+        );
+
+        const result = splitChronologicalGroups(rows);
+
+        expect(result.diagnostics.excludedByTechnologyGroup).toEqual({
+            'dn:1000': { missingLabelTime: 0, invalidGroupIdentity: 0, purgedSamples: 1 },
+            'dn:1200': { missingLabelTime: 0, invalidGroupIdentity: 0, purgedSamples: 1 },
+            'type:styczna': { missingLabelTime: 1, invalidGroupIdentity: 0, purgedSamples: 0 },
+            'type:psia_buda:dn:1000': {
+                missingLabelTime: 0,
+                invalidGroupIdentity: 1,
+                purgedSamples: 0
+            }
+        });
+    });
+
     it('produces deterministic splits independent of input order', () => {
         const rows = Array.from({ length: 30 }, (_, index) => sample(`row-${index}`, index + 1));
 

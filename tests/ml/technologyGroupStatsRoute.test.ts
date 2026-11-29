@@ -3,10 +3,18 @@ import express from 'express';
 import request from 'supertest';
 
 const mockFindRuns = jest.fn<any>();
+const mockGetTelemetryStats = jest.fn<any>();
 
 jest.mock('../../src/prismaClient', () => ({
     __esModule: true,
     default: { aiTrainingRun: { findMany: (...args: unknown[]) => mockFindRuns(...args) } }
+}));
+jest.mock('../../src/services/ml/technologyGroupTelemetry', () => ({
+    getTechnologyGroupTelemetryStats: (...args: unknown[]) => mockGetTelemetryStats(...args),
+    resolveTelemetryStatsPeriod: (from: string, to: string) => ({
+        from: from || '2026-09-01T00:00:00.000Z',
+        to: to || '2026-11-30T00:00:00.000Z'
+    })
 }));
 jest.mock('../../src/middleware/auth', () => ({
     requireAuth: (req: any, res: any, next: any) => {
@@ -42,6 +50,13 @@ describe('GET /ai/technology-groups/training-stats', () => {
 
     beforeEach(async () => {
         jest.clearAllMocks();
+        mockGetTelemetryStats.mockResolvedValue({
+            source: 'ai_telemetry_logs',
+            modelVersion: null,
+            period: { from: '2026-11-01T00:00:00.000Z', to: '2026-11-30T23:59:59.999Z' },
+            groups: [],
+            unattributedTelemetryEvents: 0
+        });
         const { default: router } = await import('../../src/routes/telemetryAiMl');
         app = express();
         app.use('/api/telemetry', router);
@@ -142,6 +157,15 @@ describe('GET /ai/technology-groups/training-stats', () => {
                 groups: [{ key: 'dn:1000', testMetrics: { rocAuc: 1 } }]
             }
         });
+        expect(response.body.telemetryStats).toMatchObject({
+            source: 'ai_telemetry_logs',
+            modelVersion: null,
+            groups: []
+        });
+        expect(mockGetTelemetryStats).toHaveBeenCalledWith(
+            '2026-11-01T00:00:00.000Z',
+            '2026-11-30T23:59:59.999Z'
+        );
         expect(JSON.stringify(response.body)).not.toContain('userId');
         expect(mockFindRuns).toHaveBeenCalledWith(
             expect.objectContaining({

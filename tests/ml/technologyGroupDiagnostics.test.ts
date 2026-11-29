@@ -120,4 +120,29 @@ describe('computeTechnologyGroupDiagnostics', () => {
         ).toBeNull();
         expect(parseTechnologyGroupDiagnosticsFromSnapshot('{invalid')).toBeNull();
     });
+
+    it('retains per-group exclusions even when no sample from the group survives splitting', () => {
+        const diagnostics = computeTechnologyGroupDiagnostics([], rocAuc, {
+            missingLabelTime: 1,
+            invalidGroupIdentity: 0,
+            purgedGroups: 0,
+            purgedSamples: 0,
+            byGroup: {
+                'type:styczna': {
+                    missingLabelTime: 1,
+                    invalidGroupIdentity: 0,
+                    purgedSamples: 0
+                }
+            }
+        });
+
+        expect(diagnostics.groups).toEqual([
+            expect.objectContaining({
+                key: 'type:styczna',
+                samples: { train: 0, validation: 0, test: 0 },
+                excluded: { missingLabelTime: 1, invalidGroupIdentity: 0, purgedSamples: 0 }
+            })
+        ]);
+        expect(diagnostics.totalSamples).toBe(0);
+    });
 });

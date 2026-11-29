@@ -120,6 +120,7 @@ interface TrainingRecord extends TemporalTrainingSample {
     createdAt: string;
     hasTelemetry: boolean;
     technologyGroup: TechnologyGroup;
+    technologyGroupKey: string;
 }
 
 interface TrainingExample {
@@ -951,7 +952,8 @@ export class TrainingPipeline {
                     missingLabelTime: split.diagnostics.excludedMissingLabelTime,
                     invalidGroupIdentity: split.diagnostics.excludedInvalidGroupIdentity,
                     purgedGroups: split.diagnostics.purgedGroups,
-                    purgedSamples: split.diagnostics.purgedSamples
+                    purgedSamples: split.diagnostics.purgedSamples,
+                    byGroup: split.diagnostics.excludedByTechnologyGroup
                 }
             );
             const lineageMetrics = {
@@ -1285,6 +1287,7 @@ export class TrainingPipeline {
             const telemetry = feature.telemetryId
                 ? telemetryById.get(feature.telemetryId)
                 : undefined;
+            const technologyGroup = resolveTechnologyGroup(telemetry?.dn, telemetry?.wellType);
             return {
                 sampleId: feature.id,
                 telemetryId: feature.telemetryId,
@@ -1292,7 +1295,8 @@ export class TrainingPipeline {
                 offerId: telemetry?.offerId ?? null,
                 wellId: telemetry?.wellId ?? null,
                 hasTelemetry: Boolean(telemetry),
-                technologyGroup: resolveTechnologyGroup(telemetry?.dn, telemetry?.wellType),
+                technologyGroup,
+                technologyGroupKey: technologyGroup.key,
                 labelAvailableAt: resolveLabelAvailableAt(
                     feature.label,
                     feature.telemetryId ? (eventsByTelemetry.get(feature.telemetryId) ?? []) : []

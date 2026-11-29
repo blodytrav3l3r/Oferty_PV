@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { TrainingSplit } from './trainingLineage';
-import type { TechnologyGroup } from './technologyGroup';
+import { resolveTechnologyGroupKey, type TechnologyGroup } from './technologyGroup';
 import {
     computeBrier,
     computeConfusion,
@@ -35,7 +35,17 @@ export const technologyGroupDiagnosticsSchema = z
             missingLabelTime: countSchema,
             invalidGroupIdentity: countSchema,
             purgedGroups: countSchema,
-            purgedSamples: countSchema
+            purgedSamples: countSchema,
+            byGroup: z
+                .record(
+                    z.string(),
+                    z.object({
+                        missingLabelTime: countSchema,
+                        invalidGroupIdentity: countSchema,
+                        purgedSamples: countSchema
+                    })
+                )
+                .optional()
         }),
         groups: z.array(
             z.object({
@@ -54,6 +64,13 @@ export const technologyGroupDiagnosticsSchema = z
                 uniqueOffers: splitCountsSchema,
                 firstSampleAt: z.string().datetime({ offset: true }).nullable().optional(),
                 lastSampleAt: z.string().datetime({ offset: true }).nullable().optional(),
+                excluded: z
+                    .object({
+                        missingLabelTime: countSchema,
+                        invalidGroupIdentity: countSchema,
+                        purgedSamples: countSchema
+                    })
+                    .optional(),
                 shareOfDataset: nullableRateSchema,
                 testMetrics: z.object({
                     sampleSize: countSchema,
@@ -109,6 +126,14 @@ export interface TechnologyGroupExcludedSamples {
     invalidGroupIdentity: number;
     purgedGroups: number;
     purgedSamples: number;
+    byGroup?: Record<
+        string,
+        {
+            missingLabelTime: number;
+            invalidGroupIdentity: number;
+            purgedSamples: number;
+        }
+    >;
 }
 
 const EMPTY_EXCLUSIONS: TechnologyGroupExcludedSamples = {
@@ -223,18 +248,28 @@ export function computeTechnologyGroupDiagnostics(
         }
     >();
 
+    const emptyGroupRow = (group: TechnologyGroup) => ({
+        group,
+        samples: emptyCounts(),
+        effectiveWeight: { train: 0, validation: 0, test: 0 },
+        classes: emptyClasses(),
+        wells: { train: new Set<string>(), validation: new Set<string>(), test: new Set<string>() },
+        offers: {
+            train: new Set<string>(),
+            validation: new Set<string>(),
+            test: new Set<string>()
+        },
+        testRows: [] as TechnologyGroupTrainingSample[],
+        firstSampleAt: null as string | null,
+        lastSampleAt: null as string | null
+    });
+
+    for (const key of Object.keys(excluded.byGroup ?? {})) {
+        grouped.set(key, emptyGroupRow(resolveTechnologyGroupKey(key)));
+    }
+
     for (const sample of samples) {
-        const row = grouped.get(sample.group.key) ?? {
-            group: sample.group,
-            samples: emptyCounts(),
-            effectiveWeight: { train: 0, validation: 0, test: 0 },
-            classes: emptyClasses(),
-            wells: { train: new Set(), validation: new Set(), test: new Set() },
-            offers: { train: new Set(), validation: new Set(), test: new Set() },
-            testRows: [],
-            firstSampleAt: null,
-            lastSampleAt: null
-        };
+        const row = grouped.get(sample.group.key) ?? emptyGroupRow(sample.group);
         row.samples[sample.split]++;
         if (Number.isFinite(sample.weight) && (sample.weight ?? 0) >= 0) {
             row.effectiveWeight[sample.split] += sample.weight ?? 0;
@@ -289,6 +324,7 @@ export function computeTechnologyGroupDiagnostics(
                 },
                 firstSampleAt,
                 lastSampleAt,
+                ...(excluded.byGroup?.[group.key] ? { excluded: excluded.byGroup[group.key] } : {}),
                 shareOfDataset:
                     totalSamples > 0
                         ? (splitCounts.train + splitCounts.validation + splitCounts.test) /

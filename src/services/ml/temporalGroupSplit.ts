@@ -5,6 +5,7 @@ export interface TemporalTrainingSample {
     offerId: string | null;
     wellId: string | null;
     labelAvailableAt: string | null;
+    technologyGroupKey?: string | null;
 }
 
 export interface LabelFeedbackEvent {
@@ -17,6 +18,14 @@ export interface TemporalGroupSplitDiagnostics {
     excludedInvalidGroupIdentity: number;
     purgedGroups: number;
     purgedSamples: number;
+    excludedByTechnologyGroup: Record<
+        string,
+        {
+            missingLabelTime: number;
+            invalidGroupIdentity: number;
+            purgedSamples: number;
+        }
+    >;
 }
 
 export type TemporalGroupSplit<T extends TemporalTrainingSample> =
@@ -157,14 +166,33 @@ function createEmptyDiagnostics(): TemporalGroupSplitDiagnostics {
         excludedMissingLabelTime: 0,
         excludedInvalidGroupIdentity: 0,
         purgedGroups: 0,
+        purgedSamples: 0,
+        excludedByTechnologyGroup: {}
+    };
+}
+
+function incrementGroupExclusion(
+    counts: Map<string, TemporalGroupSplitDiagnostics['excludedByTechnologyGroup'][string]>,
+    sample: TemporalTrainingSample,
+    reason: 'missingLabelTime' | 'invalidGroupIdentity' | 'purgedSamples'
+): void {
+    const groupKey = normalizeIdentity(sample.technologyGroupKey ?? null) ?? 'data:unknown';
+    const previous = counts.get(groupKey) ?? {
+        missingLabelTime: 0,
+        invalidGroupIdentity: 0,
         purgedSamples: 0
     };
+    counts.set(groupKey, { ...previous, [reason]: previous[reason] + 1 });
 }
 
 export function splitChronologicalGroups<T extends TemporalTrainingSample>(
     samples: readonly T[]
 ): TemporalGroupSplit<T> {
     const diagnostics = createEmptyDiagnostics();
+    const excludedByTechnologyGroup = new Map<
+        string,
+        TemporalGroupSplitDiagnostics['excludedByTechnologyGroup'][string]
+    >();
     const sampleIds = samples.map((sample) => sample.sampleId.trim());
     if (sampleIds.some((sampleId) => !sampleId) || new Set(sampleIds).size !== sampleIds.length) {
         return {
@@ -182,10 +210,12 @@ export function splitChronologicalGroups<T extends TemporalTrainingSample>(
         const timestamp = sample.labelAvailableAt ? Date.parse(sample.labelAvailableAt) : NaN;
         if (!Number.isFinite(timestamp)) {
             diagnostics.excludedMissingLabelTime++;
+            incrementGroupExclusion(excludedByTechnologyGroup, sample, 'missingLabelTime');
             continue;
         }
         if (!normalizeIdentity(sample.offerId) || !normalizeIdentity(sample.wellId)) {
             diagnostics.excludedInvalidGroupIdentity++;
+            incrementGroupExclusion(excludedByTechnologyGroup, sample, 'invalidGroupIdentity');
             continue;
         }
         timedSamples.push({ sample, timestamp });
@@ -214,6 +244,9 @@ export function splitChronologicalGroups<T extends TemporalTrainingSample>(
         if (!split) {
             diagnostics.purgedGroups++;
             diagnostics.purgedSamples += group.samples.length;
+            group.samples.forEach(({ sample }) =>
+                incrementGroupExclusion(excludedByTechnologyGroup, sample, 'purgedSamples')
+            );
             continue;
         }
         partitions[split].push(...group.samples);
@@ -227,6 +260,13 @@ export function splitChronologicalGroups<T extends TemporalTrainingSample>(
         train: toSamples(partitions.train),
         validation: toSamples(partitions.validation),
         test: toSamples(partitions.test),
-        diagnostics
+        diagnostics: {
+            ...diagnostics,
+            excludedByTechnologyGroup: Object.fromEntries(
+                [...excludedByTechnologyGroup.entries()].sort(([left], [right]) =>
+                    left.localeCompare(right)
+                )
+            )
+        }
     };
 }

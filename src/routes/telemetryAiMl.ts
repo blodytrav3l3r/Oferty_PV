@@ -45,6 +45,10 @@ import { getTrainingUserIds } from '../services/ml/trainingUsers';
 import type { VerifiedPrediction } from '../services/ml/predictionProvenance';
 import { parseTrainingGroupDiagnosticsFromSnapshot } from '../services/ml/trainingGroupDiagnostics';
 import { parseTechnologyGroupDiagnosticsFromSnapshot } from '../services/ml/technologyGroupDiagnostics';
+import {
+    getTechnologyGroupTelemetryStats,
+    resolveTelemetryStatsPeriod
+} from '../services/ml/technologyGroupTelemetry';
 
 const router = Router();
 type FallbackOutcomeReason = z.infer<typeof fallbackOutcomeReasonSchema>;
@@ -1660,35 +1664,46 @@ router.get(
         }
         try {
             const { from, to, modelVersion } = query.data;
+            const telemetryPeriod = resolveTelemetryStatsPeriod(from, to);
+            if (!telemetryPeriod) {
+                res.status(400).json({
+                    error: 'Zakres telemetrii może obejmować maksymalnie 366 dni'
+                });
+                return;
+            }
             const startedAt = {
                 ...(from ? { gte: new Date(from).toISOString() } : {}),
                 ...(to ? { lte: new Date(to).toISOString() } : {})
             };
-            const runs = await prisma.aiTrainingRun.findMany({
-                where: {
-                    ...(Object.keys(startedAt).length > 0 ? { startedAt } : {}),
-                    ...(modelVersion ? { candidateModelVersion: modelVersion } : {})
-                },
-                orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-                take: 101,
-                select: {
-                    id: true,
-                    startedAt: true,
-                    finishedAt: true,
-                    datasetStartAt: true,
-                    datasetEndAt: true,
-                    status: true,
-                    candidateModelVersion: true,
-                    datasetFingerprint: true,
-                    datasetSize: true,
-                    trainSize: true,
-                    validationSize: true,
-                    testSize: true,
-                    lineageSnapshot: true
-                }
-            });
+            const [runs, telemetryStats] = await Promise.all([
+                prisma.aiTrainingRun.findMany({
+                    where: {
+                        ...(Object.keys(startedAt).length > 0 ? { startedAt } : {}),
+                        ...(modelVersion ? { candidateModelVersion: modelVersion } : {})
+                    },
+                    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+                    take: 101,
+                    select: {
+                        id: true,
+                        startedAt: true,
+                        finishedAt: true,
+                        datasetStartAt: true,
+                        datasetEndAt: true,
+                        status: true,
+                        candidateModelVersion: true,
+                        datasetFingerprint: true,
+                        datasetSize: true,
+                        trainSize: true,
+                        validationSize: true,
+                        testSize: true,
+                        lineageSnapshot: true
+                    }
+                }),
+                getTechnologyGroupTelemetryStats(telemetryPeriod.from, telemetryPeriod.to)
+            ]);
             res.json({
                 truncated: runs.length > 100,
+                telemetryStats,
                 runs: runs.slice(0, 100).map((run) => ({
                     runId: run.id,
                     startedAt: run.startedAt,

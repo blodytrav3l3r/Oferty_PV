@@ -1,4 +1,7 @@
-import { resolveTechnologyGroup } from '../../src/services/ml/technologyGroup';
+import {
+    resolveTechnologyGroup,
+    resolveTechnologyGroupKey
+} from '../../src/services/ml/technologyGroup';
 
 describe('resolveTechnologyGroup', () => {
     it.each([
@@ -35,7 +38,7 @@ describe('resolveTechnologyGroup', () => {
         });
     });
 
-    it.each([null, undefined, ''])('keeps missing diameter unknown (%s)', (dn) => {
+    it.each([null, undefined, '', '   '])('keeps missing diameter unknown (%s)', (dn) => {
         expect(resolveTechnologyGroup(dn, 'standard')).toMatchObject({
             key: 'data:unknown',
             kind: 'unknown',
@@ -61,6 +64,22 @@ describe('resolveTechnologyGroup', () => {
             key: 'data:unknown_type:dn:1000',
             kind: 'unknown',
             reason: 'unknown_type'
+        });
+    });
+
+    it.each([
+        [1000, 'standard'],
+        ['styczna', null],
+        [1200, 'psia_buda'],
+        [1500, 'future_type'],
+        [null, null],
+        ['bad', null]
+    ])('resolves canonical group keys for %s / %s', (dn, wellType) => {
+        const group = resolveTechnologyGroup(dn, wellType);
+        expect(resolveTechnologyGroupKey(group.key)).toMatchObject({
+            key: group.key,
+            label: group.label,
+            kind: group.kind
         });
     });
 });

@@ -49,6 +49,36 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('AI technology group dashboard', () => {
     it('shows the held-out run metrics and explains unavailable values', async () => {
         const { window } = loadPanels({
+            telemetryStats: {
+                source: 'ai_telemetry_logs',
+                modelVersion: null,
+                period: { from: '2026-09-01T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z' },
+                unattributedTelemetryEvents: 2,
+                groups: [
+                    {
+                        key: 'dn:1000',
+                        label: 'DN 1000',
+                        kind: 'diameter',
+                        telemetryLogs: 12,
+                        uniqueWells: 5,
+                        uniqueOffers: 4,
+                        snapshotConfigurations: 7,
+                        aiSuggestLogs: 2,
+                        acceptedLogs: 3,
+                        rejectedLogs: 1,
+                        modifiedLogs: 2,
+                        structurallyTrainingEligibleLogs: 8,
+                        missingDn: 0,
+                        missingWellType: 1,
+                        missingFeatureSnapshot: 2,
+                        missingComponents: 1,
+                        linkedTelemetryEvents: 6,
+                        linkedDecisionEvents: { accepted: 2, rejected: 1, modified: 1 },
+                        firstSampleAt: '2026-09-01T00:00:00.000Z',
+                        lastSampleAt: '2026-11-29T00:00:00.000Z'
+                    }
+                ]
+            },
             runs: [
                 {
                     runId: 'run-1',
@@ -63,14 +93,28 @@ describe('AI technology group dashboard', () => {
                                 samples: { train: 80, validation: 10, test: 10 },
                                 uniqueWells: { train: 40, validation: 5, test: 5 },
                                 uniqueOffers: { train: 30, validation: 4, test: 3 },
-                                testMetrics: { status: 'available', rocAuc: 0.9, f1: 0.8 }
+                                testMetrics: {
+                                    status: 'available',
+                                    sampleSize: 10,
+                                    positive: 5,
+                                    negative: 5,
+                                    rocAuc: 0.9,
+                                    f1: 0.8
+                                }
                             },
                             {
                                 key: 'type:styczna',
                                 label: 'Styczne',
                                 samples: { train: 4, validation: 1, test: 1 },
                                 uniqueWells: { train: 4, validation: 1, test: 1 },
-                                testMetrics: { status: 'insufficient_data', rocAuc: null, f1: null }
+                                testMetrics: {
+                                    status: 'insufficient_data',
+                                    sampleSize: 1,
+                                    positive: 1,
+                                    negative: 0,
+                                    rocAuc: null,
+                                    f1: null
+                                }
                             }
                         ]
                     }
@@ -87,18 +131,25 @@ describe('AI technology group dashboard', () => {
         );
         expect(host.textContent).toContain('DN 1000');
         expect(host.textContent).toContain('Styczne');
-        const firstRowCells = host.querySelector('tbody tr')?.children;
+        const firstRowCells = host
+            .querySelectorAll('.ai-table')[1]
+            ?.querySelector('tbody tr')?.children;
         expect(firstRowCells?.[2].textContent).toBe('40 / 5 / 5');
         expect(firstRowCells?.[3].textContent).toBe('30 / 4 / 3');
         expect(host.textContent).toContain('90%');
         expect(host.textContent).toContain('N/A — niewystarczające dane');
         expect(host.textContent).toContain('Akceptacja użytkownika nie jest Accuracy');
+        expect(host.textContent).toContain('Telemetria w okresie');
+        expect(host.textContent).toContain('Obie klasy w holdoucie');
+        expect(host.textContent).toContain('Historia holdoutu per grupa');
 
         const groupSelect: any = host.querySelector('[name="group"]');
         groupSelect.value = 'type:styczna';
         groupSelect.dispatchEvent(new Event('change', { bubbles: true }));
         expect(host.textContent).toContain('Styczne');
-        expect(host.querySelector('tbody')?.textContent).not.toContain('DN 1000');
+        expect(
+            host.querySelectorAll('.ai-table')[1]?.querySelector('tbody')?.textContent
+        ).not.toContain('DN 1000');
     });
 
     it('applies a bounded period and model version through query parameters', async () => {

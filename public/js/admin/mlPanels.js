@@ -365,7 +365,163 @@
             : '';
     }
 
-    function renderTechnologyGroupRun(host, run, selectedGroupKey) {
+    function renderTechnologyGroupTelemetry(stats, selectedGroupKey) {
+        const groups = stats && Array.isArray(stats.groups) ? stats.groups : [];
+        const visibleGroups = selectedGroupKey
+            ? groups.filter(function (group) {
+                  return group.key === selectedGroupKey;
+              })
+            : groups;
+        if (!stats) return '';
+        if (visibleGroups.length === 0) {
+            return (
+                '<section aria-label="Statystyki logów telemetrii według grupy"><h5>Telemetria w okresie</h5>' +
+                '<div class="ai-model-empty" role="status">Brak logów telemetrii w wybranym okresie dla tej grupy.</div></section>'
+            );
+        }
+        const rows = visibleGroups
+            .map(function (group) {
+                const decisions = group.linkedDecisionEvents || {};
+                return (
+                    '<tr class="' +
+                    technologyGroupColor(group) +
+                    '">' +
+                    '<th scope="row">' +
+                    window.escapeHtml(group.label || group.key) +
+                    '</th>' +
+                    '<td>' +
+                    formatGroupCount(group.telemetryLogs) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(group.uniqueWells) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(group.uniqueOffers) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(group.snapshotConfigurations) +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(group.aiSuggestLogs) +
+                    '</td>' +
+                    '<td>' +
+                    [group.acceptedLogs, group.rejectedLogs, group.modifiedLogs]
+                        .map(formatGroupCount)
+                        .join(' / ') +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(group.linkedTelemetryEvents) +
+                    '</td>' +
+                    '<td>' +
+                    [decisions.accepted, decisions.rejected, decisions.modified]
+                        .map(formatGroupCount)
+                        .join(' / ') +
+                    '</td>' +
+                    '<td>' +
+                    formatGroupCount(group.structurallyTrainingEligibleLogs) +
+                    '</td>' +
+                    '<td>' +
+                    [
+                        group.missingDn,
+                        group.missingWellType,
+                        group.missingFeatureSnapshot,
+                        group.missingComponents
+                    ]
+                        .map(formatGroupCount)
+                        .join(' / ') +
+                    '</td>' +
+                    '<td>' +
+                    window.escapeHtml(group.firstSampleAt || 'N/A') +
+                    ' / ' +
+                    window.escapeHtml(group.lastSampleAt || 'N/A') +
+                    '</td>' +
+                    '</tr>'
+                );
+            })
+            .join('');
+        const range = stats.period
+            ? window.escapeHtml(stats.period.from) + ' – ' + window.escapeHtml(stats.period.to)
+            : 'N/A';
+        return (
+            '<section aria-label="Statystyki logów telemetrii według grupy">' +
+            '<h5>Telemetria w okresie</h5>' +
+            '<p class="ai-technology-groups-provenance" role="note">' +
+            'Źródło: zapisane logi telemetrii, ' +
+            range +
+            '. To liczba rekordów, nie wszystkich wywołań solvera ani rekomendacji modelu. ' +
+            'AI_SUGGEST oznacza źródło logu; wersja modelu nie jest zapisana, więc filtr modelu dotyczy tylko runów treningowych. ' +
+            'Akceptacja użytkownika nie jest Accuracy. Flagi decyzji i zdarzenia label są osobnymi licznikami; niepowiązane zdarzenia: ' +
+            formatGroupCount(stats.unattributedTelemetryEvents) +
+            '. Kwalifikowalność jest strukturalna i nie potwierdza historycznej allowlisty.' +
+            '</p><div class="ai-table-wrap"><table class="ai-table"><thead><tr>' +
+            '<th scope="col">Grupa</th><th scope="col">Logi</th><th scope="col">Studnie</th><th scope="col">Oferty</th>' +
+            '<th scope="col">Unikalne snapshoty</th><th scope="col">Logi AI_SUGGEST</th>' +
+            '<th scope="col" title="Flagi zapisane na rekordach: zaakceptowany / odrzucony / zmodyfikowany">Flagi A/O/M</th>' +
+            '<th scope="col">Zdarzenia powiązane</th>' +
+            '<th scope="col" title="Powiązane zdarzenia label_accept / label_reject / label_modify">Zdarzenia A/O/M</th>' +
+            '<th scope="col" title="Strukturalna kompletność logu; nie historyczna zgoda użytkownika">Kandydaci strukturalni</th>' +
+            '<th scope="col" title="Brakujące: DN / typ / feature snapshot / komponenty">Braki DN/typ/cechy/komp.</th>' +
+            '<th scope="col">Pierwszy / ostatni log</th></tr></thead><tbody>' +
+            rows +
+            '</tbody></table></div></section>'
+        );
+    }
+
+    function renderTechnologyGroupHistory(runs, selectedGroupKey) {
+        const visibleRuns = selectedGroupKey ? runs : runs.slice(0, 10);
+        const rows = [];
+        visibleRuns.forEach(function (run) {
+            const groups = run.groups && Array.isArray(run.groups.groups) ? run.groups.groups : [];
+            groups
+                .filter(function (group) {
+                    return !selectedGroupKey || group.key === selectedGroupKey;
+                })
+                .forEach(function (group) {
+                    const metrics = group.testMetrics || {};
+                    rows.push(
+                        '<tr class="' +
+                            technologyGroupColor(group) +
+                            '">' +
+                            '<td>' +
+                            window.escapeHtml(run.startedAt || 'N/A') +
+                            '</td>' +
+                            '<td>' +
+                            window.escapeHtml(run.modelVersion || 'N/A') +
+                            '</td>' +
+                            '<th scope="row">' +
+                            window.escapeHtml(group.label || group.key) +
+                            '</th>' +
+                            '<td>' +
+                            formatGroupCount(metrics.sampleSize) +
+                            '</td>' +
+                            '<td>' +
+                            formatGroupCount(metrics.positive) +
+                            ' / ' +
+                            formatGroupCount(metrics.negative) +
+                            '</td>' +
+                            '<td>' +
+                            formatGroupMetric(metrics.rocAuc) +
+                            '</td>' +
+                            '<td>' +
+                            formatGroupMetric(metrics.f1) +
+                            '</td>' +
+                            '</tr>'
+                    );
+                });
+        });
+        if (rows.length === 0) return '';
+        return (
+            '<section aria-label="Historia metryk grup technologicznych"><h5>Historia holdoutu per grupa</h5>' +
+            '<div class="ai-table-wrap"><table class="ai-table"><thead><tr>' +
+            '<th scope="col">Run</th><th scope="col">Model</th><th scope="col">Grupa</th>' +
+            '<th scope="col">Test n</th><th scope="col">Klasy + / −</th><th scope="col">ROC-AUC</th><th scope="col">F1</th>' +
+            '</tr></thead><tbody>' +
+            rows.join('') +
+            '</tbody></table></div></section>'
+        );
+    }
+
+    function renderTechnologyGroupRun(host, run, selectedGroupKey, runs, telemetryStats) {
         const allGroups =
             run && run.groups && Array.isArray(run.groups.groups) ? run.groups.groups : [];
         const groups = selectedGroupKey
@@ -373,12 +529,6 @@
                   return group.key === selectedGroupKey;
               })
             : allGroups;
-        if (!run || !run.groups || groups.length === 0) {
-            host.innerHTML =
-                '<div class="ai-model-empty" role="status">Brak diagnostyki grup dla tego przebiegu. Starsze treningi nie zapisywały rozkładu grup; metryki są N/A.</div>';
-            return;
-        }
-
         const rows = groups
             .map(function (group) {
                 const total = ['train', 'validation', 'test'].reduce(function (sum, split) {
@@ -407,6 +557,12 @@
                     metrics.status === 'available'
                         ? 'Wynik obserwacyjny'
                         : 'N/A — niewystarczające dane';
+                const readiness =
+                    metrics.sampleSize === 0
+                        ? 'Brak próbek w holdoucie'
+                        : metrics.positive === 0 || metrics.negative === 0
+                          ? 'W holdoucie jest jedna klasa'
+                          : 'Obie klasy w holdoucie; próg liczebności nieustalony';
                 return (
                     '<tr class="' +
                     technologyGroupColor(group) +
@@ -446,19 +602,19 @@
                     '<td>' +
                     window.escapeHtml(quality) +
                     '</td>' +
-                    '<td>N/A — brak uzasadnionego progu</td>' +
+                    '<td>' +
+                    window.escapeHtml(readiness) +
+                    '</td>' +
                     '<td>N/A — brak baseline per grupa</td>' +
-                    '<td>N/A — brak zweryfikowanego feedbacku per grupa</td>' +
-                    '<td>N/A — brak wiarygodnej korekty per grupa</td>' +
                     '</tr>'
                 );
             })
             .join('');
-        const model = window.escapeHtml(run.modelVersion || 'brak wersji');
-        const startedAt = window.escapeHtml(run.startedAt || '');
-        const fingerprint = window.escapeHtml(run.datasetFingerprint || 'brak');
+        const model = window.escapeHtml((run && run.modelVersion) || 'brak wersji');
+        const startedAt = window.escapeHtml((run && run.startedAt) || '');
+        const fingerprint = window.escapeHtml((run && run.datasetFingerprint) || 'brak');
         const period =
-            run.evaluationPeriod && run.evaluationPeriod.from && run.evaluationPeriod.to
+            run && run.evaluationPeriod && run.evaluationPeriod.from && run.evaluationPeriod.to
                 ? window.escapeHtml(run.evaluationPeriod.from) +
                   ' – ' +
                   window.escapeHtml(run.evaluationPeriod.to)
@@ -467,9 +623,9 @@
         const selectedMetrics = (selected && selected.testMetrics) || {};
         const selectedClasses = (selected && selected.classes) || {};
         const matrix = selectedMetrics.confusion;
-        const excluded = (run.groups && run.groups.excluded) || {};
+        const excluded = (run && run.groups && run.groups.excluded) || {};
         const excludedText =
-            'Wykluczenia całego runu (nieprzypisane do grup): brak czasu etykiety ' +
+            'Wykluczenia całego runu: brak czasu etykiety ' +
             formatGroupCount(excluded.missingLabelTime) +
             ', brak tożsamości ' +
             formatGroupCount(excluded.invalidGroupIdentity) +
@@ -524,6 +680,15 @@
               '<dt>Udział próbek w zbiorze</dt><dd>' +
               formatGroupMetric(selected.shareOfDataset) +
               '</dd>' +
+              '<dt>Wykluczenia grupy (brak czasu / tożsamości / purged)</dt><dd>' +
+              [
+                  selected.excluded && selected.excluded.missingLabelTime,
+                  selected.excluded && selected.excluded.invalidGroupIdentity,
+                  selected.excluded && selected.excluded.purgedSamples
+              ]
+                  .map(formatGroupCount)
+                  .join(' / ') +
+              '</dd>' +
               '<dt>Pierwsza / ostatnia próbka</dt><dd>' +
               window.escapeHtml(selected.firstSampleAt || 'N/A') +
               ' / ' +
@@ -534,28 +699,39 @@
               '</dd>' +
               '</dl></details>'
             : '';
+        const runHtml = !run
+            ? '<div class="ai-model-empty" role="status">Brak przebiegów treningu w wybranym okresie.</div>'
+            : run.groups && groups.length > 0
+              ? '<p class="ai-technology-groups-provenance" role="note">Wspólny model · wersja ' +
+                model +
+                ' · run ' +
+                startedAt +
+                ' · okres ewaluacji ' +
+                period +
+                ' · test niezależny od treningu · dataset ' +
+                fingerprint +
+                '. Metryki jakości są obserwacyjne; brak grupowego baseline driftu. ' +
+                window.escapeHtml(excludedText) +
+                '</p>' +
+                '<div class="ai-table-wrap"><table class="ai-table"><thead><tr>' +
+                '<th scope="col">Grupa</th><th scope="col">Próbki</th><th scope="col">Studnie Train/Walidacja/Test</th><th scope="col">Oferty Train/Walidacja/Test</th>' +
+                '<th scope="col">Train</th><th scope="col">Validation</th><th scope="col">Test</th><th scope="col">Test + / −</th>' +
+                '<th scope="col" title="ROC-AUC na niezależnym zbiorze testowym; N/A jeśli brakuje jednej z klas">AUC</th>' +
+                '<th scope="col" title="F1 przy progu 0,5 na niezależnym zbiorze testowym">F1</th><th scope="col">Status jakości</th>' +
+                '<th scope="col" title="Sygnał opisuje obecność klas w holdoucie, nie potwierdzenie jakości ani minimalną liczebność">Dane do metryk</th>' +
+                '<th scope="col">Drift</th></tr></thead><tbody>' +
+                rows +
+                '</tbody></table></div>' +
+                detailHtml
+              : '<div class="ai-model-empty" role="status">' +
+                (selectedGroupKey
+                    ? 'Brak diagnostyki tej grupy w wybranym przebiegu.'
+                    : 'Brak diagnostyki grup dla tego przebiegu; starsze runy nie zapisywały tych danych.') +
+                '</div>';
         host.innerHTML =
-            '<p class="ai-technology-groups-provenance" role="note">Wspólny model · wersja ' +
-            model +
-            ' · run ' +
-            startedAt +
-            ' · okres ewaluacji ' +
-            period +
-            ' · test niezależny od treningu · dataset ' +
-            fingerprint +
-            '. Akceptacja użytkownika nie jest Accuracy. Wynik jakości pozostaje obserwacyjny; brak zatwierdzonych progów gotowości i grupowego baseline driftu. ' +
-            window.escapeHtml(excludedText) +
-            '</p>' +
-            '<div class="ai-table-wrap"><table class="ai-table"><thead><tr>' +
-            '<th scope="col">Grupa</th><th scope="col">Próbki</th><th scope="col">Studnie Train/Walidacja/Test</th><th scope="col">Oferty Train/Walidacja/Test</th>' +
-            '<th scope="col">Train</th><th scope="col">Validation</th><th scope="col">Test</th><th scope="col">Test + / −</th>' +
-            '<th scope="col" title="ROC-AUC na niezależnym zbiorze testowym; N/A jeśli brakuje jednej z klas">AUC</th>' +
-            '<th scope="col" title="F1 przy progu 0,5 na niezależnym zbiorze testowym">F1</th><th scope="col">Status jakości</th>' +
-            '<th scope="col">Gotowość</th><th scope="col">Drift</th><th scope="col">Akceptacja</th><th scope="col">Korekty ręczne</th>' +
-            '</tr></thead><tbody>' +
-            rows +
-            '</tbody></table></div>' +
-            detailHtml;
+            renderTechnologyGroupTelemetry(telemetryStats, selectedGroupKey) +
+            runHtml +
+            renderTechnologyGroupHistory(runs, selectedGroupKey);
     }
 
     function renderTechnologyGroups(container) {
@@ -582,41 +758,24 @@
         if (!form || !result || !runSelect || !groupSelect || !limitNote) return;
 
         let runs = [];
-        const renderSelectedRun = function (resetGroup) {
+        let telemetryStats = null;
+        const renderSelectedRun = function () {
             const selected = runs.find(function (run) {
                 return run.runId === runSelect.value;
             });
-            if (!selected) {
-                result.innerHTML =
-                    '<div class="ai-model-empty" role="status">Brak przebiegów treningu w wybranym okresie.</div>';
-                return;
-            }
-            const groupOptions =
-                selected.groups && Array.isArray(selected.groups.groups)
-                    ? selected.groups.groups
-                    : [];
-            if (resetGroup) {
-                groupSelect.innerHTML =
-                    '<option value="">Wszystkie grupy</option>' +
-                    groupOptions
-                        .map(function (group) {
-                            return (
-                                '<option value="' +
-                                window.aiEscapeHtmlAttr(group.key) +
-                                '">' +
-                                window.escapeHtml(group.label || group.key) +
-                                '</option>'
-                            );
-                        })
-                        .join('');
-            }
-            renderTechnologyGroupRun(result, selected, groupSelect.value);
+            renderTechnologyGroupRun(
+                result,
+                selected || null,
+                groupSelect.value,
+                runs,
+                telemetryStats
+            );
         };
         runSelect.addEventListener('change', function () {
-            renderSelectedRun(true);
+            renderSelectedRun();
         });
         groupSelect.addEventListener('change', function () {
-            renderSelectedRun(false);
+            renderSelectedRun();
         });
         const load = function () {
             result.innerHTML =
@@ -651,9 +810,37 @@
                         return;
                     }
                     runs = Array.isArray(data.runs) ? data.runs : [];
+                    telemetryStats = data.telemetryStats || null;
                     limitNote.textContent = data.truncated
                         ? 'Pokazano najnowsze 100 przebiegów. Zawęź okres lub wersję modelu, aby zobaczyć starsze.'
                         : '';
+                    const groupOptions = new Map();
+                    (telemetryStats && Array.isArray(telemetryStats.groups)
+                        ? telemetryStats.groups
+                        : []
+                    ).forEach(function (group) {
+                        groupOptions.set(group.key, group);
+                    });
+                    runs.forEach(function (run) {
+                        const groups =
+                            run.groups && Array.isArray(run.groups.groups) ? run.groups.groups : [];
+                        groups.forEach(function (group) {
+                            groupOptions.set(group.key, group);
+                        });
+                    });
+                    groupSelect.innerHTML =
+                        '<option value="">Wszystkie grupy</option>' +
+                        Array.from(groupOptions.values())
+                            .map(function (group) {
+                                return (
+                                    '<option value="' +
+                                    window.aiEscapeHtmlAttr(group.key) +
+                                    '">' +
+                                    window.escapeHtml(group.label || group.key) +
+                                    '</option>'
+                                );
+                            })
+                            .join('');
                     runSelect.innerHTML = runs
                         .map(function (run, index) {
                             const label =
@@ -669,7 +856,7 @@
                             );
                         })
                         .join('');
-                    renderSelectedRun(true);
+                    renderSelectedRun();
                 })
                 .catch(function () {
                     result.innerHTML = window.aiApiErrorHtml('server');
