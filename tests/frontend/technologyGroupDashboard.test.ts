@@ -130,6 +130,12 @@ describe('AI technology group dashboard', () => {
             'Statystyki AI/ML według średnic i grup technologicznych'
         );
         expect(host.querySelector('.ai-technology-groups-selectors')).not.toBeNull();
+        expect(host.querySelectorAll('input.form-input.form-input-sm[type="date"]')).toHaveLength(
+            2
+        );
+        expect(
+            host.querySelector('input.form-input.form-input-sm[name="modelVersion"]')
+        ).not.toBeNull();
         expect(
             host.querySelector(
                 '.ai-technology-groups-section[aria-label="Statystyki logów telemetrii według grupy"]'

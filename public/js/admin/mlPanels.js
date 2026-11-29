@@ -743,9 +743,9 @@
             '<section class="ai-technology-groups" aria-labelledby="ai-technology-groups-title">' +
             '<h4 class="ai-section-title" id="ai-technology-groups-title"><i data-lucide="bar-chart-3" aria-hidden="true"></i> Statystyki AI/ML według średnic i grup technologicznych</h4>' +
             '<form class="ai-technology-groups-filters">' +
-            '<label>Od <input class="form-input-sm" type="date" name="from"></label>' +
-            '<label>Do <input class="form-input-sm" type="date" name="to"></label>' +
-            '<label>Wersja modelu <input class="form-input-sm" type="text" name="modelVersion" maxlength="100"></label>' +
+            '<label>Od <input class="form-input form-input-sm" type="date" name="from"></label>' +
+            '<label>Do <input class="form-input form-input-sm" type="date" name="to"></label>' +
+            '<label>Wersja modelu <input class="form-input form-input-sm" type="text" name="modelVersion" maxlength="100"></label>' +
             '<button class="ai-btn" type="submit">Filtruj</button></form>' +
             '<div class="ai-technology-groups-limit-note" role="status"></div>' +
             '<div class="ai-technology-groups-selectors"><label class="ai-technology-groups-run-label">Przebieg treningu <select class="form-select" name="run" aria-label="Wybierz przebieg treningu"></select></label>' +
