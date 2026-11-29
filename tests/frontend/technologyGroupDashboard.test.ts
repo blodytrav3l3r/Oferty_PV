@@ -129,6 +129,15 @@ describe('AI technology group dashboard', () => {
         expect(host.textContent).toContain(
             'Statystyki AI/ML według średnic i grup technologicznych'
         );
+        expect(host.querySelector('.ai-technology-groups-selectors')).not.toBeNull();
+        expect(
+            host.querySelector(
+                '.ai-technology-groups-section[aria-label="Statystyki logów telemetrii według grupy"]'
+            )
+        ).not.toBeNull();
+        expect(host.querySelector('.ai-technology-groups-table--telemetry')).not.toBeNull();
+        expect(host.querySelector('.ai-technology-groups-table--training')).not.toBeNull();
+        expect(host.querySelector('.ai-technology-groups-table--history')).not.toBeNull();
         expect(host.textContent).toContain('DN 1000');
         expect(host.textContent).toContain('Styczne');
         const firstRowCells = host

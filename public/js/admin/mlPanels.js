@@ -362,7 +362,7 @@
         const diameter = Number(group.nominalDn);
         return [1000, 1200, 1500, 2000, 2500].indexOf(diameter) >= 0
             ? 'ai-tech-group--dn-' + diameter
-            : '';
+            : 'ai-tech-group--default';
     }
 
     function renderTechnologyGroupTelemetry(stats, selectedGroupKey) {
@@ -375,7 +375,7 @@
         if (!stats) return '';
         if (visibleGroups.length === 0) {
             return (
-                '<section aria-label="Statystyki logów telemetrii według grupy"><h5>Telemetria w okresie</h5>' +
+                '<section class="ai-technology-groups-section" aria-label="Statystyki logów telemetrii według grupy"><h5 class="ai-technology-groups-subtitle">Telemetria w okresie</h5>' +
                 '<div class="ai-model-empty" role="status">Brak logów telemetrii w wybranym okresie dla tej grupy.</div></section>'
             );
         }
@@ -443,8 +443,8 @@
             ? window.escapeHtml(stats.period.from) + ' – ' + window.escapeHtml(stats.period.to)
             : 'N/A';
         return (
-            '<section aria-label="Statystyki logów telemetrii według grupy">' +
-            '<h5>Telemetria w okresie</h5>' +
+            '<section class="ai-technology-groups-section" aria-label="Statystyki logów telemetrii według grupy">' +
+            '<h5 class="ai-technology-groups-subtitle">Telemetria w okresie</h5>' +
             '<p class="ai-technology-groups-provenance" role="note">' +
             'Źródło: zapisane logi telemetrii, ' +
             range +
@@ -453,7 +453,7 @@
             'Akceptacja użytkownika nie jest Accuracy. Flagi decyzji i zdarzenia label są osobnymi licznikami; niepowiązane zdarzenia: ' +
             formatGroupCount(stats.unattributedTelemetryEvents) +
             '. Kwalifikowalność jest strukturalna i nie potwierdza historycznej allowlisty.' +
-            '</p><div class="ai-table-wrap"><table class="ai-table"><thead><tr>' +
+            '</p><div class="ai-table-wrap ai-technology-groups-table-wrap"><table class="ai-table ai-technology-groups-table--telemetry"><thead><tr>' +
             '<th scope="col">Grupa</th><th scope="col">Logi</th><th scope="col">Studnie</th><th scope="col">Oferty</th>' +
             '<th scope="col">Unikalne snapshoty</th><th scope="col">Logi AI_SUGGEST</th>' +
             '<th scope="col" title="Flagi zapisane na rekordach: zaakceptowany / odrzucony / zmodyfikowany">Flagi A/O/M</th>' +
@@ -511,8 +511,8 @@
         });
         if (rows.length === 0) return '';
         return (
-            '<section aria-label="Historia metryk grup technologicznych"><h5>Historia holdoutu per grupa</h5>' +
-            '<div class="ai-table-wrap"><table class="ai-table"><thead><tr>' +
+            '<section class="ai-technology-groups-section" aria-label="Historia metryk grup technologicznych"><h5 class="ai-technology-groups-subtitle">Historia holdoutu per grupa</h5>' +
+            '<div class="ai-table-wrap ai-technology-groups-table-wrap"><table class="ai-table ai-technology-groups-table--history"><thead><tr>' +
             '<th scope="col">Run</th><th scope="col">Model</th><th scope="col">Grupa</th>' +
             '<th scope="col">Test n</th><th scope="col">Klasy + / −</th><th scope="col">ROC-AUC</th><th scope="col">F1</th>' +
             '</tr></thead><tbody>' +
@@ -702,7 +702,8 @@
         const runHtml = !run
             ? '<div class="ai-model-empty" role="status">Brak przebiegów treningu w wybranym okresie.</div>'
             : run.groups && groups.length > 0
-              ? '<p class="ai-technology-groups-provenance" role="note">Wspólny model · wersja ' +
+              ? '<section class="ai-technology-groups-section" aria-label="Diagnostyka przebiegu treningu"><h5 class="ai-technology-groups-subtitle">Diagnostyka przebiegu</h5>' +
+                '<p class="ai-technology-groups-provenance" role="note">Wspólny model · wersja ' +
                 model +
                 ' · run ' +
                 startedAt +
@@ -713,7 +714,7 @@
                 '. Metryki jakości są obserwacyjne; brak grupowego baseline driftu. ' +
                 window.escapeHtml(excludedText) +
                 '</p>' +
-                '<div class="ai-table-wrap"><table class="ai-table"><thead><tr>' +
+                '<div class="ai-table-wrap ai-technology-groups-table-wrap"><table class="ai-table ai-technology-groups-table--training"><thead><tr>' +
                 '<th scope="col">Grupa</th><th scope="col">Próbki</th><th scope="col">Studnie Train/Walidacja/Test</th><th scope="col">Oferty Train/Walidacja/Test</th>' +
                 '<th scope="col">Train</th><th scope="col">Validation</th><th scope="col">Test</th><th scope="col">Test + / −</th>' +
                 '<th scope="col" title="ROC-AUC na niezależnym zbiorze testowym; N/A jeśli brakuje jednej z klas">AUC</th>' +
@@ -722,7 +723,8 @@
                 '<th scope="col">Drift</th></tr></thead><tbody>' +
                 rows +
                 '</tbody></table></div>' +
-                detailHtml
+                detailHtml +
+                '</section>'
               : '<div class="ai-model-empty" role="status">' +
                 (selectedGroupKey
                     ? 'Brak diagnostyki tej grupy w wybranym przebiegu.'
@@ -739,16 +741,20 @@
         if (!host) return;
         host.innerHTML =
             '<section class="ai-technology-groups" aria-labelledby="ai-technology-groups-title">' +
-            '<h4 class="ai-section-title" id="ai-technology-groups-title">Statystyki AI/ML według średnic i grup technologicznych</h4>' +
+            '<h4 class="ai-section-title" id="ai-technology-groups-title"><i data-lucide="bar-chart-3" aria-hidden="true"></i> Statystyki AI/ML według średnic i grup technologicznych</h4>' +
             '<form class="ai-technology-groups-filters">' +
             '<label>Od <input class="form-input-sm" type="date" name="from"></label>' +
             '<label>Do <input class="form-input-sm" type="date" name="to"></label>' +
             '<label>Wersja modelu <input class="form-input-sm" type="text" name="modelVersion" maxlength="100"></label>' +
             '<button class="ai-btn" type="submit">Filtruj</button></form>' +
             '<div class="ai-technology-groups-limit-note" role="status"></div>' +
-            '<label class="ai-technology-groups-run-label">Przebieg treningu <select class="form-select" name="run" aria-label="Wybierz przebieg treningu"></select></label>' +
-            '<label class="ai-technology-groups-run-label">Grupa technologiczna <select class="form-select" name="group" aria-label="Wybierz grupę technologiczną"><option value="">Wszystkie grupy</option></select></label>' +
+            '<div class="ai-technology-groups-selectors"><label class="ai-technology-groups-run-label">Przebieg treningu <select class="form-select" name="run" aria-label="Wybierz przebieg treningu"></select></label>' +
+            '<label class="ai-technology-groups-run-label">Grupa technologiczna <select class="form-select" name="group" aria-label="Wybierz grupę technologiczną"><option value="">Wszystkie grupy</option></select></label></div>' +
             '<div class="ai-technology-groups-result" role="status" aria-live="polite">Ładowanie statystyk…</div></section>';
+
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons({ root: host });
+        }
 
         const form = host.querySelector('.ai-technology-groups-filters');
         const result = host.querySelector('.ai-technology-groups-result');
