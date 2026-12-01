@@ -10,8 +10,31 @@ function loadBulkContext() {
     ];
     const context: any = {
         window: {},
-        document: { getElementById: () => null, createElement: () => null, body: {} },
+        document: {
+            getElementById: () => null,
+            querySelector: () => null,
+            createElement: () => null,
+            body: {}
+        },
         currentUser: { id: 'u1', firstName: 'Test', lastName: 'User' },
+        wells: [
+            null,
+            null,
+            {
+                id: 'w3',
+                magazyn: 'Kluczbork',
+                magazynDennica: 'Kluczbork',
+                magazynNadbudowa: 'Kluczbork'
+            },
+            {
+                id: 'w4',
+                magazyn: 'Kluczbork',
+                magazynDennica: 'Włocławek',
+                magazynNadbudowa: 'Kluczbork'
+            }
+        ],
+        zleceniaElementsList: [],
+        currentWellIndex: -1,
         escapeHtml: (value: string) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
         productionOrders: [],
         pzGuard: { findPzForElement: () => null },
@@ -221,10 +244,19 @@ describe('snapshot przejść przy hurtowym tworzeniu PZ', () => {
             closest: jest.fn()
         };
         const row = {
-            dataset: { configWarehouse: 'Kluczbork' },
+            dataset: { wellIndex: '2', configWarehouse: 'Kluczbork' },
             querySelectorAll: jest.fn(() => [rowConfiguredTile, rowTile]),
             querySelector: jest.fn(() => rowReset)
         };
+        const splitRow = { dataset: { wellIndex: '3', configWarehouse: '' } };
+        context._bulkSeqCaptureOriginalWarehouses([
+            { wellIndex: 2, warehouseDefaults: { dennica: ['Kluczbork'] } },
+            {
+                wellIndex: 3,
+                warehouseDefaults: { dennica: ['Włocławek'], nadbudowa: ['Kluczbork'] }
+            }
+        ]);
+        context._bulkSeqConfiguredGlobalWarehouse = 'Kluczbork';
         rowTile.closest.mockReturnValue(row);
         rowConfiguredTile.closest.mockReturnValue(row);
         rowReset.closest.mockReturnValue(row);
@@ -239,6 +271,11 @@ describe('snapshot przejść przy hurtowym tworzeniu PZ', () => {
                     : [globalTile, globalOtherTile, rowConfiguredTile, rowTile]
             )
         };
+        overlay.querySelectorAll = jest.fn((selector: string) => {
+            if (selector === '.bulk-seq-warehouse-reset') return [globalReset, rowReset];
+            if (selector === '.bulk-seq-item') return [row, splitRow];
+            return [globalTile, globalOtherTile, rowConfiguredTile, rowTile];
+        });
         context._bulkSeqBindWarehouseControls(overlay);
 
         handleClick({
@@ -249,6 +286,10 @@ describe('snapshot przejść przy hurtowym tworzeniu PZ', () => {
         });
         expect(globalTile.getAttribute('aria-pressed')).toBe('true');
         expect(rowTile.getAttribute('aria-pressed')).toBe('false');
+        expect(context.wells[2].magazyn).toBe('Kluczbork');
+        expect(context.wells[2].magazynDennica).toBe('Kluczbork');
+        expect(context.wells[2].magazynNadbudowa).toBe('Kluczbork');
+        expect(context.wells[3].magazynDennica).toBe('Kluczbork');
 
         handleClick({
             target: {
@@ -256,6 +297,9 @@ describe('snapshot przejść przy hurtowym tworzeniu PZ', () => {
             },
             stopPropagation: jest.fn()
         });
+        expect(context.wells[2].magazyn).toBe('Włocławek');
+        expect(context.wells[2].magazynDennica).toBe('Włocławek');
+        expect(context.wells[2].magazynNadbudowa).toBe('Włocławek');
         const html = vm.runInContext(
             '_bulkSeqRowHtml({wellIndex:2,wellName:"S3",wellDn:1000,openCount:1,totalCount:1,warehouseDefaults:{dennica:"Kluczbork"}},1,false,null)',
             context
@@ -271,7 +315,21 @@ describe('snapshot przejść przy hurtowym tworzeniu PZ', () => {
         expect(rowReset.hidden).toBe(true);
         expect(rowConfiguredTile.getAttribute('aria-pressed')).toBe('true');
         expect(rowTile.getAttribute('aria-pressed')).toBe('false');
+        expect(context.wells[2].magazyn).toBe('Kluczbork');
+        expect(context.wells[2].magazynDennica).toBe('Kluczbork');
+        expect(context.wells[2].magazynNadbudowa).toBe('Kluczbork');
         expect(vm.runInContext('_bulkSeqWarehouseOverrides.has(2)', context)).toBe(false);
+
+        handleClick({
+            target: {
+                closest: (selector: string) => (selector.includes('reset') ? globalReset : null)
+            },
+            stopPropagation: jest.fn()
+        });
+        expect(context.wells[3].magazyn).toBe('Kluczbork');
+        expect(context.wells[3].magazynDennica).toBe('Włocławek');
+        expect(context.wells[3].magazynNadbudowa).toBe('Kluczbork');
+        expect(vm.runInContext('_bulkSeqGlobalWarehouse', context)).toBe('config');
 
         handleClick({
             target: {

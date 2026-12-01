@@ -329,6 +329,92 @@ let _bulkSeqDropTarget = null;
 let _bulkSeqGlobalWarehouse = 'config';
 let _bulkSeqConfiguredGlobalWarehouse = null;
 let _bulkSeqWarehouseOverrides = new Map();
+let _bulkSeqOriginalWarehouses = new Map();
+let _bulkSeqOriginalWarehouseDefaults = new Map();
+
+function _bulkSeqCaptureOriginalWarehouses(groups) {
+    _bulkSeqOriginalWarehouses = new Map(
+        groups.map(({ wellIndex }) => {
+            const well = wells[wellIndex];
+            return [
+                wellIndex,
+                well
+                    ? {
+                          magazyn: well.magazyn,
+                          magazynDennica: well.magazynDennica,
+                          magazynNadbudowa: well.magazynNadbudowa
+                      }
+                    : null
+            ];
+        })
+    );
+    _bulkSeqOriginalWarehouseDefaults = new Map(
+        groups.map(({ wellIndex, warehouseDefaults }) => [
+            wellIndex,
+            Object.fromEntries(
+                Object.entries(warehouseDefaults || {}).map(([part, values]) => [
+                    part,
+                    Array.isArray(values) ? [...values] : values
+                ])
+            )
+        ])
+    );
+}
+
+function _bulkSeqSetWellWarehouses(warehouseByWellIndex) {
+    const updatedWells = new Map();
+    warehouseByWellIndex.forEach((warehouse, wellIndex) => {
+        const well = wells[wellIndex];
+        if (!well) return;
+        const warehouseFields =
+            warehouse === null
+                ? _bulkSeqOriginalWarehouses.get(wellIndex)
+                : { magazyn: warehouse, magazynDennica: warehouse, magazynNadbudowa: warehouse };
+        if (warehouseFields) updatedWells.set(wellIndex, { ...well, ...warehouseFields });
+    });
+    if (updatedWells.size === 0) return;
+    wells = wells.map((well, index) => updatedWells.get(index) || well);
+    if (Array.isArray(zleceniaElementsList)) {
+        zleceniaElementsList = zleceniaElementsList.map((item) =>
+            updatedWells.has(item.wellIndex)
+                ? { ...item, well: updatedWells.get(item.wellIndex) }
+                : item
+        );
+    }
+    updatedWells.forEach((updatedWell, wellIndex) => {
+        if (typeof window.syncWellWarehouseToProductionOrders === 'function') {
+            window.syncWellWarehouseToProductionOrders(updatedWell);
+        }
+        const warehouse = warehouseByWellIndex.get(wellIndex);
+        const originalDefaults = _bulkSeqOriginalWarehouseDefaults.get(wellIndex) || {};
+        const warehouseDefaults =
+            warehouse === null
+                ? originalDefaults
+                : Object.fromEntries(
+                      Object.keys(originalDefaults).map((part) => [part, [warehouse]])
+                  );
+        const group = _bulkSeqGroups && _bulkSeqGroups.get(wellIndex);
+        if (group) _bulkSeqGroups.set(wellIndex, { ...group, warehouseDefaults });
+        const row = document.querySelector(
+            `#bulk-seq-list .bulk-seq-item[data-well-index="${wellIndex}"]`
+        );
+        const defaultsLabel = row?.querySelector('.bulk-seq-warehouse-label > span');
+        if (defaultsLabel) {
+            defaultsLabel.textContent = `Domyślnie: ${_bulkSeqWarehouseDefaultsLabel(warehouseDefaults)}`;
+        }
+    });
+}
+
+function _bulkSeqSetWellWarehouse(wellIndex, warehouse) {
+    _bulkSeqSetWellWarehouses(new Map([[wellIndex, warehouse]]));
+}
+
+function _bulkSeqRefreshMainConfiguration(wellIndexes) {
+    if (typeof window.renderWellsList === 'function') window.renderWellsList();
+    if (wellIndexes.includes(currentWellIndex) && typeof window.refreshAll === 'function') {
+        window.refreshAll();
+    }
+}
 
 function _bulkSeqIsVirtualRequested() {
     try {
@@ -520,6 +606,15 @@ function _bulkSeqResetState() {
     _bulkSeqGlobalWarehouse = 'config';
     _bulkSeqConfiguredGlobalWarehouse = null;
     _bulkSeqWarehouseOverrides = new Map();
+    _bulkSeqOriginalWarehouses = new Map();
+    _bulkSeqOriginalWarehouseDefaults = new Map();
+}
+
+function _bulkSeqWellIndexes(overlay) {
+    if (_bulkSeqVirtual && _bulkSeqGroups) return [..._bulkSeqGroups.keys()];
+    return Array.from(overlay.querySelectorAll('.bulk-seq-item')).map((row) =>
+        Number(row.dataset.wellIndex)
+    );
 }
 
 function _bulkSeqBindWarehouseControls(overlay) {
@@ -531,6 +626,11 @@ function _bulkSeqBindWarehouseControls(overlay) {
             if (scope === 'global') {
                 _bulkSeqGlobalWarehouse = 'config';
                 _bulkSeqWarehouseOverrides.clear();
+                const wellIndexes = _bulkSeqWellIndexes(overlay);
+                _bulkSeqSetWellWarehouses(
+                    new Map(wellIndexes.map((wellIndex) => [wellIndex, null]))
+                );
+                _bulkSeqRefreshMainConfiguration(wellIndexes);
                 overlay.querySelectorAll('.bulk-seq-warehouse-tile').forEach((tile) => {
                     const selected =
                         tile.dataset.warehouseScope === 'global'
@@ -565,6 +665,8 @@ function _bulkSeqBindWarehouseControls(overlay) {
                 tile.classList.toggle('is-selected', selected);
             });
             reset.hidden = true;
+            _bulkSeqSetWellWarehouse(wellIndex, selectedWarehouse);
+            _bulkSeqRefreshMainConfiguration([wellIndex]);
             return;
         }
         const target = event.target?.closest?.('.bulk-seq-warehouse-tile');
@@ -575,6 +677,9 @@ function _bulkSeqBindWarehouseControls(overlay) {
         if (target.dataset.warehouseScope === 'global') {
             _bulkSeqGlobalWarehouse = choice;
             _bulkSeqWarehouseOverrides.clear();
+            const wellIndexes = _bulkSeqWellIndexes(overlay);
+            _bulkSeqSetWellWarehouses(new Map(wellIndexes.map((wellIndex) => [wellIndex, choice])));
+            _bulkSeqRefreshMainConfiguration(wellIndexes);
             overlay.querySelectorAll('.bulk-seq-warehouse-tile').forEach((tile) => {
                 const pressed = tile.dataset.warehouseChoice === choice;
                 tile.setAttribute('aria-pressed', String(pressed));
@@ -617,6 +722,8 @@ function _bulkSeqBindWarehouseControls(overlay) {
         );
         const resetButton = row?.querySelector('.bulk-seq-warehouse-reset');
         if (resetButton) resetButton.hidden = !_bulkSeqWarehouseOverrides.has(wellIndex);
+        _bulkSeqSetWellWarehouse(wellIndex, selectedWarehouse);
+        _bulkSeqRefreshMainConfiguration([wellIndex]);
     });
 }
 
@@ -676,6 +783,7 @@ function openBulkOrderSequencePopup() {
 
     // P1: virtual powyżej progu — seqOrder SSoT, DOM tylko slice (jak excelVirtual).
     _bulkSeqResetState();
+    _bulkSeqCaptureOriginalWarehouses(groupList);
     const configuredWarehouses = [
         ...new Set(
             groupList.map((group) => _bulkSeqSingleDefaultWarehouse(group.warehouseDefaults))
@@ -1075,7 +1183,8 @@ async function executeBulkFromPopup() {
     const affectedWellIndexes = new Set(unsaved.map((el) => el.wellIndex));
     affectedWellIndexes.forEach((wellIndex) => {
         const warehouseOverride = warehouseChoices.get(wellIndex);
-        if (warehouseOverride === 'config' || globalWarehouse === 'config') return;
+        if (warehouseOverride === 'config') return;
+        if (!warehouseChoices.has(wellIndex) && globalWarehouse === 'config') return;
         const warehouse = warehouseChoices.has(wellIndex) ? warehouseOverride : globalWarehouse;
         const well = wells[wellIndex];
         if (!well) return;
@@ -1400,7 +1509,7 @@ async function executeBulkGeneration(elements) {
     buildZleceniaWellList();
     renderZleceniaList();
     if (zleceniaSelectedIdx >= 0 && zleceniaElementsList[zleceniaSelectedIdx]) {
-        populateZleceniaForm(zleceniaElementsList[zleceniaSelectedIdx]);
+        await populateZleceniaForm(zleceniaElementsList[zleceniaSelectedIdx]);
     }
     refreshGlobalMetrics();
 
