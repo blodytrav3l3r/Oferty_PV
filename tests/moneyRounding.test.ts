@@ -49,6 +49,9 @@ describe('roundMoneyFieldsDeep — kwoty w zagnieżdżonych dokumentach', () => 
                     pehdCostPerUnit: 1061.1000000000001,
                     frozenPriceBase: '10.075',
                     surcharge: 0.045,
+                    transportCost: 0.035,
+                    frozenTransportCost: '0.035',
+                    transportTotal: 0.11499999999999999,
                     quantity: 1.234,
                     discount: 12.345,
                     totalCents: 106110
@@ -63,6 +66,9 @@ describe('roundMoneyFieldsDeep — kwoty w zagnieżdżonych dokumentach', () => 
                     pehdCostPerUnit: 1061.1,
                     frozenPriceBase: 10.08,
                     surcharge: 0.05,
+                    transportCost: 0.035,
+                    frozenTransportCost: '0.035',
+                    transportTotal: 0.11499999999999999,
                     quantity: 1.234,
                     discount: 12.345,
                     totalCents: 106110

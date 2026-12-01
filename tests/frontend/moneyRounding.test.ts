@@ -125,13 +125,21 @@ describe('roundMoneyFieldsDeep (frontend)', () => {
                     {
                         pehdCostPerUnit: 1061.1000000000001,
                         frozenPriceBase: '10.075',
+                        transportCost: 0.035,
                         quantity: 1.234
                     }
                 ],
                 discount: 12.345
             })
         ).toEqual({
-            items: [{ pehdCostPerUnit: 1061.1, frozenPriceBase: 10.08, quantity: 1.234 }],
+            items: [
+                {
+                    pehdCostPerUnit: 1061.1,
+                    frozenPriceBase: 10.08,
+                    transportCost: 0.035,
+                    quantity: 1.234
+                }
+            ],
             discount: 12.345
         });
     });

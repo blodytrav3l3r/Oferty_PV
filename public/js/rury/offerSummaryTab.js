@@ -1,6 +1,20 @@
 // @ts-check
 /* ===== PODSUMOWANIE OFERTY W ZAKŁADCE "OFERTA" ===== */
 
+const _moneyRoundSummary =
+    typeof roundMoney === 'function'
+        ? roundMoney
+        : (value) => {
+              const n = Number(value);
+              if (!Number.isFinite(n)) return 0;
+              if (Math.abs(n) >= 1e21) return n;
+              const [mantissa, exponent = '0'] = Math.abs(n).toString().split('e');
+              return (
+                  (n < 0 ? -1 : 1) *
+                  (Math.round(Number(`${mantissa}e${Number(exponent) + 2}`)) / 100)
+              );
+          };
+
 function renderOfferSummaryTab() {
     // 1. Zaktualizuj dane klienta i inwestycji
     const dispName = document.getElementById('offer-disp-name');
@@ -280,10 +294,10 @@ function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAlloc
                   ? 'PEHD 4mm'
                   : '';
         const pehdBadge = pehdLabel ? `<span class="pehd-badge">+ ${pehdLabel}</span>` : '';
-        const baseUnitPrice = roundMoney(item.unitPrice);
-        const pehdUnitPrice = roundMoney(pehdCost);
+        const baseUnitPrice = _moneyRoundSummary(item.unitPrice);
+        const pehdUnitPrice = _moneyRoundSummary(pehdCost);
         const unitPriceWithPehd = pehdLabel
-            ? roundMoney(baseUnitPrice + pehdUnitPrice)
+            ? _moneyRoundSummary(baseUnitPrice + pehdUnitPrice)
             : baseUnitPrice;
         if (item.surcharge) {
             const isPos = item.surcharge > 0;

@@ -23,6 +23,11 @@ export function roundMoney(value: unknown): number {
 const MONEY_KEY_SUFFIX =
     /(?:pehdCostPerUnit|pehdPricePerM2|pricePer(?:Unit|M2)|frozenPriceBase|transportCostPerTrip|frozenPrecoSuma|price|cost|cena\w*|preco\w*|kwota\w*|surcharge|doplata\w*|doplaty\w*|netto|brutto|transportrate|transporttotal)$/i;
 const INTEGER_MONEY_KEYS = /(?:cents|grosze|groszy|grosz)$/i;
+const ALLOCATED_TRANSPORT_KEYS = new Set([
+    'transportcost',
+    'frozentransportcost',
+    'transporttotal'
+]);
 
 /**
  * Kopiuje dokument i zaokrągla nazwane pola kwotowe, także w zagnieżdżonych
@@ -41,6 +46,7 @@ export function roundMoneyFieldsDeep<T>(value: T): T {
                 Number.isFinite(amount) &&
                 MONEY_KEY_SUFFIX.test(key) &&
                 !INTEGER_MONEY_KEYS.test(key) &&
+                !ALLOCATED_TRANSPORT_KEYS.has(key.toLowerCase()) &&
                 !Number.isInteger(amount * 100)
             ) {
                 return [key, roundMoney(amount)];

@@ -53,6 +53,11 @@ const openPanel = (target: HTMLInputElement = input): HTMLElement => {
     return document.querySelector('.sok-datepicker') as HTMLElement;
 };
 
+const dateInCurrentMonth = (day: number): string => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+
 const clickDay = (value: string): void => {
     const day = document.querySelector(`.sok-datepicker [data-date="${value}"]`) as HTMLElement;
     day.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -71,31 +76,39 @@ describe('kalendarz S.O.K. dla pól daty', () => {
 
     it('wybór dnia zapisuje wartość i wysyła change', () => {
         let changes = 0;
+        input.value = dateInCurrentMonth(1);
         input.addEventListener('change', () => changes++);
         openPanel();
-        clickDay('2026-11-15');
-        expect(input.value).toBe('2026-11-15');
+        const selectedDate = dateInCurrentMonth(15);
+        clickDay(selectedDate);
+        expect(input.value).toBe(selectedDate);
         expect(changes).toBe(1);
         expect((document.querySelector('.sok-datepicker') as HTMLElement).hidden).toBe(true);
         expect(input.hasAttribute('aria-expanded')).toBe(false);
     });
 
     it('blokuje wybór dni poza min/max', () => {
-        input.min = '2026-11-15';
-        input.max = '2026-11-20';
+        input.value = dateInCurrentMonth(1);
+        input.min = dateInCurrentMonth(15);
+        input.max = dateInCurrentMonth(20);
         let changes = 0;
         input.addEventListener('change', () => changes++);
         const panel = openPanel();
-        const tooEarly = panel.querySelector('[data-date="2026-11-14"]') as HTMLButtonElement;
-        const tooLate = panel.querySelector('[data-date="2026-11-21"]') as HTMLButtonElement;
+        const tooEarly = panel.querySelector(
+            `[data-date="${dateInCurrentMonth(14)}"]`
+        ) as HTMLButtonElement;
+        const tooLate = panel.querySelector(
+            `[data-date="${dateInCurrentMonth(21)}"]`
+        ) as HTMLButtonElement;
         expect(tooEarly.disabled).toBe(true);
         expect(tooLate.disabled).toBe(true);
-        clickDay('2026-11-14');
-        expect(input.value).toBe('');
+        clickDay(dateInCurrentMonth(14));
+        expect(input.value).toBe(dateInCurrentMonth(1));
         expect(changes).toBe(0);
         expect(panel.hidden).toBe(false);
-        clickDay('2026-11-15');
-        expect(input.value).toBe('2026-11-15');
+        const selectedDate = dateInCurrentMonth(15);
+        clickDay(selectedDate);
+        expect(input.value).toBe(selectedDate);
         expect(changes).toBe(1);
     });
 

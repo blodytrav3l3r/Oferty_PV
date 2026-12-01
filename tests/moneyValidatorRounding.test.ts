@@ -68,7 +68,7 @@ test('eksport ofert zaokrągla kwoty, ale zachowuje precyzję ilości i wymiaró
     });
     expect(studnie.items[0]).toMatchObject({
         price: 10.08,
-        transportCost: 11.08,
+        transportCost: 11.075,
         quantity: 1.234,
         height: 12.345
     });
@@ -78,7 +78,7 @@ test('eksport ofert zaokrągla kwoty, ale zachowuje precyzję ilości i wymiaró
         studnie.transportKm,
         studnie.transportRate
     ]).toEqual([12.345, 13.08, 12.345, 13.08]);
-    expect(studnie.transportTotal).toBe(14.08);
+    expect(studnie.transportTotal).toBe(14.075);
 });
 
 test('nowe oferty i zamówienia zaokrąglają tylko wskazane pola bieżących danych', () => {
@@ -148,7 +148,7 @@ test('nowe oferty i zamówienia zaokrąglają tylko wskazane pola bieżących da
     expect(studnie.data[0]).toMatchObject({
         wells: [
             {
-                frozenTransportCost: 10.08,
+                frozenTransportCost: 10.075,
                 config: [{ frozenPrice: 11.08, frozenPriceBase: 12.08 }],
                 przejscia: [{ frozenPrice: 13.08 }],
                 height: 1.234

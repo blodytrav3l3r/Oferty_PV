@@ -53,7 +53,9 @@ Zapisy ofert i zamówień normalizują pola kwotowe także w zagnieżdżonych
 snapshotach. Eksport JSON oraz metadane XLSX normalizują również starsze dane,
 więc artefakty IEEE-754, takie jak `1061.1000000000001`, są eksportowane jako
 `1061.1`. Ilości, rabaty procentowe, wymiary, wagi i wartości całkowitych
-groszy pozostają bez zmian. Suma historyczna nie jest przeliczana z pozycji.
+groszy pozostają bez zmian. Udziały transportu i ich suma są zachowane z pełną
+precyzją do czasu końcowego rozdzielenia groszy, aby eksport nie zmieniał
+zamrożonych udziałów ani sumy pozycji.
 
 ## Fallback w modułach frontendu
 

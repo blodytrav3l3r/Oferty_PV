@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { ORGANIZATION_UNIT_VALUES } from '../constants/organizationUnits';
-import { roundMoneyFieldsDeep } from '../utils/money';
+import { roundMoney, roundMoneyFieldsDeep } from '../utils/money';
 
 const organizationUnitInput = z
     .enum(ORGANIZATION_UNIT_VALUES)
@@ -13,7 +13,28 @@ const organizationUnitInput = z
     .optional();
 
 function roundOrderSnapshot<T extends Record<string, unknown>>(order: T): T {
-    return roundMoneyFieldsDeep(order);
+    const result = roundMoneyFieldsDeep(order);
+    const data = result.data;
+    return {
+        ...result,
+        ...(typeof order.transportCost === 'number'
+            ? { transportCost: roundMoney(order.transportCost) }
+            : {}),
+        ...(data && typeof data === 'object' && !Array.isArray(data)
+            ? {
+                  data: {
+                      ...(data as Record<string, unknown>),
+                      ...(typeof (data as Record<string, unknown>).transportCost === 'number'
+                          ? {
+                                transportCost: roundMoney(
+                                    (data as Record<string, number>).transportCost
+                                )
+                            }
+                          : {})
+                  }
+              }
+            : {})
+    } as T;
 }
 
 // =============================================================================
