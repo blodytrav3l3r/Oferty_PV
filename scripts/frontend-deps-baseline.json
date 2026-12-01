@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
-    "generatedAt": "2026-11-25",
-    "totalEdges": 3013,
+    "generatedAt": "2026-12-01",
+    "totalEdges": 3016,
     "edges": [
         {
             "page": "public/app.html",
@@ -3614,7 +3614,23 @@
         {
             "page": "public/rury.html",
             "name": "roundMoney",
+            "userFile": "public/js/rury/offerSummaryTab.js",
+            "defFile": "public/js/shared/formatters.js",
+            "defKind": "window",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/rury.html",
+            "name": "roundMoney",
             "userFile": "public/js/rury/transport.js",
+            "defFile": "public/js/shared/formatters.js",
+            "defKind": "window",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/rury.html",
+            "name": "roundMoneyFieldsDeep",
+            "userFile": "public/js/rury/offerExportsHelpers.js",
             "defFile": "public/js/shared/formatters.js",
             "defKind": "window",
             "confidence": "CONFIRMED"
@@ -10423,6 +10439,14 @@
             "page": "public/studnie.html",
             "name": "currentWellIndex",
             "userFile": "public/js/studnie/offerSvgDrag.js",
+            "defFile": "public/js/studnie/globals.js",
+            "defKind": "lexical",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/studnie.html",
+            "name": "currentWellIndex",
+            "userFile": "public/js/studnie/orderBulk.js",
             "defFile": "public/js/studnie/globals.js",
             "defKind": "lexical",
             "confidence": "CONFIRMED"

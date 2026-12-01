@@ -237,7 +237,10 @@ function buildOfferXlsxMetaRows(offer, itemRowMap = /** @type {Record<number, nu
     ]);
     metaRows.push(['validity', offer.validity || '7 dni']);
     metaRows.push(['transportKm', offer.transportKm || 0]);
-    metaRows.push(['transportRate', String(_moneyRoundXlsx(offer.transportRate || 0))]);
+    metaRows.push([
+        'transportRate',
+        /** @type {any} */ (_moneyRoundXlsx(offer.transportRate || 0))
+    ]);
     metaRows.push(['transportMode', offer.transportMode || 'full']);
     metaRows.push(['transportSeparate', offer.transportSeparate ? '1' : '0']);
     if (offer.transportAllocation) {
@@ -247,7 +250,7 @@ function buildOfferXlsxMetaRows(offer, itemRowMap = /** @type {Record<number, nu
     if (offer.externalTransportCost != null) {
         metaRows.push([
             'externalTransportCost',
-            String(_moneyRoundXlsx(offer.externalTransportCost))
+            /** @type {any} */ (_moneyRoundXlsx(offer.externalTransportCost))
         ]);
         metaRows.push(['transportCount', offer.transportCount]);
     }

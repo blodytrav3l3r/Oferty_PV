@@ -2,18 +2,13 @@
 /* ===== PEHD (wkładki do rur) ===== */
 
 const _moneyRoundPehd = (value) =>
-    typeof roundMoney === 'function'
-        ? roundMoney(value)
-        : (() => {
-              const n = Number(value);
-              if (!Number.isFinite(n)) return 0;
-              if (Math.abs(n) >= 1e21) return n;
-              const [mantissa, exponent = '0'] = Math.abs(n).toString().split('e');
-              return (
-                  (n < 0 ? -1 : 1) *
-                  (Math.round(Number(`${mantissa}e${Number(exponent) + 2}`)) / 100)
-              );
-          })();
+    (() => {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return 0;
+        if (Math.abs(n) >= 1e21) return n;
+        const [mantissa, exponent = '0'] = Math.abs(n).toString().split('e');
+        return (n < 0 ? -1 : 1) * (Math.round(Number(`${mantissa}e${Number(exponent) + 2}`)) / 100);
+    })();
 
 function addPehdToPipe(pipeIndex, pehdId) {
     if (isItemLocked(getActiveItemsArray()[pipeIndex])) return;
