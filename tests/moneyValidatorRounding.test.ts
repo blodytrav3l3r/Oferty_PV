@@ -30,7 +30,7 @@ test('kwoty studni są zaokrąglane bez zmiany wymiarów i rabatów', () => {
     });
 });
 
-test('eksport historyczny zachowuje oryginalną precyzję', () => {
+test('eksport ofert zaokrągla kwoty, ale zachowuje precyzję ilości i wymiarów', () => {
     const rury = ruryOfferExportSchema.parse({
         items: [
             {
@@ -38,7 +38,8 @@ test('eksport historyczny zachowuje oryginalną precyzję', () => {
                 name: 'Rura',
                 unitPrice: 10.075,
                 quantity: 1.234,
-                pehdCostPerUnit: 11.075
+                pehdCostPerUnit: 11.075,
+                surcharge: 0.045
             }
         ],
         transportKm: 12.345,
@@ -55,17 +56,19 @@ test('eksport historyczny zachowuje oryginalną precyzję', () => {
             }
         ],
         transportKm: 12.345,
-        transportRate: 13.075
+        transportRate: 13.075,
+        transportTotal: 14.075
     });
 
     expect(rury.items[0]).toMatchObject({
-        unitPrice: 10.075,
+        unitPrice: 10.08,
         quantity: 1.234,
-        pehdCostPerUnit: 11.075
+        pehdCostPerUnit: 11.08,
+        surcharge: 0.05
     });
     expect(studnie.items[0]).toMatchObject({
-        price: 10.075,
-        transportCost: 11.075,
+        price: 10.08,
+        transportCost: 11.08,
         quantity: 1.234,
         height: 12.345
     });
@@ -74,7 +77,8 @@ test('eksport historyczny zachowuje oryginalną precyzję', () => {
         rury.transportRate,
         studnie.transportKm,
         studnie.transportRate
-    ]).toEqual([12.345, 13.075, 12.345, 13.075]);
+    ]).toEqual([12.345, 13.08, 12.345, 13.08]);
+    expect(studnie.transportTotal).toBe(14.08);
 });
 
 test('nowe oferty i zamówienia zaokrąglają tylko wskazane pola bieżących danych', () => {
@@ -87,7 +91,15 @@ test('nowe oferty i zamówienia zaokrąglają tylko wskazane pola bieżących da
         data: [
             {
                 transportCost: 10.075,
-                items: [{ price: 11.075, unitPrice: 12.075, quantity: 1.234 }],
+                items: [
+                    {
+                        price: 11.075,
+                        unitPrice: 12.075,
+                        pehdCostPerUnit: 13.075,
+                        surcharge: 14.075,
+                        quantity: 1.234
+                    }
+                ],
                 history
             }
         ]
@@ -122,23 +134,35 @@ test('nowe oferty i zamówienia zaokrąglają tylko wskazane pola bieżących da
     expect(offer.items[0].unitPrice).toBe(10.08);
     expect(rury.data[0]).toMatchObject({
         transportCost: 10.08,
-        items: [{ price: 11.08, unitPrice: 12.08, quantity: 1.234 }],
-        history
+        items: [
+            {
+                price: 11.08,
+                unitPrice: 12.08,
+                pehdCostPerUnit: 13.08,
+                surcharge: 14.08,
+                quantity: 1.234
+            }
+        ],
+        history: [{ price: 10.08, items: [{ unitPrice: 10.08 }] }]
     });
     expect(studnie.data[0]).toMatchObject({
         wells: [
             {
-                frozenTransportCost: 10.075,
-                config: [{ frozenPrice: 11.075, frozenPriceBase: 12.075 }],
-                przejscia: [{ frozenPrice: 13.075 }],
+                frozenTransportCost: 10.08,
+                config: [{ frozenPrice: 11.08, frozenPriceBase: 12.08 }],
+                przejscia: [{ frozenPrice: 13.08 }],
                 height: 1.234
             }
         ],
-        history
+        history: [{ price: 10.08, items: [{ unitPrice: 10.08 }] }]
     });
-    expect(patch.data).toEqual({ transportCost: 10.08, items: [{ unitPrice: 11.08 }], history });
+    expect(patch.data).toEqual({
+        transportCost: 10.08,
+        items: [{ unitPrice: 11.08 }],
+        history: [{ price: 10.08, items: [{ unitPrice: 10.08 }] }]
+    });
     expect(offerStudnie.wells[0]).toMatchObject({
-        config: [{ frozenPrice: 10.075, frozenPriceBase: 11.075 }],
-        przejscia: [{ frozenPrice: 12.075 }]
+        config: [{ frozenPrice: 10.08, frozenPriceBase: 11.08 }],
+        przejscia: [{ frozenPrice: 12.08 }]
     });
 });

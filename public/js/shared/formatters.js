@@ -22,6 +22,32 @@ function roundMoney(value) {
     return (n < 0 ? -1 : 1) * (Math.round(Number(`${mantissa}e${Number(exponent) + 2}`)) / 100);
 }
 
+const MONEY_KEY_SUFFIX =
+    /(?:pehdCostPerUnit|pehdPricePerM2|pricePer(?:Unit|M2)|frozenPriceBase|transportCostPerTrip|frozenPrecoSuma|price|cost|cena\w*|preco\w*|kwota\w*|surcharge|doplata\w*|doplaty\w*|netto|brutto|transportrate|transporttotal)$/i;
+const INTEGER_MONEY_KEYS = /(?:cents|grosze|groszy|grosz)$/i;
+
+/** Kopiuje dane i zaokrągla nazwane pola kwotowe w całym dokumencie. */
+function roundMoneyFieldsDeep(value) {
+    if (Array.isArray(value)) return value.map(roundMoneyFieldsDeep);
+    if (!value || typeof value !== 'object') return value;
+
+    return Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => {
+            const amount = typeof entry === 'string' && entry.trim() ? Number(entry) : entry;
+            if (
+                typeof amount === 'number' &&
+                Number.isFinite(amount) &&
+                MONEY_KEY_SUFFIX.test(key) &&
+                !INTEGER_MONEY_KEYS.test(key) &&
+                !Number.isInteger(amount * 100)
+            ) {
+                return [key, roundMoney(amount)];
+            }
+            return [key, roundMoneyFieldsDeep(entry)];
+        })
+    );
+}
+
 /**
  * Formatuje liczbę z 2 miejscami po przecinku i spacją tysięczną.
  * @param {number} n
@@ -288,6 +314,7 @@ window.applyPrintTokens = applyPrintTokens;
 window.fmt = fmt;
 window.fmtInt = fmtInt;
 window.roundMoney = roundMoney;
+window.roundMoneyFieldsDeep = roundMoneyFieldsDeep;
 
 /* ===== Rejestracja globali ===== */
 window.formatDate = formatDate;

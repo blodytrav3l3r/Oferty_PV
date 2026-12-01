@@ -19,3 +19,33 @@ export function roundMoney(value: unknown): number {
     const [mantissa, exponent = '0'] = Math.abs(n).toString().split('e');
     return (n < 0 ? -1 : 1) * (Math.round(Number(`${mantissa}e${Number(exponent) + 2}`)) / 100);
 }
+
+const MONEY_KEY_SUFFIX =
+    /(?:pehdCostPerUnit|pehdPricePerM2|pricePer(?:Unit|M2)|frozenPriceBase|transportCostPerTrip|frozenPrecoSuma|price|cost|cena\w*|preco\w*|kwota\w*|surcharge|doplata\w*|doplaty\w*|netto|brutto|transportrate|transporttotal)$/i;
+const INTEGER_MONEY_KEYS = /(?:cents|grosze|groszy|grosz)$/i;
+
+/**
+ * Kopiuje dokument i zaokrągla nazwane pola kwotowe, także w zagnieżdżonych
+ * danych historycznych. Ilości, rabaty, wymiary, wagi i wartości w groszach
+ * pozostają bez zmian.
+ */
+export function roundMoneyFieldsDeep<T>(value: T): T {
+    if (Array.isArray(value)) return value.map(roundMoneyFieldsDeep) as T;
+    if (!value || typeof value !== 'object') return value;
+
+    return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([key, entry]) => {
+            const amount = typeof entry === 'string' && entry.trim() ? Number(entry) : entry;
+            if (
+                typeof amount === 'number' &&
+                Number.isFinite(amount) &&
+                MONEY_KEY_SUFFIX.test(key) &&
+                !INTEGER_MONEY_KEYS.test(key) &&
+                !Number.isInteger(amount * 100)
+            ) {
+                return [key, roundMoney(amount)];
+            }
+            return [key, roundMoneyFieldsDeep(entry)];
+        })
+    ) as T;
+}

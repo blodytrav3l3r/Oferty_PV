@@ -2,6 +2,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+function loadJsonOfferTransfer(
+    windowState: Record<string, unknown> = {},
+    fetch: jest.Mock = jest.fn()
+) {
+    const context: any = { window: windowState, fetch };
+    vm.createContext(context);
+    vm.runInContext(
+        fs.readFileSync(
+            path.join(__dirname, '../../public/js/import-export/shared/jsonOfferTransfer.js'),
+            'utf8'
+        ),
+        context
+    );
+    return context.window.JsonOfferTransfer;
+}
+
 test.each([
     ['rury', 'RuryTransferJson', 'offerId'],
     ['studnie', 'StudnieTransferJson', 'offerStudnieId']
@@ -10,11 +26,36 @@ test.each([
     async (kind, name, link) => {
         const offer = { id: 'source-offer', number: 'T1', wells: [], items: [] };
         const orders = [
-            { id: 'o1', data: { offerId: 'stale-pipe', offerStudnieId: 'stale-well' } },
-            { id: 'o2', data: { offerId: 'other-pipe', offerStudnieId: 'other-well' } }
+            {
+                id: 'o1',
+                type: 'order',
+                userId: 'source-user',
+                offerId: 'source-offer',
+                status: 'accepted',
+                createdAt: '2026-11-30T12:00:00.000Z',
+                orderNumber: 'ZK/1',
+                version: 3,
+                pricelistVersionId: 'source-version',
+                items: [{ productId: 'pipe-1', pehdType: 'PEHD-4MM', pehdCostPerUnit: 200 }]
+            },
+            {
+                id: 'o2',
+                status: 'new',
+                createdAt: '2026-11-29T12:00:00.000Z',
+                data: {
+                    offerId: 'other-pipe',
+                    offerStudnieId: 'other-well',
+                    notes: 'legacy transfer',
+                    items: [{ productId: 'pipe-2', pehdType: 'PEHD-3MM' }]
+                }
+            }
         ];
         const fetch = jest
             .fn()
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({ data: [] })
+            })
             .mockResolvedValueOnce({
                 ok: true,
                 json: async () => ({ results: [{ id: 'new-offer' }] })
@@ -22,7 +63,10 @@ test.each([
             .mockResolvedValueOnce({ ok: false, status: 409 });
         const sandbox = {
             window: {} as Record<string, { importOffer(file: unknown): Promise<unknown> }>,
-            JsonOfferTransfer: { readFile: async () => ({ offer, orders }) },
+            JsonOfferTransfer: {
+                ...loadJsonOfferTransfer({}, fetch),
+                readFile: async () => ({ offer, orders })
+            },
             XlsxImportShared: { getLoadedOffers: () => [] },
             fetch
         };
@@ -34,12 +78,192 @@ test.each([
 
         const result = await sandbox.window[name].importOffer({});
         expect(result).toMatchObject({ error: true, offerId: 'new-offer' });
-        expect(fetch).toHaveBeenCalledTimes(2);
-        expect(fetch.mock.calls[1][0]).toBe(`/api/orders-${kind}`);
-        const payload = JSON.parse(fetch.mock.calls[1][1].body);
+        expect(fetch).toHaveBeenCalledTimes(3);
+        expect(fetch.mock.calls[2][0]).toBe(`/api/orders-${kind}`);
+        const payload = JSON.parse(fetch.mock.calls[2][1].body);
         expect(payload.data).toEqual([
-            { id: 'o1', status: 'new', [link]: 'new-offer' },
-            { id: 'o2', status: 'new', [link]: 'new-offer' }
+            {
+                id: 'o1',
+                status: 'accepted',
+                createdAt: '2026-11-30T12:00:00.000Z',
+                orderNumber: 'ZK/1',
+                items: [{ productId: 'pipe-1', pehdType: 'PEHD-4MM', pehdCostPerUnit: 200 }],
+                [link]: 'new-offer'
+            },
+            {
+                id: 'o2',
+                status: 'new',
+                createdAt: '2026-11-29T12:00:00.000Z',
+                notes: 'legacy transfer',
+                items: [{ productId: 'pipe-2', pehdType: 'PEHD-3MM' }],
+                [link]: 'new-offer'
+            }
         ]);
     }
 );
+
+it('rury import preserves every field on offer items, including PEHD pricing', async () => {
+    const pehdItem = {
+        id: 'item-1',
+        uid: 'uid-1',
+        productId: 'pipe-1',
+        quantity: 3,
+        discount: 10,
+        unitPrice: 300,
+        pehdType: 'PEHD-4MM',
+        pehdCostPerUnit: 200,
+        customLength: 4
+    };
+    const fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ results: [{ id: 'new-offer' }] })
+    });
+    const sandbox = {
+        window: {} as Record<string, { importOffer(file: unknown): Promise<unknown> }>,
+        JsonOfferTransfer: {
+            ...loadJsonOfferTransfer({}, fetch),
+            readFile: async () => ({
+                offer: {
+                    id: 'source-offer',
+                    offer_number: 'OF/1',
+                    items: [pehdItem],
+                    transportAllocation: {
+                        version: 1,
+                        items: [{ itemUid: 'uid-1', totalCents: 500 }]
+                    },
+                    clientContact: 'Jan Kowalski'
+                },
+                orders: []
+            })
+        },
+        XlsxImportShared: { getLoadedOffers: () => [] },
+        fetch
+    };
+    const source = fs.readFileSync(
+        path.join(__dirname, '../../public/js/import-export/rury/transferJson.js'),
+        'utf8'
+    );
+    vm.runInNewContext(source, sandbox);
+
+    const result = await sandbox.window.RuryTransferJson.importOffer({});
+
+    expect(result).toMatchObject({ success: true, offerId: 'new-offer' });
+    const payload = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(payload.data[0].items).toEqual([
+        {
+            uid: 'uid-1',
+            productId: 'pipe-1',
+            quantity: 3,
+            discount: 10,
+            unitPrice: 300,
+            pehdType: 'PEHD-4MM',
+            pehdCostPerUnit: 200,
+            customLength: 4
+        }
+    ]);
+    expect(payload.data[0].transportAllocation).toEqual({
+        version: 1,
+        items: [{ itemUid: 'uid-1', totalCents: 500 }]
+    });
+    expect(payload.data[0].clientContact).toBe('Jan Kowalski');
+    expect(payload.data[0]).not.toHaveProperty('userId');
+});
+
+it('cloning an offer creates linked orders with new IDs and S.O.K. numbers', async () => {
+    const offer = { id: 'source-offer', offer_number: 'OF/1', items: [] };
+    const order = {
+        id: 'source-order',
+        type: 'order',
+        userId: 'source-user',
+        offerId: 'source-offer',
+        status: 'accepted',
+        createdAt: '2026-11-30T12:00:00.000Z',
+        orderNumber: 'ZK/00001/2026',
+        items: [{ productId: 'pipe-1', pehdType: 'PEHD-4MM', pehdCostPerUnit: 200 }]
+    };
+    const fetch = jest
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ number: 'ZK/00002/2026' }) })
+        .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({ results: [{ id: 'cloned-offer' }] })
+        })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) });
+    const randomUUID = jest
+        .fn()
+        .mockReturnValueOnce('claim-request-id')
+        .mockReturnValueOnce('cloned-order-id');
+    const sandbox: any = {
+        window: {
+            appState: { currentUser: { id: 'current-user' } },
+            crypto: { randomUUID: () => 'cloned-order-id' }
+        },
+        JsonOfferTransfer: {
+            ...loadJsonOfferTransfer(
+                {
+                    appState: { currentUser: { id: 'current-user' } },
+                    crypto: { randomUUID }
+                },
+                fetch
+            ),
+            readFile: async () => ({ offer, orders: [order] })
+        },
+        XlsxImportShared: { getLoadedOffers: () => [offer] },
+        ConflictModal: { show: async () => 'clone' },
+        fetch
+    };
+    const source = fs.readFileSync(
+        path.join(__dirname, '../../public/js/import-export/rury/transferJson.js'),
+        'utf8'
+    );
+    vm.runInNewContext(source, sandbox);
+
+    const result = await sandbox.window.RuryTransferJson.importOffer({});
+
+    expect(result).toMatchObject({ success: true, action: 'clone', offerId: 'cloned-offer' });
+    expect(fetch.mock.calls[0][0]).toBe('/api/orders-rury/claim-rury-number/current-user');
+    const orderPayload = JSON.parse(fetch.mock.calls[2][1].body).data[0];
+    expect(orderPayload).toMatchObject({
+        id: 'cloned-order-id',
+        offerNumber: 'OF/1-2',
+        orderNumber: 'ZK/00002/2026',
+        status: 'new',
+        offerId: 'cloned-offer',
+        items: [{ productId: 'pipe-1', pehdType: 'PEHD-4MM', pehdCostPerUnit: 200 }]
+    });
+    expect(orderPayload.createdAt).not.toBe(order.createdAt);
+});
+
+it('does not reassign an order ID that already belongs to another offer', async () => {
+    const offer = { id: 'source-offer', offer_number: 'OF/2', items: [] };
+    const order = {
+        id: 'existing-order',
+        offerId: 'other-offer',
+        items: [{ productId: 'pipe-1' }]
+    };
+    const fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ data: [order] })
+    });
+    const sandbox: any = {
+        window: {},
+        JsonOfferTransfer: {
+            ...loadJsonOfferTransfer({}, fetch),
+            readFile: async () => ({ offer, orders: [order] })
+        },
+        XlsxImportShared: { getLoadedOffers: () => [] },
+        fetch
+    };
+    const source = fs.readFileSync(
+        path.join(__dirname, '../../public/js/import-export/rury/transferJson.js'),
+        'utf8'
+    );
+    vm.runInNewContext(source, sandbox);
+
+    const result = await sandbox.window.RuryTransferJson.importOffer({});
+
+    expect(result).toMatchObject({ error: true });
+    expect(result.message).toMatch(/Wybierz „Klonuj”/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+});

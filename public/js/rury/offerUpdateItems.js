@@ -79,6 +79,9 @@ function updateItemText(index, field, value) {
     if (item) {
         item[field] = value;
     }
+    if (window.orderEditMode && typeof renderOfferItems === 'function') {
+        renderOfferItems();
+    }
     if (typeof syncOrderTableIfNeeded === 'function') syncOrderTableIfNeeded();
 }
 window.updateItemText = updateItemText;

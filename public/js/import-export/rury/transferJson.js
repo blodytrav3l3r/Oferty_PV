@@ -58,41 +58,48 @@ window.RuryTransferJson = {
             }
         }
 
+        const excludedOfferFields = [
+            'id',
+            'type',
+            'userId',
+            'title',
+            'price',
+            'createdAt',
+            'updatedAt',
+            'lastEditedBy',
+            'history',
+            'pricelistVersionId',
+            'version'
+        ];
+        const offerFields = Object.fromEntries(
+            Object.entries(json.offer).filter(([key]) => !excludedOfferFields.includes(key))
+        );
         const importPayload = {
+            ...offerFields,
             id: targetId,
             offer_number: json.offer.offer_number || json.offer.number,
             number: json.offer.number,
             status: json.offer.status || 'draft',
             transportCost: json.offer.transportCost || 0,
-            items: (json.offer.items || []).map((i) => ({
-                productId: i.productId,
-                quantity: i.quantity,
-                discount: i.discount,
-                unitPrice: i.unitPrice || i.price || 0
-            }))
+            items: (json.offer.items || []).map((item) => {
+                const itemFields = Object.fromEntries(
+                    Object.entries(item).filter(([key]) => key !== 'id')
+                );
+                return {
+                    ...itemFields,
+                    unitPrice: item.unitPrice ?? item.price ?? 0
+                };
+            })
         };
 
-        const spreadFields = [
-            'clientName',
-            'clientNip',
-            'clientAddress',
-            'clientContact',
-            'investName',
-            'investAddress',
-            'investContractor',
-            'notes',
-            'paymentTerms',
-            'validity',
-            'date'
-        ];
-        const jsonOffer = json.offer;
-        for (const key of spreadFields) {
-            if (jsonOffer[key] !== undefined) {
-                importPayload[key] = jsonOffer[key];
-            }
-        }
-
         try {
+            const ordersToImport = await JsonOfferTransfer.prepareOrdersForOffer(
+                'rury',
+                json.orders || [],
+                action,
+                targetId,
+                json.offer.offer_number || json.offer.number
+            );
             const resp = await fetch('/api/offers-rury', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -108,18 +115,13 @@ window.RuryTransferJson = {
 
             if (!newOfferId) throw new Error('Serwer nie zwrócił identyfikatora zapisanej oferty.');
 
-            const orders = (json.orders || []).map((order) => {
-                const {
-                    type: _type,
-                    offerId: _sourceOffer,
-                    offerStudnieId: _sourceStudnie,
-                    ...data
-                } = order.data || {};
+            const orders = ordersToImport.map((order) => {
+                const { data, id, status, createdAt } = JsonOfferTransfer.extractOrderData(order);
                 return {
                     ...data,
-                    id: order.id,
-                    status: order.status || 'new',
-                    createdAt: order.createdAt,
+                    id,
+                    status: status || 'new',
+                    createdAt,
                     offerId: newOfferId
                 };
             });

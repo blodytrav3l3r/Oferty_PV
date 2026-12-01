@@ -73,6 +73,13 @@ window.StudnieTransferJson = {
         importPayload.wells = json.offer.wells || json.offer.data?.wells || [];
 
         try {
+            const ordersToImport = await JsonOfferTransfer.prepareOrdersForOffer(
+                'studnie',
+                json.orders || [],
+                action,
+                targetId,
+                json.offer.offer_number || json.offer.number
+            );
             const resp = await fetch('/api/offers-studnie', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -88,18 +95,13 @@ window.StudnieTransferJson = {
 
             if (!newOfferId) throw new Error('Serwer nie zwrócił identyfikatora zapisanej oferty.');
 
-            const orders = (json.orders || []).map((order) => {
-                const {
-                    type: _type,
-                    offerId: _sourceOffer,
-                    offerStudnieId: _sourceStudnie,
-                    ...data
-                } = order.data || {};
+            const orders = ordersToImport.map((order) => {
+                const { data, id, status, createdAt } = JsonOfferTransfer.extractOrderData(order);
                 return {
                     ...data,
-                    id: order.id,
-                    status: order.status || 'new',
-                    createdAt: order.createdAt,
+                    id,
+                    status: status || 'new',
+                    createdAt,
                     offerStudnieId: newOfferId
                 };
             });

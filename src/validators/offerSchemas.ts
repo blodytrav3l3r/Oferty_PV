@@ -8,7 +8,7 @@
  */
 
 import { z } from 'zod';
-import { roundMoney } from '../utils/money';
+import { roundMoney, roundMoneyFieldsDeep } from '../utils/money';
 import { hasForbiddenTextChars } from '../utils/textSafety';
 import { ORGANIZATION_UNIT_VALUES } from '../constants/organizationUnits';
 
@@ -212,15 +212,21 @@ function validateOfferTransportAllocation(
     }
 }
 
-export const offerCreateSchema = offerBaseSchema.superRefine(validateOfferTransportAllocation);
+export const offerCreateSchema = offerBaseSchema
+    .superRefine(validateOfferTransportAllocation)
+    .transform(roundMoneyFieldsDeep);
 
 export const offerUpdateSchema = offerBaseSchema
     .partial()
-    .superRefine(validateOfferTransportAllocation);
+    .superRefine(validateOfferTransportAllocation)
+    .transform(roundMoneyFieldsDeep);
 
 export const offersBatchSchema = z.object({
     data: z.array(
-        offerBaseSchema.partial({ clientId: true }).superRefine(validateOfferTransportAllocation)
+        offerBaseSchema
+            .partial({ clientId: true })
+            .superRefine(validateOfferTransportAllocation)
+            .transform(roundMoneyFieldsDeep)
     )
 });
 
@@ -300,7 +306,7 @@ export const wellDataSchema = z
     })
     .passthrough();
 
-export const offerStudnieCreateSchema = z
+const offerStudnieBaseSchema = z
     .object({
         id: z.string().optional(),
         generateOfferNumber: z.boolean().optional(),
@@ -315,11 +321,19 @@ export const offerStudnieCreateSchema = z
     })
     .passthrough(); // P0.3(A): celowy passthrough — payload niesie pola domenowe/serwerowe (uid/id/version), walidacja bramkuje rdzeń
 
-export const offerStudnieUpdateSchema = offerStudnieCreateSchema.partial();
+export const offerStudnieCreateSchema = offerStudnieBaseSchema.transform(roundMoneyFieldsDeep);
+
+export const offerStudnieUpdateSchema = offerStudnieBaseSchema
+    .partial()
+    .transform(roundMoneyFieldsDeep);
 
 export const offersStudnieBatchSchema = z.object({
     data: z
-        .array(offerStudnieCreateSchema.partial({ clientId: true, wells: true }))
+        .array(
+            offerStudnieBaseSchema
+                .partial({ clientId: true, wells: true })
+                .transform(roundMoneyFieldsDeep)
+        )
         .max(MAX_OFFERS_PER_BATCH)
 });
 

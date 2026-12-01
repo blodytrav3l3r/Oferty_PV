@@ -273,12 +273,18 @@ function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAlloc
 
         let pName = escapeHtml(item.name);
         if (item.autoAdded) pName += ' <span class="fs-xs-warn80">(dodane automatycznie)</span>';
-        const pehdBadge =
+        const pehdLabel =
             item.pehdType === 'PEHD-3MM'
-                ? '<span class="pehd-badge">+ PEHD 3mm</span>'
+                ? 'PEHD 3mm'
                 : item.pehdType === 'PEHD-4MM'
-                  ? '<span class="pehd-badge">+ PEHD 4mm</span>'
+                  ? 'PEHD 4mm'
                   : '';
+        const pehdBadge = pehdLabel ? `<span class="pehd-badge">+ ${pehdLabel}</span>` : '';
+        const baseUnitPrice = roundMoney(item.unitPrice);
+        const pehdUnitPrice = roundMoney(pehdCost);
+        const unitPriceWithPehd = pehdLabel
+            ? roundMoney(baseUnitPrice + pehdUnitPrice)
+            : baseUnitPrice;
         if (item.surcharge) {
             const isPos = item.surcharge > 0;
             const color = isPos ? 'var(--success-hover)' : 'var(--danger-hover)';
@@ -361,7 +367,7 @@ function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAlloc
             ${summaryCheckboxCell}
             <td style="text-align:center; color:var(--text-muted); font-weight: var(--fw-semibold); white-space:nowrap;">${i + 1}</td>
             <td class="offer-summary-product-cell"><div class="offer-summary-product"><span class="offer-summary-product-name">${pName}</span>${pehdBadge}</div></td>
-            <td class="text-center">${fmt(item.unitPrice)}</td>
+            <td class="text-center">${fmt(unitPriceWithPehd)}</td>
             <td class="text-center">${item.discount}%</td>
             <td class="text-center">${fmt(_moneyRoundTransport(priceAfterDiscount))}</td>
             <td style=" color:var(--warn); white-space:nowrap;">${!Number.isInteger(displayQuantity) && transportCents ? `${fmt(transportCents / 100)} / poz.` : tpu > 0 ? fmt(_moneyRoundTransport(tpu)) : '—'}</td>

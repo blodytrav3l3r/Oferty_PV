@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { ORGANIZATION_UNIT_VALUES } from '../constants/organizationUnits';
-import { roundMoney } from '../utils/money';
+import { roundMoneyFieldsDeep } from '../utils/money';
 
 const organizationUnitInput = z
     .enum(ORGANIZATION_UNIT_VALUES)
@@ -12,32 +12,8 @@ const organizationUnitInput = z
     .nullable()
     .optional();
 
-function roundPriceFields(value: unknown, keys: readonly string[]): unknown {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-    const record = value as Record<string, unknown>;
-    const result = { ...record };
-    for (const key of keys) {
-        const amount = record[key];
-        if (typeof amount === 'number' && Number.isFinite(amount)) result[key] = roundMoney(amount);
-    }
-    return result;
-}
-
-function roundOrderFields<T extends Record<string, unknown>>(order: T): T {
-    const result = roundPriceFields(order, ['transportCost']) as T;
-    return {
-        ...result,
-        ...(Array.isArray(result.items)
-            ? { items: result.items.map((item) => roundPriceFields(item, ['price', 'unitPrice'])) }
-            : {})
-    };
-}
-
 function roundOrderSnapshot<T extends Record<string, unknown>>(order: T): T {
-    const result = roundOrderFields(order);
-    if (!result.data || typeof result.data !== 'object' || Array.isArray(result.data))
-        return result;
-    return { ...result, data: roundOrderFields(result.data as Record<string, unknown>) };
+    return roundMoneyFieldsDeep(order);
 }
 
 // =============================================================================
@@ -390,46 +366,51 @@ export const ruryOfferExportItemSchema = z.object({
     category: nullishString,
     pehdType: nullishEnum(['PEHD-3MM', 'PEHD-4MM']),
     pehdCostPerUnit: nullishNumber,
+    surcharge: nullishNumber,
     autoAdded: nullishBoolean,
     uid: nullishString
 });
 
-export const ruryOfferExportSchema = z.object({
-    items: z.array(ruryOfferExportItemSchema).min(1, 'Wymagana co najmniej jedna pozycja w items'),
-    clientName: z.string().optional().default(''),
-    clientNip: z.string().optional().default(''),
-    clientNumber: z.string().optional().default(''),
-    clientAddress: z.string().optional().default(''),
-    clientContact: z.string().optional().default(''),
-    investName: z.string().optional().default(''),
-    investAddress: z.string().optional().default(''),
-    investContractor: z.string().optional().default(''),
-    investStreet: z.string().optional().default(''),
-    investPostalCode: z.string().optional().default(''),
-    investCity: z.string().optional().default(''),
-    investCountry: z.string().optional().default('PL'),
-    investLocationDescription: z.string().optional().default(''),
-    investContacts: z
-        .array(
-            z.object({
-                name: z.string().optional().default(''),
-                phone: z.string().optional().default(''),
-                email: z.string().optional().default('')
-            })
-        )
-        .max(10)
-        .optional()
-        .default([]),
-    notes: z.string().optional().default(''),
-    paymentTerms: z.string().optional().default(''),
-    validity: z.string().optional().default(''),
-    validityDays: z.number().int().min(1).max(365).optional().default(30),
-    date: z.string().optional(),
-    transportKm: z.number().nonnegative().optional().default(0),
-    transportRate: z.number().nonnegative().optional().default(0),
-    orderNumber: z.string().optional(),
-    offerNumber: z.string().optional()
-});
+export const ruryOfferExportSchema = z
+    .object({
+        items: z
+            .array(ruryOfferExportItemSchema)
+            .min(1, 'Wymagana co najmniej jedna pozycja w items'),
+        clientName: z.string().optional().default(''),
+        clientNip: z.string().optional().default(''),
+        clientNumber: z.string().optional().default(''),
+        clientAddress: z.string().optional().default(''),
+        clientContact: z.string().optional().default(''),
+        investName: z.string().optional().default(''),
+        investAddress: z.string().optional().default(''),
+        investContractor: z.string().optional().default(''),
+        investStreet: z.string().optional().default(''),
+        investPostalCode: z.string().optional().default(''),
+        investCity: z.string().optional().default(''),
+        investCountry: z.string().optional().default('PL'),
+        investLocationDescription: z.string().optional().default(''),
+        investContacts: z
+            .array(
+                z.object({
+                    name: z.string().optional().default(''),
+                    phone: z.string().optional().default(''),
+                    email: z.string().optional().default('')
+                })
+            )
+            .max(10)
+            .optional()
+            .default([]),
+        notes: z.string().optional().default(''),
+        paymentTerms: z.string().optional().default(''),
+        validity: z.string().optional().default(''),
+        validityDays: z.number().int().min(1).max(365).optional().default(30),
+        date: z.string().optional(),
+        transportKm: z.number().nonnegative().optional().default(0),
+        transportRate: z.number().nonnegative().optional().default(0),
+        orderNumber: z.string().optional(),
+        offerNumber: z.string().optional()
+    })
+    .transform(roundMoneyFieldsDeep);
 
 export type RuryOfferExportItemInput = z.infer<typeof ruryOfferExportItemSchema>;
 export type RuryOfferExportInput = z.infer<typeof ruryOfferExportSchema>;
@@ -458,46 +439,48 @@ export const studnieOfferExportItemSchema = z.object({
     dodatkowe_info: nullishString
 });
 
-export const studnieOfferExportSchema = z.object({
-    items: z
-        .array(studnieOfferExportItemSchema)
-        .min(1, 'Wymagana co najmniej jedna studnia w items'),
-    clientName: z.string().optional().default(''),
-    clientNip: z.string().optional().default(''),
-    clientNumber: z.string().optional().default(''),
-    clientAddress: z.string().optional().default(''),
-    clientContact: z.string().optional().default(''),
-    investName: z.string().optional().default(''),
-    investAddress: z.string().optional().default(''),
-    investContractor: z.string().optional().default(''),
-    investStreet: z.string().optional().default(''),
-    investPostalCode: z.string().optional().default(''),
-    investCity: z.string().optional().default(''),
-    investCountry: z.string().optional().default('PL'),
-    investLocationDescription: z.string().optional().default(''),
-    investContacts: z
-        .array(
-            z.object({
-                name: z.string().optional().default(''),
-                phone: z.string().optional().default(''),
-                email: z.string().optional().default('')
-            })
-        )
-        .max(10)
-        .optional()
-        .default([]),
-    notes: z.string().optional().default(''),
-    paymentTerms: z.string().optional().default(''),
-    validity: z.string().optional().default(''),
-    validityDays: z.number().int().min(1).max(365).optional().default(30),
-    date: z.string().optional(),
-    transportKm: z.number().nonnegative().optional().default(0),
-    transportRate: z.number().nonnegative().optional().default(0),
-    transportSeparate: z.boolean().optional(),
-    transportTotal: z.number().nonnegative().finite().optional(),
-    orderNumber: z.string().optional(),
-    offerNumber: z.string().optional()
-});
+export const studnieOfferExportSchema = z
+    .object({
+        items: z
+            .array(studnieOfferExportItemSchema)
+            .min(1, 'Wymagana co najmniej jedna studnia w items'),
+        clientName: z.string().optional().default(''),
+        clientNip: z.string().optional().default(''),
+        clientNumber: z.string().optional().default(''),
+        clientAddress: z.string().optional().default(''),
+        clientContact: z.string().optional().default(''),
+        investName: z.string().optional().default(''),
+        investAddress: z.string().optional().default(''),
+        investContractor: z.string().optional().default(''),
+        investStreet: z.string().optional().default(''),
+        investPostalCode: z.string().optional().default(''),
+        investCity: z.string().optional().default(''),
+        investCountry: z.string().optional().default('PL'),
+        investLocationDescription: z.string().optional().default(''),
+        investContacts: z
+            .array(
+                z.object({
+                    name: z.string().optional().default(''),
+                    phone: z.string().optional().default(''),
+                    email: z.string().optional().default('')
+                })
+            )
+            .max(10)
+            .optional()
+            .default([]),
+        notes: z.string().optional().default(''),
+        paymentTerms: z.string().optional().default(''),
+        validity: z.string().optional().default(''),
+        validityDays: z.number().int().min(1).max(365).optional().default(30),
+        date: z.string().optional(),
+        transportKm: z.number().nonnegative().optional().default(0),
+        transportRate: z.number().nonnegative().optional().default(0),
+        transportSeparate: z.boolean().optional(),
+        transportTotal: z.number().nonnegative().finite().optional(),
+        orderNumber: z.string().optional(),
+        offerNumber: z.string().optional()
+    })
+    .transform(roundMoneyFieldsDeep);
 
 export type StudnieOfferExportItemInput = z.infer<typeof studnieOfferExportItemSchema>;
 export type StudnieOfferExportInput = z.infer<typeof studnieOfferExportSchema>;

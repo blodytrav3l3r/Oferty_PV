@@ -1,4 +1,4 @@
-import { roundMoney } from '../src/utils/money';
+import { roundMoney, roundMoneyFieldsDeep } from '../src/utils/money';
 import { deriveStudnieTotalPrice } from '../src/routes/offers/studnieCrud';
 
 /* =============================================================
@@ -38,6 +38,39 @@ describe('roundMoney (backend SSoT)', () => {
             const v = roundMoney(i * 0.037 + 0.005);
             expect(Number(v.toFixed(2))).toBe(v);
         }
+    });
+});
+
+describe('roundMoneyFieldsDeep — kwoty w zagnieżdżonych dokumentach', () => {
+    it('zaokrągla pola kwotowe i zachowuje ilości, rabaty oraz grosze zapisane jako cents', () => {
+        const source = {
+            items: [
+                {
+                    pehdCostPerUnit: 1061.1000000000001,
+                    frozenPriceBase: '10.075',
+                    surcharge: 0.045,
+                    quantity: 1.234,
+                    discount: 12.345,
+                    totalCents: 106110
+                }
+            ],
+            history: [{ totalNetto: 10.075 }]
+        };
+
+        expect(roundMoneyFieldsDeep(source)).toEqual({
+            items: [
+                {
+                    pehdCostPerUnit: 1061.1,
+                    frozenPriceBase: 10.08,
+                    surcharge: 0.05,
+                    quantity: 1.234,
+                    discount: 12.345,
+                    totalCents: 106110
+                }
+            ],
+            history: [{ totalNetto: 10.08 }]
+        });
+        expect(source.items[0].pehdCostPerUnit).toBe(1061.1000000000001);
     });
 });
 

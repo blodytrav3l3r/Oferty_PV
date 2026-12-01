@@ -237,7 +237,7 @@ function buildOfferXlsxMetaRows(offer, itemRowMap = /** @type {Record<number, nu
     ]);
     metaRows.push(['validity', offer.validity || '7 dni']);
     metaRows.push(['transportKm', offer.transportKm || 0]);
-    metaRows.push(['transportRate', offer.transportRate || 0]);
+    metaRows.push(['transportRate', String(_moneyRoundXlsx(offer.transportRate || 0))]);
     metaRows.push(['transportMode', offer.transportMode || 'full']);
     metaRows.push(['transportSeparate', offer.transportSeparate ? '1' : '0']);
     if (offer.transportAllocation) {
@@ -245,13 +245,21 @@ function buildOfferXlsxMetaRows(offer, itemRowMap = /** @type {Record<number, nu
     }
     metaRows.push(['itemRowMap', JSON.stringify(itemRowMap)]);
     if (offer.externalTransportCost != null) {
-        metaRows.push(['externalTransportCost', offer.externalTransportCost]);
+        metaRows.push([
+            'externalTransportCost',
+            String(_moneyRoundXlsx(offer.externalTransportCost))
+        ]);
         metaRows.push(['transportCount', offer.transportCount]);
     }
     metaRows.push(['itemCount', offer.items.length]);
 
     offer.items.forEach((item, i) => {
-        metaRows.push([`item_${i}`, JSON.stringify(item)]);
+        metaRows.push([
+            `item_${i}`,
+            JSON.stringify(
+                typeof roundMoneyFieldsDeep === 'function' ? roundMoneyFieldsDeep(item) : item
+            )
+        ]);
     });
 
     return metaRows;

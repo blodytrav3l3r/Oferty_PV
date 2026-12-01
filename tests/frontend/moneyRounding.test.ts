@@ -63,6 +63,8 @@ describe('konsumenci mają ten sam fallback co SSoT', () => {
         { file: 'studnie/actionsWellPricing.js', constName: '_moneyRoundPricing' },
         { file: 'rury/transport.js', constName: '_moneyRoundTransport' },
         { file: 'rury/offerCrud.js', constName: '_moneyRoundOfferCrud' },
+        { file: 'rury/offerPehd.js', constName: '_moneyRoundPehd' },
+        { file: 'rury/offerRendering.js', constName: '_moneyRoundOfferRendering' },
         { file: 'rury/offerExports.js', constName: '_moneyRoundExports' },
         { file: 'studnie/offerSave.js', constName: '_moneyRoundOfferSave' },
         { file: 'studnie/pricingCalculator.js', constName: '_moneyRoundPricingCalc' },
@@ -80,5 +82,57 @@ describe('konsumenci mają ten sam fallback co SSoT', () => {
         for (const v of [1.005, 10.075, -10.075, 2.675, 0.005, 1234.5678, -1.005, 999.999]) {
             expect(fn(v)).toBe(ssoT(v));
         }
+    });
+});
+
+describe('PEHD w ofercie rur', () => {
+    test('zaokrągla cenę jednostkową przed zapisaniem jej w pozycji', () => {
+        const pipe: Record<string, unknown> = {
+            productId: 'pipe',
+            customLengthM: 1.1,
+            pehdType: null
+        };
+        const context: any = {
+            window: {},
+            console,
+            isItemLocked: () => false,
+            getActiveItemsArray: () => [pipe],
+            getPipeInnerArea: () => 1.1,
+            getRuryProductById: () => ({ price: 875.29 }),
+            getProductLength: () => 1000,
+            showToast: () => {},
+            renderOfferItems: () => {}
+        };
+        context.window = context;
+        vm.createContext(context);
+        vm.runInContext(
+            fs.readFileSync(path.join(__dirname, '../../public/js/rury/offerPehd.js'), 'utf8'),
+            context
+        );
+
+        context.addPehdToPipe(0, 'PEHD-4MM');
+
+        expect(pipe.pehdCostPerUnit).toBe(1059.1);
+    });
+});
+
+describe('roundMoneyFieldsDeep (frontend)', () => {
+    test('normalizuje kwoty również przed eksportem JSON i zachowuje ilości/rabaty', () => {
+        const deepRound = loadFormatters().roundMoneyFieldsDeep;
+        expect(
+            deepRound({
+                items: [
+                    {
+                        pehdCostPerUnit: 1061.1000000000001,
+                        frozenPriceBase: '10.075',
+                        quantity: 1.234
+                    }
+                ],
+                discount: 12.345
+            })
+        ).toEqual({
+            items: [{ pehdCostPerUnit: 1061.1, frozenPriceBase: 10.08, quantity: 1.234 }],
+            discount: 12.345
+        });
     });
 });

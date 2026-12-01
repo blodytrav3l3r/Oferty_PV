@@ -49,9 +49,11 @@ Backend:
 - `src/services/studnieExportAmounts.ts` — projekcja kwot studni dla PDF/DOCX; zachowuje oznaczone zamrożone udziały transportu i rozdziela pozostałe grosze
 - `src/services/pdf/helpers.ts`, `studnieHtml.ts`, `ruryHtml.ts`, `combinedHtml.ts` — sumy dokumentów
 
-Historyczne dane z cenami studni mającymi więcej niż dwa miejsca po przecinku
-mogą mieć zapisaną sumę inną niż suma pozycji zaokrąglonych osobno. Eksport
-nie zmienia zapisanych danych ani nie wyrównuje tej różnicy kosztem ceny pozycji.
+Zapisy ofert i zamówień normalizują pola kwotowe także w zagnieżdżonych
+snapshotach. Eksport JSON oraz metadane XLSX normalizują również starsze dane,
+więc artefakty IEEE-754, takie jak `1061.1000000000001`, są eksportowane jako
+`1061.1`. Ilości, rabaty procentowe, wymiary, wagi i wartości całkowitych
+groszy pozostają bez zmian. Suma historyczna nie jest przeliczana z pozycji.
 
 ## Fallback w modułach frontendu
 

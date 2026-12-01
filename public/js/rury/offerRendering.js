@@ -1,6 +1,20 @@
 // @ts-check
 /* ===== RENDEROWANIE POZYCJI OFERTY (RURY) ===== */
 
+const _moneyRoundOfferRendering =
+    typeof roundMoney === 'function'
+        ? roundMoney
+        : (value) => {
+              const n = Number(value);
+              if (!Number.isFinite(n)) return 0;
+              if (Math.abs(n) >= 1e21) return n;
+              const [mantissa, exponent = '0'] = Math.abs(n).toString().split('e');
+              return (
+                  (n < 0 ? -1 : 1) *
+                  (Math.round(Number(`${mantissa}e${Number(exponent) + 2}`)) / 100)
+              );
+          };
+
 function renderOfferItems() {
     const _items = getActiveItemsArray();
     const tbody = document.getElementById('offer-items-body');
@@ -39,7 +53,7 @@ function renderOfferItems() {
                     const origL = getProductLength(item.productId) / 1000;
                     if (origL > 0) ratio = item.customLengthM / origL;
                 }
-                item.pehdCostPerUnit = area * ratio * pehdProd.price;
+                item.pehdCostPerUnit = _moneyRoundOfferRendering(area * ratio * pehdProd.price);
             }
         }
     });
@@ -137,6 +151,17 @@ function renderOfferItems() {
                 item.pehdType === 'PEHD-3MM' ? 'pehd-btn-active' : 'pehd-btn-inactive';
             const active4mm =
                 item.pehdType === 'PEHD-4MM' ? 'pehd-btn-active' : 'pehd-btn-inactive';
+            const pehdLabel =
+                item.pehdType === 'PEHD-3MM'
+                    ? 'PEHD 3mm'
+                    : item.pehdType === 'PEHD-4MM'
+                      ? 'PEHD 4mm'
+                      : '';
+            const baseUnitPrice = roundMoney(item.unitPrice);
+            const pehdUnitPrice = roundMoney(item.pehdCostPerUnit || 0);
+            const unitPriceWithPehd = pehdLabel
+                ? roundMoney(baseUnitPrice + pehdUnitPrice)
+                : baseUnitPrice;
 
             const remaining = Math.max(
                 0,
@@ -209,7 +234,7 @@ function renderOfferItems() {
           ${checkboxCell}
           <td class="rury-col-num" style="text-align:left">${lp++}</td>
           <td style="max-width:400px;text-align:left">${pName}${autoTag}${lengthEditor}</td>
-          <td class="rury-col-num text-right" ><span class="text-center-block">${fmt(item.unitPrice)}</span></td>
+          <td class="rury-col-num text-right"><span class="text-center-block">${fmt(unitPriceWithPehd)}</span>${pehdLabel ? `<span class="text-center-block"><small class="text-warn">Rura ${fmt(baseUnitPrice)} + ${pehdLabel} ${fmt(pehdUnitPrice)}</small></span>` : ''}</td>
           <td class="text-right qty-cell"><span class="text-center-block">${
               hasLength
                   ? `<span class="rury-input-suffix-wrap"><input type="number" class="edit-input w-75-c" min="0" step="0.1" value="${metersVal}" data-csp-2="$select" data-csp-3="updateItemMeters" data-csp-3-args="${escapeHtmlAttr(JSON.stringify([i, '$value']))}" data-csp-3-on="change" title="Metry bieżące" aria-label="Metry bieżące"${lockAttr}><span class="rury-input-suffix" aria-hidden="true">m</span></span>`
