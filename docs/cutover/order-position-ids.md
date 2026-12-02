@@ -16,6 +16,7 @@ Skrypt `backfill:order-position-ids` uzupełnia wspólną tożsamość dla istni
 - **NO-GO obecnie:** nie ma zatwierdzonego, niezależnego restore-resistant źródła high-water. Starszy backup bazy może cofnąć sekwencję; nie uruchamiaj produkcyjnego backfillu ani runtime ID_PZK, dopóki ten warunek nie zostanie rozwiązany.
 - **NO-GO obecnie:** nie ma zweryfikowanej pełnej kopii historii PostgreSQL 18. Historyczne pola spoza bieżących DTO, ich NULL/typy/wersje oraz zagnieżdżone `config[]`/`przejscia[]` wymagają kompletnego inventory i relacyjnego mapowania.
 - **NO-GO obecnie:** nie wykonano rollback drill, który odtwarza zapisy powstałe po przełączeniu aplikacji.
+- **NO-GO obecnie:** import transferowy zachowuje `order.id` i używa batch `PUT`; istniejący nagłówek jest aktualizowany, a ID pozycji zachowywane dla pasujących `uid`/`well.id`. Kontrakt nie rozróżnia importu tej samej tożsamości od utworzenia nowej kopii.
 
 ### Trwały high-water dla `ID_PZK`
 
@@ -48,6 +49,12 @@ GO wymaga przejścia każdej bramki dla obu modułów. Wyników jednego modułu 
 - **Oferty:** liczba i wartości już relacyjnych pozycji ofert pozostają identyczne; pilot zamówień nie tworzy ani nie usuwa rekordów ofert. Nowe zamówienie otrzymuje własne ID, a klucz źródłowej pozycji oferty pozostaje bez zmian. NO-GO: dowolna różnica danych oferty albo użycie jej klucza jako `ID_PZK`.
 - **Zlecenia produkcyjne:** wartości referencji `orderId`, `offerId`, `wellId`, `elementIndex` i `elementKey` pozostają identyczne. NO-GO: zmiana istniejącego linku albo propagowanie `ID_PZK` do produkcji bez potwierdzonej reguły biznesowej.
 - **Pozostałe relacyjne moduły:** jeżeli nie są objęte zaakceptowanym pilotem, ich liczby rekordów i wartości nie zmieniają się; migracji nie uruchamia się bez potwierdzonej potrzeby. NO-GO: jakakolwiek zmiana poza zakresem.
+
+### Transfer importowy i cykl życia ID
+
+Pliki transferowe obu modułów przekazują źródłowe `order.id` do `PUT /api/orders-rury` lub `PUT /api/orders-studnie`. Backend traktuje istniejący nagłówek jako edycję i zachowuje `ID_PZK` dla pozycji z pasującymi `uid`/`well.id`, ignorując wartość `ID_PZK` z pliku. To jest poprawne dla odtworzenia tej samej pozycji, ale nie rozstrzyga, czy użytkownik chce utworzyć nową kopię importowanego zamówienia.
+
+Przed GO dla importu trzeba określić zachowanie przy kolizji `order.id` i pokryć testami oba moduły: aktualizacja/odtworzenie tej samej pozycji zachowuje ID, a pozycja rzeczywiście nowa dostaje świeże ID. Do czasu potwierdzenia rozróżnienia przepływów nie zmieniaj automatycznie identyfikatora nagłówka ani istniejących referencji produkcyjnych.
 
 ## Rollback po zapisach po cutoverze
 
