@@ -198,6 +198,16 @@ describe('ID_PZK order backfill preflight', () => {
             'unclassified-object-keys': 1
         });
     });
+
+    test('fails closed when the inventory node limit is reached', () => {
+        const plan = buildOrderPositionBackfillPlan(
+            [{ id: 'many-nodes', data: JSON.stringify({ items: Array(100_001).fill(null) }) }],
+            []
+        );
+
+        expect(plan.structuralIssues['inventory-node-limit']).toBeGreaterThan(0);
+        expect(plan.structuralIssues['invalid-position']).toBe(100_001);
+    });
 });
 
 describe('ID_PZK order backfill (PostgreSQL)', () => {
