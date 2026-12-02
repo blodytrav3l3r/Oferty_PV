@@ -17,6 +17,14 @@ Skrypt `backfill:order-position-ids` uzupełnia wspólną tożsamość dla istni
 - **NO-GO obecnie:** nie ma zweryfikowanej pełnej kopii historii PostgreSQL 18. Historyczne pola spoza bieżących DTO, ich NULL/typy/wersje oraz zagnieżdżone `config[]`/`przejscia[]` wymagają kompletnego inventory i relacyjnego mapowania.
 - **NO-GO obecnie:** nie wykonano rollback drill, który odtwarza zapisy powstałe po przełączeniu aplikacji.
 
+### Trwały high-water dla `ID_PZK`
+
+Sekwencja PostgreSQL nie cofa `nextval()` przy rollbacku transakcji, więc rollback i usunięcie pozycji nie powodują ponownego użycia numeru. Odtworzenie starszego dumpa może jednak przywrócić starszy stan sekwencji; `MAX(ID_PZK)` z istniejących wierszy nie uwzględnia numerów zużytych przez rollbacki ani usunięte rekordy.
+
+Najprostszy wariant dający pełną gwarancję po restore to osobna, append-only sekwencja PostgreSQL 18 na niezależnej instancji, objętej niezależnym backupem. Musi być jedynym autorytatywnym generatorem, a alokacja numeru musi zostać zatwierdzona na tej instancji przed zwróceniem ID aplikacji; przerwane zapisy mogą zużyć numery, ale nie mogą je uwolnić. Instancja i jej historia nie mogą być cofane razem z główną bazą. Przy odtworzeniu głównej bazy writery pozostają zablokowane do synchronizacji jej sekwencji z zewnętrznym high-water. Nie można zastąpić tego rejestrem wyliczanym z aktualnych rekordów lub sidecarem generowanym tylko przy backupie.
+
+Generator musi przerwać alokację po `Number.MAX_SAFE_INTEGER`; nie wolno zawijać, resetować ani konwertować większego `BIGINT` na niebezpieczną liczbę JavaScript. Dopóki niezależna instancja/ledger, jej niezależny backup i procedura synchronizacji przy restore nie są skonfigurowane oraz przetestowane, produkcyjne nadawanie `ID_PZK` pozostaje **NO-GO**. Obecna lokalna sekwencja jest etapem pilotażowym i nie zapewnia tej gwarancji.
+
 ## Mierzalne kryteria GO dla modułów
 
 Wszystkie porównania wykonuj na tej samej, zweryfikowanej kopii PostgreSQL 18 przed i po migracji. Wynik każdej bramki zapisuj w checkpointcie wraz z wersją aplikacji, checksumem kopii i komendą odtwarzającą pomiar.
@@ -34,6 +42,12 @@ Wszystkie porównania wykonuj na tej samej, zweryfikowanej kopii PostgreSQL 18 p
 | Wydajność                    | Po 30 rozgrzanych pomiarach p95 odczytu/zapisu nie przekracza baseline o więcej niż 10% i pozostaje w istniejącym SLA; liczba timeoutów/deadlocków: 0.                                                       | Przekroczony próg, SLA albo jakikolwiek timeout/deadlock w próbie.      |
 
 GO wymaga przejścia każdej bramki dla obu modułów. Wyników jednego modułu nie wolno używać jako zastępstwa dla drugiego. Testy CI nie zastępują parytetu na pełnej kopii danych.
+
+### Granice sąsiednich modułów
+
+- **Oferty:** liczba i wartości już relacyjnych pozycji ofert pozostają identyczne; pilot zamówień nie tworzy ani nie usuwa rekordów ofert. Nowe zamówienie otrzymuje własne ID, a klucz źródłowej pozycji oferty pozostaje bez zmian. NO-GO: dowolna różnica danych oferty albo użycie jej klucza jako `ID_PZK`.
+- **Zlecenia produkcyjne:** wartości referencji `orderId`, `offerId`, `wellId`, `elementIndex` i `elementKey` pozostają identyczne. NO-GO: zmiana istniejącego linku albo propagowanie `ID_PZK` do produkcji bez potwierdzonej reguły biznesowej.
+- **Pozostałe relacyjne moduły:** jeżeli nie są objęte zaakceptowanym pilotem, ich liczby rekordów i wartości nie zmieniają się; migracji nie uruchamia się bez potwierdzonej potrzeby. NO-GO: jakakolwiek zmiana poza zakresem.
 
 ## Rollback po zapisach po cutoverze
 
