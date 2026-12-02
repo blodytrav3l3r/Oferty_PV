@@ -25,46 +25,289 @@ interface BackfillPlan {
     positions: number;
     missingSourceKeys: number;
     nullDocuments: number;
+    structuralIssues: Record<string, number>;
+    fieldInventory: Record<string, FieldStats>;
 }
 
-function parseOrderData(row: OrderRow, kind: OrderPositionKind): PlannedOrder {
+type JsonType = 'null' | 'boolean' | 'number' | 'string' | 'array' | 'object';
+
+interface FieldStats {
+    types: Partial<Record<JsonType, number>>;
+    nulls: number;
+    documents: number;
+}
+
+interface FieldInventoryResult {
+    fieldInventory: Record<string, FieldStats>;
+    structuralIssues: Record<string, number>;
+}
+
+const MAX_ORDER_JSON_CHARS = 1_000_000;
+const MAX_INVENTORY_DEPTH = 128;
+const MAX_INVENTORY_NODES = 100_000;
+const KNOWN_MAP_PATHS = new Set(['$.wells']);
+const KNOWN_RECORD_PATHS = new Set([
+    '$.wells.<dynamic-key>',
+    '$.items[]',
+    '$.wells[]',
+    '$.wells[].config[]',
+    '$.wells[].przejscia[]'
+]);
+
+interface OrderInspection {
+    order: PlannedOrder;
+    structuralIssues: Record<string, number>;
+    fieldInventory: Record<string, FieldStats>;
+}
+
+function addIssue(
+    issues: Record<string, number>,
+    issue: string,
+    count = 1
+): Record<string, number> {
+    return { ...issues, [issue]: (issues[issue] ?? 0) + count };
+}
+
+function jsonType(value: unknown): JsonType {
+    if (value === null) return 'null';
+    if (Array.isArray(value)) return 'array';
+    if (typeof value === 'object') return 'object';
+    if (typeof value === 'boolean') return 'boolean';
+    if (typeof value === 'number') return 'number';
+    if (typeof value === 'string') return 'string';
+    return 'null';
+}
+
+function inventoryValue(value: unknown): FieldInventoryResult {
+    const inventory = new Map<string, FieldStats>();
+    const pending = [{ fieldPath: '$', value, depth: 0 }];
+    let structuralIssues: Record<string, number> = {};
+    let visited = 0;
+
+    while (pending.length > 0 && visited < MAX_INVENTORY_NODES) {
+        const current = pending.pop()!;
+        visited += 1;
+        const type = jsonType(current.value);
+        const previous = inventory.get(current.fieldPath) ?? { types: {}, nulls: 0, documents: 0 };
+        inventory.set(current.fieldPath, {
+            types: { ...previous.types, [type]: (previous.types[type] ?? 0) + 1 },
+            nulls: previous.nulls + (type === 'null' ? 1 : 0),
+            documents: 1
+        });
+
+        const isArray = Array.isArray(current.value);
+        const isObject = current.value !== null && typeof current.value === 'object' && !isArray;
+        if (!isArray && !isObject) continue;
+        if (current.depth >= MAX_INVENTORY_DEPTH) {
+            structuralIssues = addIssue(structuralIssues, 'inventory-depth-limit');
+            continue;
+        }
+
+        const entries = isArray
+            ? (current.value as unknown[]).map((child) => ['', child] as const)
+            : Object.entries(current.value as Record<string, unknown>);
+        const isRecord =
+            isArray || current.fieldPath === '$' || KNOWN_RECORD_PATHS.has(current.fieldPath);
+        const isKnownMap = isObject && KNOWN_MAP_PATHS.has(current.fieldPath);
+        if (
+            entries.length > 0 &&
+            !isRecord &&
+            !isKnownMap &&
+            !structuralIssues['unclassified-object-keys']
+        ) {
+            structuralIssues = addIssue(structuralIssues, 'unclassified-object-keys');
+        }
+        for (const [key, child] of entries.slice().reverse()) {
+            pending.push({
+                fieldPath: isArray
+                    ? `${current.fieldPath}[]`
+                    : isRecord
+                      ? `${current.fieldPath}.${key}`
+                      : `${current.fieldPath}.<dynamic-key>`,
+                value: child,
+                depth: current.depth + 1
+            });
+        }
+    }
+    if (pending.length > 0) {
+        structuralIssues = addIssue(structuralIssues, 'inventory-node-limit', pending.length);
+    }
+
+    return {
+        fieldInventory: Object.fromEntries(
+            [...inventory.entries()].sort(([a], [b]) => a.localeCompare(b))
+        ),
+        structuralIssues
+    };
+}
+
+function mergeInventory(
+    target: Record<string, FieldStats>,
+    source: Record<string, FieldStats>
+): Record<string, FieldStats> {
+    return Object.entries(source).reduce((result, [fieldPath, incoming]) => {
+        const previous = result[fieldPath] ?? { types: {}, nulls: 0, documents: 0 };
+        const types = Object.entries(incoming.types).reduce(
+            (counts, [type, count]) => ({
+                ...counts,
+                [type]: (counts[type as JsonType] ?? 0) + (count ?? 0)
+            }),
+            { ...previous.types }
+        );
+        return {
+            ...result,
+            [fieldPath]: {
+                types,
+                nulls: previous.nulls + incoming.nulls,
+                documents: previous.documents + incoming.documents
+            }
+        };
+    }, target);
+}
+
+function normalizeJsonNumber(raw: string): string {
+    const match = raw.match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
+    if (!match) return raw;
+    const [, sign, integer, fraction = '', exponent = '0'] = match;
+    let digits = `${integer}${fraction}`.replace(/^0+/, '');
+    if (!digits) return sign === '-' ? '-0' : '0';
+    let normalizedExponent = BigInt(exponent) - BigInt(fraction.length);
+    while (digits.endsWith('0')) {
+        digits = digits.slice(0, -1);
+        normalizedExponent += 1n;
+    }
+    return `${sign}${digits}e${normalizedExponent.toString()}`;
+}
+
+function containsUnsafeJsonNumber(json: string): boolean {
+    let inString = false;
+    let isEscaped = false;
+    const numberPattern = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+    for (let index = 0; index < json.length; index += 1) {
+        const character = json[index];
+        if (inString) {
+            if (isEscaped) isEscaped = false;
+            else if (character === '\\') isEscaped = true;
+            else if (character === '"') inString = false;
+            continue;
+        }
+        if (character === '"') {
+            inString = true;
+            continue;
+        }
+        if (character !== '-' && (character < '0' || character > '9')) continue;
+
+        numberPattern.lastIndex = index;
+        const match = numberPattern.exec(json);
+        if (!match) continue;
+        const value = Number(match[0]);
+        const serialized = JSON.stringify(value);
+        const significand = match[0].split(/[eE]/, 1)[0];
+        if (
+            !Number.isFinite(value) ||
+            (value === 0 && /[1-9]/.test(significand)) ||
+            serialized === undefined ||
+            normalizeJsonNumber(match[0]) !== normalizeJsonNumber(serialized)
+        ) {
+            return true;
+        }
+        index += match[0].length - 1;
+    }
+    return false;
+}
+
+function inspectOrderData(row: OrderRow, kind: OrderPositionKind): OrderInspection {
     const identityField: PositionIdentityField = kind === 'rury' ? 'uid' : 'id';
+    const emptyOrder: PlannedOrder = { ...row, kind, identityField, positions: null };
     if (row.data === null) {
-        return { ...row, kind, identityField, positions: null };
+        return {
+            order: emptyOrder,
+            structuralIssues: { 'sql-null': 1 },
+            fieldInventory: {}
+        };
+    }
+    if (row.data.length > MAX_ORDER_JSON_CHARS) {
+        return {
+            order: emptyOrder,
+            structuralIssues: { 'document-size-limit': 1 },
+            fieldInventory: {}
+        };
     }
 
     let parsed: unknown;
     try {
         parsed = JSON.parse(row.data);
     } catch {
-        throw new OrderPositionIdentityError(`Nieprawidłowy JSON zamówienia (${kind})`);
+        return {
+            order: emptyOrder,
+            structuralIssues: { 'invalid-json': 1 },
+            fieldInventory: {}
+        };
+    }
+    const inventory = inventoryValue(parsed);
+    const fieldInventory = inventory.fieldInventory;
+    let structuralIssues = inventory.structuralIssues;
+    if (containsUnsafeJsonNumber(row.data)) {
+        structuralIssues = addIssue(structuralIssues, 'unsafe-number');
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new OrderPositionIdentityError(`Nieprawidłowy dokument zamówienia (${kind})`);
+        return {
+            order: emptyOrder,
+            structuralIssues: addIssue(structuralIssues, 'invalid-root'),
+            fieldInventory
+        };
     }
 
     const order = parsed as Record<string, unknown>;
     const key = kind === 'rury' ? 'items' : 'wells';
     if (order[key] === undefined) {
-        return { ...row, kind, identityField, positions: null };
+        return {
+            order: emptyOrder,
+            structuralIssues: addIssue(structuralIssues, 'missing-position-collection'),
+            fieldInventory
+        };
     }
     if (!Array.isArray(order[key])) {
-        throw new OrderPositionIdentityError(`Nieprawidłowa tablica ${key} (${kind})`);
+        const issue =
+            kind === 'studnie' && order[key] && typeof order[key] === 'object'
+                ? 'legacy-wells-object'
+                : 'invalid-position-collection';
+        return {
+            order: emptyOrder,
+            structuralIssues: addIssue(structuralIssues, issue),
+            fieldInventory
+        };
     }
 
-    const positions = order[key].map((position) => {
-        if (!position || typeof position !== 'object' || Array.isArray(position)) {
-            throw new OrderPositionIdentityError(`Nieprawidłowa pozycja w ${key} (${kind})`);
-        }
-        return position as Record<string, unknown>;
-    });
+    const rawPositions = order[key];
+    const positions = rawPositions.filter(
+        (position): position is Record<string, unknown> =>
+            Boolean(position) && typeof position === 'object' && !Array.isArray(position)
+    );
+    const invalidPositionCount = rawPositions.length - positions.length;
+    if (invalidPositionCount > 0) {
+        structuralIssues = addIssue(structuralIssues, 'invalid-position', invalidPositionCount);
+    }
     const keys = positions
         .map((position) => position[identityField])
         .filter((value): value is string => typeof value === 'string' && value.length > 0);
     if (new Set(keys).size !== keys.length) {
-        throw new OrderPositionIdentityError(`Powielony klucz w ${key} (${kind})`);
+        structuralIssues = addIssue(structuralIssues, 'duplicate-source-key');
     }
-    return { ...row, kind, identityField, positions };
+    return {
+        order: { ...row, kind, identityField, positions },
+        structuralIssues,
+        fieldInventory
+    };
+}
+
+function parseOrderData(row: OrderRow, kind: OrderPositionKind): PlannedOrder {
+    const inspection = inspectOrderData(row, kind);
+    const blockingIssue = Object.keys(inspection.structuralIssues)[0];
+    if (blockingIssue) {
+        throw new OrderPositionIdentityError(`Nieprawidłowa struktura zamówienia (${kind})`);
+    }
+    return inspection.order;
 }
 
 export function assertTestDatabaseTarget(rawUrl = process.env.DATABASE_URL): void {
@@ -75,10 +318,11 @@ export function buildOrderPositionBackfillPlan(
     ruryOrders: OrderRow[],
     studnieOrders: OrderRow[]
 ): BackfillPlan {
-    const orders = [
-        ...ruryOrders.map((row) => parseOrderData(row, 'rury')),
-        ...studnieOrders.map((row) => parseOrderData(row, 'studnie'))
+    const inspections = [
+        ...ruryOrders.map((row) => inspectOrderData(row, 'rury')),
+        ...studnieOrders.map((row) => inspectOrderData(row, 'studnie'))
     ];
+    const orders = inspections.map((inspection) => inspection.order);
     const positions = orders.reduce((count, order) => count + (order.positions?.length ?? 0), 0);
     const missingSourceKeys = orders.reduce(
         (count, order) =>
@@ -89,11 +333,25 @@ export function buildOrderPositionBackfillPlan(
             }).length ?? 0),
         0
     );
+    const structuralIssues = inspections.reduce(
+        (result, inspection) =>
+            Object.entries(inspection.structuralIssues).reduce(
+                (counts, [issue, count]) => ({ ...counts, [issue]: (counts[issue] ?? 0) + count }),
+                result
+            ),
+        {} as Record<string, number>
+    );
+    const fieldInventory = inspections.reduce(
+        (result, inspection) => mergeInventory(result, inspection.fieldInventory),
+        {} as Record<string, FieldStats>
+    );
     return {
         scanned: orders.length,
         positions,
         missingSourceKeys,
-        nullDocuments: orders.filter((order) => order.data === null).length
+        nullDocuments: orders.filter((order) => order.data === null).length,
+        structuralIssues,
+        fieldInventory
     };
 }
 
@@ -119,7 +377,9 @@ async function inspectDatabase(): Promise<BackfillPlan> {
         scanned: 0,
         positions: 0,
         missingSourceKeys: 0,
-        nullDocuments: 0
+        nullDocuments: 0,
+        structuralIssues: {},
+        fieldInventory: {}
     };
     for (const kind of ['rury', 'studnie'] as const) {
         let afterId: string | undefined;
@@ -134,6 +394,14 @@ async function inspectDatabase(): Promise<BackfillPlan> {
             summary.positions += page.positions;
             summary.missingSourceKeys += page.missingSourceKeys;
             summary.nullDocuments += page.nullDocuments;
+            summary.structuralIssues = Object.entries(page.structuralIssues).reduce(
+                (issues, [issue, count]) => ({
+                    ...issues,
+                    [issue]: (issues[issue] ?? 0) + count
+                }),
+                summary.structuralIssues
+            );
+            summary.fieldInventory = mergeInventory(summary.fieldInventory, page.fieldInventory);
             afterId = rows[rows.length - 1].id;
         }
     }
@@ -226,15 +494,26 @@ async function main(): Promise<void> {
     const plan = await inspectDatabase();
     console.log(
         `[ID_PZK] zamówienia=${plan.scanned}; pozycje=${plan.positions}; ` +
-            `brak źródłowego klucza=${plan.missingSourceKeys}; dokumenty NULL=${plan.nullDocuments}`
+            `brak źródłowego klucza=${plan.missingSourceKeys}; ` +
+            `dokumenty SQL NULL=${plan.nullDocuments}; ` +
+            `problemy struktury=${JSON.stringify(plan.structuralIssues)}`
     );
+    for (const fieldPath of Object.keys(plan.fieldInventory).sort()) {
+        const stats = plan.fieldInventory[fieldPath];
+        console.log(
+            `[ID_PZK] pole=${fieldPath}; typy=${JSON.stringify(stats.types)}; ` +
+                `null=${stats.nulls}; dokumenty=${stats.documents}; ` +
+                `brak=${plan.scanned - stats.documents}`
+        );
+    }
     if (!apply) {
         console.log('[ID_PZK] dry-run: baza nie została zmieniona');
         return;
     }
-    if (plan.nullDocuments > 0) {
+    const blockingIssues = plan.structuralIssues;
+    if (Object.keys(blockingIssues).length > 0) {
         throw new Error(
-            'Backfill przerwany: zamówienia z SQL NULL wymagają klasyfikacji przed zapisem'
+            `Backfill przerwany: struktury wymagają klasyfikacji ${JSON.stringify(blockingIssues)}`
         );
     }
 
