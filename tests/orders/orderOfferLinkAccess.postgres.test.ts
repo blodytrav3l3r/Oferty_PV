@@ -142,6 +142,60 @@ describe.each<Domain>(['rury', 'studnie'])('API link ofert — %s — PostgreSQL
         createdOrders[domain].push(linkedOrderId);
     });
 
+    test('ten sam klucz źródłowy w dwóch zamówieniach otrzymuje różne ID_PZK', async () => {
+        const relatedOfferId = offerId(domain, 'shared-position-key');
+        const firstOrderId = orderId(domain, 'shared-position-first');
+        const secondOrderId = orderId(domain, 'shared-position-second');
+        const position =
+            domain === 'rury'
+                ? { uid: 'shared-source-key', productId: 'p-1' }
+                : {
+                      id: 'shared-source-key',
+                      config: [{ productId: 'k-1', quantity: 1 }],
+                      przejscia: []
+                  };
+        await createOffer(domain, relatedOfferId, mockUser.id);
+        createdOrders[domain].push(firstOrderId, secondOrderId);
+
+        const response = await request(createApp(domain))
+            .put(domain === 'rury' ? '/api/orders-rury' : '/api/orders-studnie')
+            .send({
+                data: [
+                    {
+                        id: firstOrderId,
+                        offerId: domain === 'rury' ? relatedOfferId : undefined,
+                        offerStudnieId: domain === 'studnie' ? relatedOfferId : undefined,
+                        status: 'new',
+                        ...(domain === 'rury' ? { items: [position] } : { wells: [position] })
+                    },
+                    {
+                        id: secondOrderId,
+                        offerId: domain === 'rury' ? relatedOfferId : undefined,
+                        offerStudnieId: domain === 'studnie' ? relatedOfferId : undefined,
+                        status: 'new',
+                        ...(domain === 'rury' ? { items: [position] } : { wells: [position] })
+                    }
+                ]
+            });
+
+        expect(response.status).toBe(200);
+
+        const readPositionId = async (id: string): Promise<number> => {
+            const result = await request(createApp(domain)).get(
+                `${domain === 'rury' ? '/api/orders-rury' : '/api/orders-studnie'}/${id}`
+            );
+            expect(result.status).toBe(200);
+            const body = result.body?.data ?? result.body;
+            const savedPosition = domain === 'rury' ? body.items[0] : body.wells[0];
+            expect(Number.isSafeInteger(savedPosition.ID_PZK)).toBe(true);
+            return savedPosition.ID_PZK;
+        };
+
+        const firstPositionId = await readPositionId(firstOrderId);
+        const secondPositionId = await readPositionId(secondOrderId);
+        expect(firstPositionId).not.toBe(secondPositionId);
+    });
+
     if (domain === 'rury') {
         test('nadaje i zachowuje numery ID_PZK pozycji rur z PostgreSQL', async () => {
             const relatedOfferId = offerId(domain, 'position-id');
