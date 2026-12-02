@@ -136,12 +136,3 @@ Po wdrożeniu sprawdź `/health`, `/health/ready`, logowanie, bezpieczne cookie,
 iframe modułów, import XLSX, eksport/druk PDF-DOCX, clipboard i podstawowe
 przepływy w obsługiwanych przeglądarkach. Publiczne health endpoints nie
 ujawniają connection stringu, SQL, hosta ani sekretów.
-
-## 6. Historyczny kontekst SQLite
-
-Poprzednie instrukcje wdrożenia bazowały na lokalnym pliku SQLite, katalogu
-`data`, `db push`, WAL, kopiowaniu plików i `VACUUM INTO`. Są zachowane wyłącznie
-jako historia projektu, nie jako docelowa lub wspierana procedura. Dawnych
-plików SQLite nie ma już w bieżącym repozytorium i nie ma obsługiwanej ścieżki
-ich importu. Nowe instalacje używają wyłącznie pakietu aktywnych cenników
-`data/pricelists/active-pricelists.json`.

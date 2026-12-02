@@ -19,8 +19,8 @@
 
 /**
  * Pola pozycji konfiguracji istotne biznesowo.
- * Pominięte celowo (transient): isPlaceholder, _addedAt, _xp,
- * __resCache oraz dowolne przyszłe klucze cache/solvera.
+ * Zachowuje flagi pochodzenia i snapshotu komponentu. Pomija chwilowy stan
+ * przeciągania (`isPlaceholder`), cache pozycji (`_xp`) i przyszłe runtime.
  */
 const ORDER_CONFIG_ITEM_FIELDS = [
     'productId',
@@ -32,6 +32,9 @@ const ORDER_CONFIG_ITEM_FIELDS = [
     'disablePehd',
     'disablePreco',
     'isPsiaBuda',
+    'autoAdded',
+    'height',
+    '_addedAt',
     '_elemId'
 ];
 
@@ -51,6 +54,10 @@ const ORDER_PRZEJSCIE_FIELDS = [
     'frozenPrice',
     'frozenPriceBase',
     'frozenName',
+    'frozenDrillingPrice',
+    'frozenDrillingName',
+    'frozenDrillingDn',
+    'frozenTransitionPrice',
     'katWlaczenia',
     'isCustom',
     'customName',
@@ -60,14 +67,20 @@ const ORDER_PRZEJSCIE_FIELDS = [
     'zapasDol',
     'zapasGora',
     'zapasDolMin',
-    'zapasGoraMin'
+    'zapasGoraMin',
+    'id',
+    'displayIndex',
+    'tempCategory',
+    'spadekKineta',
+    'spadekMufa'
 ];
 
 /**
  * Pola studni istotne biznesowo.
  * Pominięte celowo (runtime/derived): _lastAutoConfig, _lastAutoTelemetryId,
- * _aiRankInfo, _lastSolveInputHash, __resCache, _psiaBudaBackup, configErrors,
- * configStatus, wellHeight, type, warehouse oraz przyszłe klucze cache.
+ * _aiRankInfo, _lastSolveInputHash, __resCache, configErrors, configStatus
+ * oraz przyszłe klucze cache. Historyczne `wellHeight`, `warehouse`, `uwagi`
+ * i `wkladka` pozostają transportowane do czasu pełnej klasyfikacji.
  * material/nadbudowa = legacy odpowiedniki dennicaMaterial (back-compat).
  * frozenTransportCost = zamrozony udzial transportu w zamowieniu (display-only,
  * poza hashem cenowym) — niezmienione studnie trzymaja cene przy zmianach sasiadow.
@@ -123,6 +136,10 @@ const ORDER_WELL_FIELDS = [
     'powlokaNameZ',
     'agresjaChemiczna',
     'agresjaMrozowa',
+    'uwagi',
+    'warehouse',
+    'wellHeight',
+    'wkladka',
     'precoFullHeight',
     'pehdDiscount',
     'autoSelect',

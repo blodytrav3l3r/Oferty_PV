@@ -54,18 +54,14 @@ data/backup/
 data/backups/
 data/migration_backup/
 data/install-admin-password.txt
-data/*.sqlite*
-data/*.sqlite-shm
-data/*.sqlite-wal
+# Local database files
+/*.db
+/prisma/*.db
 # Runtime/incydenty (dowody lokalne, stan watchdoga — nie commituj)
 data/perf/
 data/incidents/
 data/watchdog.last
-/*.sqlite*
-/*.db
 prisma/data/
-/prisma/*.sqlite*
-/prisma/*.db
 
 # Generated
 /generated/prisma
@@ -110,7 +106,6 @@ check_db_temp.js
 
 # === Temp/working files ===
 scripts/tempRules.js
-data/app_database.sqlite.backup_*
 tmp/
 *.bak
 

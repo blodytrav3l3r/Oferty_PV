@@ -18,7 +18,7 @@ end_of_line = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
 
-[*.{sqlite,db,exe,dll,obj}]
+[*.{db,exe,dll,obj}]
 charset = unset
 end_of_line = unset
 insert_final_newline = unset

@@ -1,15 +1,13 @@
 # ADR-004: Express + Prisma jako backend
 
-**Status:** Zaakceptowany dla Express + Prisma; pierwotna decyzja o SQLite została
-zastąpiona. PostgreSQL 18 jest jedynym runtime providerem.
+**Status:** Zaakceptowany dla Express + Prisma i PostgreSQL 18.
 **Data:** 2026-06-20  
 **Autor:** Hermes Agent
 
 ## Kontekst
 
 Backend aplikacji potrzebuje REST API do zarządzania ofertami, produktami, klientami
-i użytkownikami. Pierwotny kontekst wybrał SQLite; ten wybór jest historyczny i
-nie stanowi już aktywnego kierunku.
+i użytkownikami.
 
 ## Decyzja
 
@@ -29,7 +27,7 @@ oraz aktywne testy używają PostgreSQL 18. Zasady schematu i migracji opisuje
 
 - **Singleton Prisma Client** — jeden `prismaClient.ts` dla całej aplikacji, importowany wszędzie.
 - Wymagania współbieżności, transakcji i ograniczeń muszą być spełnione przez
-  PostgreSQL; nie opieraj nowego kodu na SQLite PRAGMA ani semantyce SQLite.
+  PostgreSQL; nowy kod opieraj na semantyce PostgreSQL 18.
 - **Rate limiting** — per-route limiter dla wszystkich tras.
 - **Helmet CSP** — `'unsafe-inline'` dozwolone dla legacy inline event handlerów.
   **Aktualizacja 2026-09-30 (CSP-E):** `unsafe-inline` USUNIĘTE ze skryptów
@@ -37,9 +35,7 @@ oraz aktywne testy używają PostgreSQL 18. Zasady schematu i migracji opisuje
   blokowane i zastąpione dyspozytorem `data-csp*`; `style-src` zostaje z `unsafe-inline`
   (style="..." nie wykonuje JS). Źródło: `src/app.ts:215-244`.
 - **Logger** — `src/utils/logger.ts` zamiast `console.log`.
-- **Historyczna implementacja:** auto-heal indeksów i `db push` były związane
-  ze starszą ścieżką SQLite; schemat PostgreSQL jest zarządzany wyłącznie
-  wersjonowanymi migracjami Prisma.
+- Schemat PostgreSQL jest zarządzany wyłącznie wersjonowanymi migracjami Prisma.
 - **Deduplikacja telemetrii AUTO_JS** — `telemetryService.recordConfig` porównuje kanoniczny
   `featureSnapshot` + posortowane `allComponentIds` i przy identycznej konfiguracji robi
   `update` zamiast `create` (nie zawyża wzorców i zbioru treningowego ML).

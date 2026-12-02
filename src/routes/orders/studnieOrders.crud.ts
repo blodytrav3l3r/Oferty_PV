@@ -27,6 +27,12 @@ import { HOT_TX_OPTS } from '../../utils/hotTx';
 import { loadOrderStamps, stampForOrder } from '../../utils/orderStamp';
 import crypto from 'crypto';
 import { logger } from '../../utils/logger';
+import {
+    OrderPositionIdentityError,
+    projectOrderPositionIds,
+    projectOrderPositionIdsForOrders,
+    syncOrderPositionIds
+} from '../../services/orderPositionIds';
 
 const router = express.Router();
 
@@ -117,6 +123,14 @@ router.get('/', requireAuth, async (req, res) => {
             ${normalizedDateTimeSql(Prisma.sql`"createdAt"`)} as "createdAt"
          FROM orders_studnie_rel o ${whereCondition}`;
 
+        const projectedWells = await projectOrderPositionIdsForOrders(prisma, {
+            kind: 'studnie',
+            identityField: 'id',
+            orders: orders.map((order) => ({
+                orderId: order.id,
+                positions: parseJsonField<Record<string, unknown>>(order.data, {})['wells']
+            }))
+        });
         const mapped = orders.map((o) => {
             const parsedData = parseJsonField<Record<string, unknown>>(o.data, {});
             // Kolumna offerStudnieId to SSoT powiązania z ofertą. Stare klucze FK
@@ -128,6 +142,9 @@ router.get('/', requireAuth, async (req, res) => {
             delete parsedData['offerId'];
             delete parsedData['offerStudnieId'];
             delete parsedData['offer_id'];
+            if (Array.isArray(parsedData['wells'])) {
+                parsedData['wells'] = projectedWells.get(o.id) ?? [];
+            }
             return {
                 ...parsedData,
                 id: o.id,
@@ -222,7 +239,8 @@ router.put(
                     // P0-D2: baza optimistic lockingu — nie trafia do bloba JSON.
                     const clientVersion =
                         typeof clientVersionRaw === 'number' ? clientVersionRaw : null;
-                    const dataStr = JSON.stringify(rest);
+                    const newData = { ...rest };
+                    const dataStr = JSON.stringify(newData);
 
                     const createdAt = normalizeDate(createdAtRaw);
 
@@ -285,7 +303,6 @@ router.put(
                             };
                         }
                     }
-                    const newData = { ...rest };
                     const resolvedOfferId =
                         offerStudnieId || (o.offerId as string | undefined) || '';
                     if (!old || resolvedOfferId !== (old.offerStudnieId || '')) {
@@ -294,26 +311,6 @@ router.put(
                             authReq.user,
                             resolvedOfferId,
                             'studnie'
-                        );
-                    }
-
-                    if (old) {
-                        logAudit(
-                            'order',
-                            docId,
-                            authReq.user?.id || '',
-                            'update',
-                            newData,
-                            parseJsonField<Record<string, unknown>>(old.data, {})
-                        );
-                    } else {
-                        // create: slim (pełne wells zostają w orders_studnie_rel)
-                        logAudit(
-                            'order',
-                            docId,
-                            authReq.user?.id || '',
-                            'create',
-                            buildOrderCreateAudit(newData, resolvedOfferId, docId)
                         );
                     }
 
@@ -346,6 +343,40 @@ router.put(
                         },
                         conflictMessage: 'Zamówienie zmieniono w międzyczasie'
                     });
+                    if (Array.isArray(newData['wells']) || old) {
+                        const savedWells = await syncOrderPositionIds(tx, {
+                            kind: 'studnie',
+                            orderId: docId,
+                            positions: newData['wells'] ?? [],
+                            identityField: 'id'
+                        });
+                        if (Array.isArray(newData['wells'])) {
+                            newData['wells'] = savedWells;
+                            await tx.orders_studnie_rel.update({
+                                where: { id: docId },
+                                data: { data: JSON.stringify(newData) }
+                            });
+                        }
+                    }
+                    if (old) {
+                        logAudit(
+                            'order',
+                            docId,
+                            authReq.user?.id || '',
+                            'update',
+                            newData,
+                            parseJsonField<Record<string, unknown>>(old.data, {})
+                        );
+                    } else {
+                        // create: slim (pełne wells zostają w orders_studnie_rel)
+                        logAudit(
+                            'order',
+                            docId,
+                            authReq.user?.id || '',
+                            'create',
+                            buildOrderCreateAudit(newData, resolvedOfferId, docId)
+                        );
+                    }
                     if (incoming.length === 1) {
                         singleVersion = old ? (old.version ?? 1) + 1 : 1;
                         const ru = (rest as Record<string, unknown>)['updatedAt'];
@@ -379,6 +410,9 @@ router.put(
             if (e instanceof OrderOfferLinkError) {
                 return res.status(e.status).json({ error: e.message, code: e.code });
             }
+            if (e instanceof OrderPositionIdentityError) {
+                return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
+            }
             const accessError = e as { status?: number; message?: string; code?: string };
             if (accessError.status === 403 || accessError.status === 404) {
                 return res.status(accessError.status).json({
@@ -411,6 +445,14 @@ router.get('/:id', requireAuth, async (req, res) => {
         }
 
         const parsedData = parseJsonField<Record<string, unknown>>(o.data, {});
+        if (Array.isArray(parsedData['wells'])) {
+            parsedData['wells'] = await projectOrderPositionIds(prisma, {
+                kind: 'studnie',
+                orderId: docId,
+                positions: parsedData['wells'],
+                identityField: 'id'
+            });
+        }
 
         res.json({
             data: {
@@ -515,46 +557,60 @@ router.patch(
                 }
                 newUserId = req.body.userId;
             }
-            const dataStr = JSON.stringify(updatedData);
-
-            if (patchVersion != null) {
-                // P0-D2: predykat w JEDNYM SQL.
-                const upd = await prisma.orders_studnie_rel.updateMany({
-                    where: { id: docId, version: patchVersion },
-                    data: {
-                        status: newStatus,
-                        userId: newUserId,
-                        data: dataStr,
-                        version: { increment: 1 }
+            await prisma.$transaction(async (tx) => {
+                const dataStr = JSON.stringify(updatedData);
+                if (patchVersion != null) {
+                    // P0-D2: predykat wersji i pozycje są zapisywane atomowo.
+                    const upd = await tx.orders_studnie_rel.updateMany({
+                        where: { id: docId, version: patchVersion },
+                        data: {
+                            status: newStatus,
+                            userId: newUserId,
+                            data: dataStr,
+                            version: { increment: 1 }
+                        }
+                    });
+                    if (upd.count === 0) {
+                        throw {
+                            status: 409,
+                            code: 'VERSION_CONFLICT',
+                            message: 'Zamówienie zmieniono w międzyczasie',
+                            serverVersion: o.version ?? 1,
+                            serverOrder: {
+                                id: o.id,
+                                type: 'order',
+                                userId: o.userId,
+                                offerStudnieId: o.offerStudnieId,
+                                status: o.status,
+                                version: o.version ?? 1,
+                                ...oldData
+                            }
+                        };
                     }
-                });
-                if (upd.count === 0) {
-                    return res.status(409).json({
-                        error: 'Zamówienie zmieniono w międzyczasie',
-                        code: 'VERSION_CONFLICT',
-                        serverVersion: o.version ?? 1,
-                        serverOrder: {
-                            id: o.id,
-                            type: 'order',
-                            userId: o.userId,
-                            offerStudnieId: o.offerStudnieId,
-                            status: o.status,
-                            version: o.version ?? 1,
-                            ...oldData
+                } else {
+                    await tx.orders_studnie_rel.update({
+                        where: { id: docId },
+                        data: {
+                            status: newStatus,
+                            userId: newUserId,
+                            data: dataStr,
+                            version: { increment: 1 }
                         }
                     });
                 }
-            } else {
-                await prisma.orders_studnie_rel.update({
-                    where: { id: docId },
-                    data: {
-                        status: newStatus,
-                        userId: newUserId,
-                        data: dataStr,
-                        version: { increment: 1 }
-                    }
-                });
-            }
+                if (Array.isArray(updatedData['wells'])) {
+                    updatedData['wells'] = await syncOrderPositionIds(tx, {
+                        kind: 'studnie',
+                        orderId: docId,
+                        positions: updatedData['wells'],
+                        identityField: 'id'
+                    });
+                    await tx.orders_studnie_rel.update({
+                        where: { id: docId },
+                        data: { data: JSON.stringify(updatedData) }
+                    });
+                }
+            });
 
             logAudit('order', docId, authReq.user?.id || '', 'update', updatedData, oldData);
 
@@ -570,6 +626,17 @@ router.patch(
                         : undefined
             });
         } catch (e: unknown) {
+            if (e instanceof OrderPositionIdentityError) {
+                return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
+            }
+            if ((e as { code?: string }).code === 'VERSION_CONFLICT') {
+                return res.status(409).json({
+                    error: 'Zamówienie zmieniono w międzyczasie',
+                    code: 'VERSION_CONFLICT',
+                    serverVersion: (e as { serverVersion?: number }).serverVersion,
+                    serverOrder: (e as { serverOrder?: unknown }).serverOrder
+                });
+            }
             if (mapDocLockConflict(res, e)) return;
             if (mapPrismaError(res, e)) return;
             const message = e instanceof Error ? e.message : 'Unknown error';

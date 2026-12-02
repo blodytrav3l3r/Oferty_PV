@@ -2,7 +2,11 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
-import { ORDER_PRZEJSCIE_DTO_FIELDS } from '../../src/validators/orderSchemas';
+import {
+    ORDER_CONFIG_ITEM_DTO_FIELDS,
+    ORDER_PRZEJSCIE_DTO_FIELDS,
+    ORDER_WELL_DTO_FIELDS
+} from '../../src/validators/orderSchemas';
 
 function loadOrderDto() {
     const context: any = {
@@ -125,8 +129,6 @@ describe('orderDto — allowlist transportowa (P0.1)', () => {
             '_psiaBudaBackup',
             'configErrors',
             'configStatus',
-            'wellHeight',
-            'warehouse',
             'solverCache',
             'renderMeta',
             'telemetry'
@@ -166,7 +168,54 @@ describe('orderDto — allowlist transportowa (P0.1)', () => {
         expect(out.przejscia[0].flowType).toBe('WLOT');
     });
 
-    test('odcina transient pozycji config (isPlaceholder, _addedAt, _xp)', () => {
+    test('zachowuje historyczne pola biznesowe studni, config i przejść', () => {
+        const well = fullUiWell();
+        well.uwagi = 'Uwagi do studni';
+        well.warehouse = 'Magazyn historyczny';
+        well.wellHeight = 2700;
+        well.wkladka = 'legacy';
+        well.config[0].autoAdded = true;
+        well.config[0].height = 1200;
+        well.config[0]._addedAt = 123;
+        Object.assign(well.przejscia[0], {
+            id: 'transition-1',
+            displayIndex: 2,
+            tempCategory: 'PVC SN8',
+            frozenDrillingPrice: 75,
+            frozenDrillingName: 'Wiercenie DN160',
+            frozenDrillingDn: '160',
+            frozenTransitionPrice: 40,
+            spadekKineta: null,
+            spadekMufa: null
+        });
+
+        const out = dto.toWellOrderDTO(well);
+
+        expect(out).toMatchObject({
+            uwagi: 'Uwagi do studni',
+            warehouse: 'Magazyn historyczny',
+            wellHeight: 2700,
+            wkladka: 'legacy'
+        });
+        expect(out.config[0]).toMatchObject({
+            autoAdded: true,
+            height: 1200,
+            _addedAt: 123
+        });
+        expect(out.przejscia[0]).toMatchObject({
+            id: 'transition-1',
+            displayIndex: 2,
+            tempCategory: 'PVC SN8',
+            frozenDrillingPrice: 75,
+            frozenDrillingName: 'Wiercenie DN160',
+            frozenDrillingDn: '160',
+            frozenTransitionPrice: 40,
+            spadekKineta: null,
+            spadekMufa: null
+        });
+    });
+
+    test('zachowuje kolejność pozycji config, ale odcina stan przeciągania i cache', () => {
         const well = fullUiWell();
         well.config.push({
             productId: 'krag-2',
@@ -178,7 +227,7 @@ describe('orderDto — allowlist transportowa (P0.1)', () => {
         const out = dto.toWellOrderDTO(well);
         const last = out.config[out.config.length - 1];
         expect(last).not.toHaveProperty('isPlaceholder');
-        expect(last).not.toHaveProperty('_addedAt');
+        expect(last._addedAt).toBeDefined();
         expect(last).not.toHaveProperty('_xp');
         expect(last.productId).toBe('krag-2');
     });
@@ -230,6 +279,13 @@ describe('orderDto — allowlist transportowa (P0.1)', () => {
 
     test('T12: allowlista przejść FE = allowlista BE (parity)', () => {
         expect(dto.ORDER_PRZEJSCIE_FIELDS).toEqual([...ORDER_PRZEJSCIE_DTO_FIELDS]);
+    });
+
+    test('allowlisty studni i config FE odpowiadają kontraktowi BE', () => {
+        expect([...dto.ORDER_WELL_FIELDS].sort()).toEqual([...ORDER_WELL_DTO_FIELDS].sort());
+        expect([...dto.ORDER_CONFIG_ITEM_FIELDS].sort()).toEqual(
+            [...ORDER_CONFIG_ITEM_DTO_FIELDS].sort()
+        );
     });
 
     test('T7: hash widzi cenę/nazwę custom i nie zależy od kolejności przejść', () => {

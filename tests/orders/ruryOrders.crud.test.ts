@@ -45,6 +45,14 @@ jest.mock('../../src/prismaClient', () => ({
             deleteMany: jest.fn(),
             findMany: jest.fn()
         },
+        order_positions: {
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            deleteMany: jest.fn()
+        },
+        rury_order_positions: { create: jest.fn() },
+        studnie_order_positions: { create: jest.fn() },
         offers_rel: {
             findUnique: jest.fn(),
             findMany: jest.fn()
@@ -72,6 +80,15 @@ const mockOrder = {
     data: JSON.stringify({ clientName: 'Testowy klient', totalPrice: 250 })
 };
 
+function mockPositionDelegates(): void {
+    (prisma.order_positions.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.order_positions.create as jest.Mock).mockResolvedValue({ idPzk: 123n });
+    (prisma.order_positions.update as jest.Mock).mockResolvedValue({});
+    (prisma.order_positions.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (prisma.rury_order_positions.create as jest.Mock).mockResolvedValue({});
+    (prisma.studnie_order_positions.create as jest.Mock).mockResolvedValue({});
+}
+
 function createApp() {
     const app = express();
     app.use(express.json());
@@ -94,6 +111,7 @@ beforeEach(() => {
         { id: 'off-1', pricelistVersionId: null }
     ]);
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
+    mockPositionDelegates();
 });
 
 describe('Rury Orders CRUD', () => {
@@ -114,6 +132,7 @@ describe('Rury Orders CRUD', () => {
             { id: 'off-1', pricelistVersionId: null }
         ]);
         (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
+        mockPositionDelegates();
         app = createApp();
     });
 
@@ -244,6 +263,24 @@ describe('Rury Orders CRUD', () => {
             expect(prisma.orders_rury_rel.create).toHaveBeenCalled();
         });
 
+        it('zachowuje uid pozycji rur w zapisanym payloadzie zamówienia', async () => {
+            (prisma.orders_rury_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma.orders_rury_rel.create as jest.Mock).mockResolvedValue({});
+            const items = [{ uid: 'rur-source-uid-1', productId: 'product-1', quantity: 3 }];
+
+            const res = await request(app)
+                .put('/api/orders-rury')
+                .set('x-user-id', 'user-id')
+                .send({ data: [{ id: 'or-uid', offerId: 'off-1', items }] });
+
+            expect(res.statusCode).toBe(200);
+            expect(prisma.orders_rury_rel.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ data: JSON.stringify({ items }) })
+                })
+            );
+        });
+
         it('aktualizuje istniejące zamówienie właściciela', async () => {
             (prisma.orders_rury_rel.findUnique as jest.Mock).mockResolvedValue({
                 id: 'or-1',
@@ -259,6 +296,27 @@ describe('Rury Orders CRUD', () => {
 
             expect(res.statusCode).toBe(200);
             expect(res.body.ok).toBe(true);
+        });
+
+        it('zachowuje uid pozycji rur przy aktualizacji tego samego zamówienia', async () => {
+            (prisma.orders_rury_rel.findUnique as jest.Mock).mockResolvedValue({
+                id: 'or-1',
+                userId: 'user-id',
+                data: JSON.stringify({ items: [{ uid: 'rur-stable-uid' }] })
+            });
+            const items = [{ uid: 'rur-stable-uid', productId: 'product-1', quantity: 4 }];
+
+            const res = await request(app)
+                .put('/api/orders-rury')
+                .set('x-user-id', 'user-id')
+                .send({ data: [{ id: 'or-1', items }] });
+
+            expect(res.statusCode).toBe(200);
+            expect(prisma.orders_rury_rel.updateMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ data: JSON.stringify({ items }) })
+                })
+            );
         });
 
         it('odrzuca powiązanie nowego zamówienia z cudzą nieudostępnioną ofertą', async () => {

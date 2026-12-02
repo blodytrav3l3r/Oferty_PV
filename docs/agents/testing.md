@@ -4,12 +4,12 @@
 
 ## Kierunek bazy i status migracji
 
-PostgreSQL 18 jest jedynym providerem runtime i aktywnych testów. Testy integracyjne oraz migracyjne korzystają z jawnego `POSTGRES_TEST_URL`, a harness izoluje workerów w osobnych schematach. Nie dodawaj SQLite jako providera ani obsługi w instalatorach. Testy cenników weryfikują checksum pakietu `data/pricelists/active-pricelists.json` i import do izolowanego PostgreSQL. **Historyczny wynik:** pełna walidacja release 1.56.4 wykazała 5 734 testy PASS i 23 testy Git safety PASS (szczegóły i data w `docs/DATABASE.md`); nie jest to wynik dla aktualnego HEAD. Bieżące bramki opisuje `AGENTS.md`.
+PostgreSQL 18 jest jedynym providerem runtime i aktywnych testów. Testy integracyjne oraz migracyjne korzystają z jawnego `POSTGRES_TEST_URL`, a harness izoluje workerów w osobnych schematach. Testy cenników weryfikują checksum pakietu `data/pricelists/active-pricelists.json` i import do izolowanego PostgreSQL. **Historyczny wynik:** pełna walidacja release 1.56.4 wykazała 5 734 testy PASS i 23 testy Git safety PASS (szczegóły i data w `docs/DATABASE.md`); nie jest to wynik dla aktualnego HEAD. Bieżące bramki opisuje `AGENTS.md`.
 
 ## Poziomy i izolacja
 
 - Jest: unit tests dla czystej logiki i mockowanych granic; integracja/route/SQL na jednorazowej bazie PostgreSQL. Każdy worker/run ma osobną bazę lub schemat i cleanup; zakaz współdzielenia bazy deweloperskiej/produkcyjnej.
-- Testy migracji tworzą pusty PostgreSQL, wykonują `migrate deploy`, sprawdzają drift i idempotentny ponowny deploy. Żadna migracja SQL nie jest zweryfikowana przez sam mock ani przez dawną bazę SQLite.
+- Testy migracji tworzą pusty PostgreSQL, wykonują `migrate deploy`, sprawdzają drift i idempotentny ponowny deploy. Migracje SQL weryfikuj na PostgreSQL 18, nie wyłącznie przez mock.
 - Playwright uruchamia własny serwer z `PLAYWRIGHT_DATABASE_URL` skierowanym na izolowany PostgreSQL. Nie używa defaultowego portu/dev-servera ani bazy produkcyjnej. Dane dostępu są przekazywane przez sekret/env; nie zapisuj ich w pliku testowym.
 - W CI uruchamiaj PostgreSQL jako odizolowaną usługę testową z readiness probe i losowym targetem dla joba. Brak połączenia oznacza jawny fail, nie fallback do innego providera.
 - Windows: przed testami integracyjnymi i pushem uruchom `start-dev.bat`. Launcher używa natywnej bazy aplikacji na porcie `55432`, startuje testowy PostgreSQL Compose domyślnie na `55440` i zweryfikuje `POSTGRES_TEST_URL` przed uruchomieniem backendu. Gdy port testowy jest zajęty przez inną usługę, wybiera kolejny wolny port i zapisuje go spójnie w `POSTGRES_TEST_PORT` oraz porcie `POSTGRES_TEST_URL` w lokalnym `.env`; działającą bazę Compose ponownie wykorzystuje. Wymagane wartości `POSTGRES_TEST_*` są w `.env.example`; skopiuj je do lokalnego `.env`. Docker Desktop musi działać. Testowa usługa pozostaje uruchomiona po zamknięciu S.O.K.; zatrzymanie: `docker compose -f docker-compose.postgres-test.yml stop postgres-test`.
@@ -44,4 +44,4 @@ PostgreSQL 18 jest jedynym providerem runtime i aktywnych testów. Testy integra
 
 ## Playwright — baza i konto testowe
 
-Aktywne scenariusze Playwright uruchamiają własny serwer i izolowany schemat PostgreSQL przekazany przez `PLAYWRIGHT_DATABASE_URL`. Nie używaj `prisma db push`, ścieżek `file:`, plików SQLite ani produkcyjnych danych. Brak PostgreSQL oznacza test nieuruchomiony, a nie zaliczony.
+Aktywne scenariusze Playwright uruchamiają własny serwer i izolowany schemat PostgreSQL przekazany przez `PLAYWRIGHT_DATABASE_URL`. Nie używaj `prisma db push` ani produkcyjnych danych. Brak PostgreSQL oznacza test nieuruchomiony, a nie zaliczony.

@@ -4,13 +4,13 @@
 
 ## Kierunek bazy danych
 
-PostgreSQL 18 jest jedynym wspieranym providerem dla runtime, narzędzi i aktywnych testów S.O.K. Kanoniczny schema i migracje znajdują się w `prisma/schema.prisma` oraz `prisma/migrations-postgresql/`. Nie dodawaj zależności, ścieżek runtime, test harnessów ani instrukcji obsługujących SQLite. Instalatory importują zatwierdzone cenniki z `data/pricelists/active-pricelists.json`.
+PostgreSQL 18 jest jedynym wspieranym providerem dla runtime, narzędzi i aktywnych testów S.O.K. Kanoniczny schema i migracje znajdują się w `prisma/schema.prisma` oraz `prisma/migrations-postgresql/`. Utrzymuj jeden provider PostgreSQL i używaj adaptera `@prisma/adapter-pg`. Instalatory importują zatwierdzone cenniki z `data/pricelists/active-pricelists.json`.
 
 ## Architektura
 
 Warstwy: `routes` → `validators` → `services` → `Prisma` (+ `auth`, `ownership`, `rate limit`, `locks`, `audit`, `idempotency`, `Sentry`). Monolit celowy — bez mikroserwisów, GraphQL, event busa.
 
-Decyzje (szczegóły w `docs/adr/`): ADR-001 i ADR-012 opisują historyczny wybór SQLite, nie aktywny kierunek; docelowy backend to PostgreSQL. Pozostałe: ADR-002 Vanilla JS SPA; ADR-004 Express + Prisma; ADR-005 Express jedynym serwerem (Vite wycofany); ADR-006 HTTPS przez reverse proxy; ADR-007 ujednolicony cennik; ADR-008 modularyzacja frontendu; ADR-009 mapa produktów studni (`Map<string,Product>` + kontrakt `window.studnieProducts` + `__assertStudnieMapFresh`).
+Decyzje (szczegóły w `docs/adr/`): backend PostgreSQL opisuje `docs/DATABASE.md`; pozostałe: ADR-002 Vanilla JS SPA; ADR-004 Express + Prisma; ADR-005 Express jedynym serwerem (Vite wycofany); ADR-006 HTTPS przez reverse proxy; ADR-007 ujednolicony cennik; ADR-008 modularyzacja frontendu; ADR-009 mapa produktów studni (`Map<string,Product>` + kontrakt `window.studnieProducts` + `__assertStudnieMapFresh`).
 
 Inwarianty domenowe: `docs/SYSTEM_INVARIANTS.md` (I-001–I-014) — przeczytaj przed zmianą logiki biznesowej.
 

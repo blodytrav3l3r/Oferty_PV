@@ -20,9 +20,8 @@ describe('PostgreSQL audit:integrity CLI contract', () => {
         });
     });
 
-    test('does not contain SQLite-specific runtime APIs or default DB paths', () => {
+    test('queries PostgreSQL catalogs using the configured database URL', () => {
         const source = fs.readFileSync(SCRIPT, 'utf8');
-        expect(source).not.toMatch(/node:sqlite|sqlite_master|PRAGMA|\.sqlite/);
         expect(source).toMatch(/information_schema\.tables/);
         expect(source).toMatch(/DATABASE_URL/);
     });

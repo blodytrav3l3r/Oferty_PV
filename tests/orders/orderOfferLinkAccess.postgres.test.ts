@@ -142,6 +142,89 @@ describe.each<Domain>(['rury', 'studnie'])('API link ofert — %s — PostgreSQL
         createdOrders[domain].push(linkedOrderId);
     });
 
+    if (domain === 'rury') {
+        test('nadaje i zachowuje numery ID_PZK pozycji rur z PostgreSQL', async () => {
+            const relatedOfferId = offerId(domain, 'position-id');
+            const linkedOrderId = orderId(domain, 'position-id');
+            await createOffer(domain, relatedOfferId, mockUser.id);
+            createdOrders.rury.push(linkedOrderId);
+            const app = createApp('rury');
+            const first = {
+                id: linkedOrderId,
+                offerId: relatedOfferId,
+                status: 'new',
+                items: [{ uid: 'pipe-1', ID_PZK: 9001, productId: 'p-1' }]
+            };
+
+            expect(
+                (
+                    await request(app)
+                        .put('/api/orders-rury')
+                        .send({ data: [first] })
+                ).status
+            ).toBe(200);
+            const created = await request(app).get(`/api/orders-rury/${linkedOrderId}`);
+            const firstId = created.body.data.items[0].ID_PZK;
+            expect(Number.isSafeInteger(firstId)).toBe(true);
+            expect(firstId).not.toBe(9001);
+
+            const patched = await request(app)
+                .patch(`/api/orders-rury/${linkedOrderId}`)
+                .send({
+                    version: 1,
+                    items: [{ uid: 'pipe-1', ID_PZK: 9901, productId: 'p-1', quantity: 3 }]
+                });
+            expect(patched.status).toBe(200);
+            const afterPatch = await request(app).get(`/api/orders-rury/${linkedOrderId}`);
+            expect(afterPatch.body.data.items[0].ID_PZK).toBe(firstId);
+
+            const updated = await request(app)
+                .put('/api/orders-rury')
+                .send({
+                    data: [
+                        {
+                            ...first,
+                            items: [
+                                { uid: 'pipe-2', ID_PZK: firstId, productId: 'p-2' },
+                                { ...first.items[0], ID_PZK: 9002 }
+                            ]
+                        }
+                    ]
+                });
+            expect(updated.status).toBe(200);
+            const afterUpdate = await request(app).get(`/api/orders-rury/${linkedOrderId}`);
+            const positions = afterUpdate.body.data.items;
+            expect(positions.map((item: { uid: string }) => item.uid)).toEqual([
+                'pipe-2',
+                'pipe-1'
+            ]);
+            expect(positions[1].ID_PZK).toBe(firstId);
+            expect(positions[0].ID_PZK).not.toBe(firstId);
+            expect(positions[0].ID_PZK).not.toBe(9001);
+            expect(positions[0].ID_PZK).not.toBe(9002);
+
+            const removed = await request(app)
+                .put('/api/orders-rury')
+                .send({ data: [{ id: linkedOrderId, offerId: relatedOfferId, status: 'new' }] });
+            expect(removed.status).toBe(200);
+            const readded = await request(app)
+                .put('/api/orders-rury')
+                .send({
+                    data: [
+                        {
+                            id: linkedOrderId,
+                            offerId: relatedOfferId,
+                            status: 'new',
+                            items: [{ uid: 'pipe-1', ID_PZK: firstId, productId: 'p-1' }]
+                        }
+                    ]
+                });
+            expect(readded.status).toBe(200);
+            const afterReadd = await request(app).get(`/api/orders-rury/${linkedOrderId}`);
+            expect(afterReadd.body.data.items[0].ID_PZK).not.toBe(firstId);
+        });
+    }
+
     test('pozwala połączyć ofertę udostępnioną, a odbiorca share widzi zamówienie', async () => {
         const ownerId = 'link-offer-owner';
         const recipientId = 'link-recipient';

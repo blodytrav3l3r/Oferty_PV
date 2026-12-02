@@ -10,7 +10,7 @@ const lines = log.split(/\r?\n/);
 
 const ENTRY_HEADING = /^## \[(\d{4})-(\d{2})-(\d{2})\] \S/;
 // Tylko tabele usunietych plikow zrodlowych; "Tests Removed" i artefakty sa poza kontraktem
-// (czesciowe edycje testow zostaja w repo, a artefakty .db moga pojawic sie lokalnie).
+// (czesciowe edycje testow zostaja w repo; lokalne pliki danych sa pomijane).
 const DELETION_SECTION =
     /^### (?:Pliki usuni\u0119te|Usuni\u0119te pliki|Unused Files Deleted)\s*$/;
 

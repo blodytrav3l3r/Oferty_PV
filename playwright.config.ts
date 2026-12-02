@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 // reuseExistingServer jest domyślnie wyłączone; opt-in tylko przez env.
 const E2E_PORT = process.env.PLAYWRIGHT_PORT || '3199';
 if (!process.env.PLAYWRIGHT_DATABASE_URL) {
-    throw new Error('PLAYWRIGHT_DATABASE_URL is required; SQLite is unsupported');
+    throw new Error('PLAYWRIGHT_DATABASE_URL must point to PostgreSQL');
 }
 
 export default defineConfig({

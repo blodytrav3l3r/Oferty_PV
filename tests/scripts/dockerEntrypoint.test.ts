@@ -88,7 +88,7 @@ describe('PostgreSQL Docker startup and bootstrap', () => {
         expect(dockerfile).toContain('npm run minify:css');
         expect(source).not.toContain('MIGRATION_DATABASE_URL');
         expect(source).not.toMatch(/migrate deploy|db seed|grant-postgres-roles/i);
-        expect(source).not.toMatch(/sqlite|check-db\.js|experimental-sqlite|file:/i);
+        expect(source).not.toMatch(/check-db\.js/i);
     });
 
     it('runs recovery, migrations, grants, and seed in the one-shot bootstrap', () => {

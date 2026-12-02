@@ -15,7 +15,7 @@ async function main() {
         'postgresql://sok_migrator:secret@db.example.test:5432/sok?schema=public',
         'postgresql://sok_migrator:secret@postgres:5432/sok_test?schema=public',
         'postgresql://sok_migrator:secret@postgres:5432/sok?schema=private',
-        'file:./sok.sqlite'
+        'mysql://localhost/sok'
     ]) {
         assert.throws(
             () => assertRecoveryTarget(url),

@@ -15,8 +15,8 @@ Oba instalatory używają pakietu
 [`data/pricelists/active-pricelists.json`](../data/pricelists/active-pricelists.json).
 Najpierw wykonują migracje PostgreSQL i seed, sprawdzają sumy SHA-256 pakietu,
 importują trzy aktywne cenniki do pustego zakresu bazy, a potem uruchamiają
-aplikację i czekają na gotowość. Nie wymagają starej instalacji, bazy SQLite,
-ręcznego eksportu, przekazywania pliku ani potwierdzenia importu. Nie usuwają
+aplikację i czekają na gotowość. Nie wymagają przenoszenia poprzedniej
+instalacji ani ręcznego eksportu. Nie usuwają
 istniejących wolumenów PostgreSQL.
 
 ## Kontrola pakietu cenowego

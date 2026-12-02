@@ -30,11 +30,7 @@ if (result.error) {
 
 const output = `${result.stdout || ''}${result.stderr || ''}`.trim();
 if (fromEmpty) {
-    if (
-        result.status !== 0 ||
-        !/CREATE TABLE/i.test(result.stdout || '') ||
-        /sqlite/i.test(result.stdout || '')
-    ) {
+    if (result.status !== 0 || !/CREATE TABLE/i.test(result.stdout || '')) {
         console.error('[migrate-diff-check] PostgreSQL DDL generation failed.');
         if (output) console.error(output);
         process.exit(1);

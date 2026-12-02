@@ -41,14 +41,14 @@ model ai_telemetry_logs {
   dennicaHeight   Float?
   kineta          String? // 'preco' | 'precotop' | 'unolith' | 'beton' | 'brak'
   ringCount       Int?
-  ringHeights     String? // JSON array
+  ringHeights     String? // JSON: array
 
   // ─── Redukcje, zakończenia (snapshot) ───
-  appliedReductions String? // JSON array
-  appliedKonus      String? // JSON array
-  appliedHatches    String? // JSON array
-  appliedSeals      String? // JSON array
-  allComponentIds   String? // JSON array
+  appliedReductions String? // JSON: array
+  appliedKonus      String? // JSON: array
+  appliedHatches    String? // JSON: array
+  appliedSeals      String? // JSON: array
+  allComponentIds   String? // JSON: array
 
   // ─── Solver metadata ───
   solverSource      String? // 'AUTO_JS' | 'MANUAL'
@@ -108,7 +108,7 @@ model ai_telemetry_events {
   componentId    String?
   previousValue  String?
   newValue       String?
-  changeReason   String?
+  changeReason   String? // JSON: local inventory found JSON-encoded values; producer semantics need history review.
   msSinceConfig  Int?
   orderInSession Int?
   sequenceNo     Int?    @default(0)
@@ -162,7 +162,7 @@ model ai_knowledge_base {
   dn              String?
   context         String?
   description     String?
-  recommendation  String?
+  recommendation  String? // JSON: structured knowledge-base recommendation.
   hitCount        Int     @default(0)
   confidence      Float   @default(0.0)
   successCount    Int     @default(0)
@@ -488,16 +488,17 @@ model order_global_counters {
 
 // Zamówienia na studnie
 model orders_studnie_rel {
-  id                 String  @id
+  id                 String            @id
   userId             String?
   offerStudnieId     String?
   createdAt          String?
   status             String?
   data               String?
   // P0-D2: licznik optimistic lockingu (UPDATE ... WHERE id+version, 409).
-  version            Int     @default(1)
+  version            Int               @default(1)
   // F1 wersjonowanie cenników: null = legacy v1.
   pricelistVersionId String?
+  orderPositions     order_positions[]
 
   @@index([userId], map: "idx_ordstud_user")
   @@index([offerStudnieId], map: "idx_ordstud_offer")
@@ -506,20 +507,59 @@ model orders_studnie_rel {
 
 // Zamówienia na rury
 model orders_rury_rel {
-  id                 String  @id
+  id                 String            @id
   userId             String?
   offerId            String?
   createdAt          String?
   status             String?
   data               String?
   // P0-D2: licznik optimistic lockingu (UPDATE ... WHERE id+version, 409).
-  version            Int     @default(1)
+  version            Int               @default(1)
   // F1 wersjonowanie cenników: null = legacy v1.
   pricelistVersionId String?
+  orderPositions     order_positions[]
 
   @@index([userId], map: "idx_ordrury_user")
   @@index([offerId], map: "idx_ordrury_offer")
   @@index([pricelistVersionId], map: "idx_ordrury_pricelistversion")
+}
+
+// Wspólna tożsamość pozycji zamówień. Sekwencja PostgreSQL jest ograniczona do
+// zakresu bezpiecznie reprezentowanego przez Number w JavaScript.
+model order_positions {
+  idPzk          BigInt  @id @default(dbgenerated()) @map("ID_PZK")
+  kind           String // Plain text: discriminator ograniczony przez CHECK i FK w PostgreSQL.
+  ruryOrderId    String? // Plain text: FK do nagłówka rur; alternatywny FK nagłówka jest NULL.
+  studnieOrderId String? // Plain text: FK do nagłówka studni; alternatywny FK nagłówka jest NULL.
+  sourceKey      String? // Plain text: stable source key within this order, not a serialized payload.
+  ordinal        Int     @default(0)
+
+  ruryOrder      orders_rury_rel?          @relation(fields: [ruryOrderId], references: [id], onDelete: Cascade)
+  studnieOrder   orders_studnie_rel?       @relation(fields: [studnieOrderId], references: [id], onDelete: Cascade)
+  ruryDetails    rury_order_positions[]
+  studnieDetails studnie_order_positions[]
+
+  @@unique([idPzk, kind], map: "uq_order_positions_id_kind")
+  @@unique([ruryOrderId, sourceKey], map: "uq_order_positions_rury_source_key")
+  @@unique([studnieOrderId, sourceKey], map: "uq_order_positions_studnie_source_key")
+  @@index([ruryOrderId], map: "idx_order_positions_rury_header")
+  @@index([studnieOrderId], map: "idx_order_positions_studnie_header")
+  @@index([ruryOrderId, ordinal], map: "idx_order_positions_rury_order")
+  @@index([studnieOrderId, ordinal], map: "idx_order_positions_studnie_order")
+}
+
+// Stały discriminator w tabeli szczegółu i złożony FK blokują typ pozycji
+// niezgodny z typem jej wspólnego rekordu tożsamości.
+model rury_order_positions {
+  idPzk    BigInt          @id @map("ID_PZK")
+  kind     String          @default("rury") // Plain text: stały discriminator szczegółu rur.
+  position order_positions @relation(fields: [idPzk, kind], references: [idPzk, kind], onDelete: Cascade)
+}
+
+model studnie_order_positions {
+  idPzk    BigInt          @id @map("ID_PZK")
+  kind     String          @default("studnie") // Plain text: stały discriminator szczegółu studni.
+  position order_positions @relation(fields: [idPzk, kind], references: [idPzk, kind], onDelete: Cascade)
 }
 
 model production_order_counters {
@@ -601,7 +641,7 @@ model sessions {
 
 model settings {
   key   String  @id
-  value String?
+  value String? // JSON: selected setting keys serialize configuration arrays/objects.
 }
 
 // =============================================================================
@@ -687,7 +727,7 @@ model AiTrainingRun {
   datasetStartAt         String? // pierwszy rekord datasetu (time-based split)
   datasetEndAt           String? // ostatni rekord datasetu
   datasetFingerprint     String? // wersjonowany fingerprint cech, labeli, wag i splitu
-  lineageSnapshot       String? // JSON: konfiguracja, provenance, split fingerprinty i wynik
+  lineageSnapshot        String? // JSON: konfiguracja, provenance, split fingerprinty i wynik
   metrics                String? // JSON: rozszerzony ModelMetrics (val + test)
   baselineAccuracy       Float? // accuracy klasyfikatora majority-class = max(positiveRate, 1 - positiveRate)
   positiveRate           Float? // częstotliwość klasy pozytywnej w train (osobno — przydatna w label drift)
@@ -742,13 +782,13 @@ model AiEvaluation {
 
 // Privacy-safe, bounded operational rollups; processId is never exposed by the API.
 model AiOperationalMetricBucket {
-  processId        String
-  bucketDay        DateTime @db.Timestamptz(3)
-  inferenceCount   Int
-  latencyHistogram Int[]
+  processId          String
+  bucketDay          DateTime @db.Timestamptz(3)
+  inferenceCount     Int
+  latencyHistogram   Int[]
   predictionOutcomes Int[]
-  rewardOutcomes   Int[]
-  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  rewardOutcomes     Int[]
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
 
   @@id([processId, bucketDay])
   @@index([bucketDay], map: "idx_ai_operational_metrics_day")
@@ -852,7 +892,7 @@ model users {
 model user_preferences {
   userId String
   key    String
-  value  String?
+  value  String? // Plain text: current route stores arbitrary user preference strings without a JSON codec.
 
   @@id([userId, key])
   @@index([userId], map: "idx_userprefs_user")
@@ -962,7 +1002,7 @@ model PricelistItemPrecoKonfig {
   id        String @id
   versionId String
   key       String
-  value     String
+  value     String // JSON: scalar configuration fields in the existing relational price-list item.
 
   version PricelistVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
 
@@ -990,7 +1030,7 @@ model PricelistItemPrecoZakresy {
   label     String
   min       Int
   max       Int
-  grupy     String
+  grupy     String // JSON: grouped ranges in the existing relational price-list item.
   wellDn    Int
 
   version PricelistVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)

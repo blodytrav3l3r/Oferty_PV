@@ -10,7 +10,7 @@ const ALLOWED_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres']);
 
 function getBaseUrl() {
     const rawUrl = process.env.PLAYWRIGHT_DATABASE_URL || process.env.DATABASE_URL;
-    if (!rawUrl) throw new Error('PLAYWRIGHT_DATABASE_URL is required; SQLite is unsupported');
+    if (!rawUrl) throw new Error('PLAYWRIGHT_DATABASE_URL must point to PostgreSQL');
     const url = new URL(rawUrl);
     const database = decodeURIComponent(url.pathname.slice(1)).toLowerCase();
     if (!['postgres:', 'postgresql:'].includes(url.protocol)) {

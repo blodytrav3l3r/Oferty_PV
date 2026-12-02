@@ -43,12 +43,12 @@ fi
 
 mkdir -p data
 
-# Stare instancje serwera (DB lock): martwy node bez listenera trzyma
-# -shm/-wal i wywala "database is locked" w migracji. Wykryj przed startem.
+# Stare instancje aplikacji: martwy proces bez listenera może blokować
+# zasoby procesu. Wykryj go przed rozpoczęciem migracji i startem serwera.
 STALE_PIDS=$(bash scripts/find-stale-server.sh 2>/dev/null || true)
 if [ -n "$STALE_PIDS" ]; then
     log WARN "Znaleziono procesy node serwera S.O.K.: $(echo $STALE_PIDS | tr '\n' ' ')"
-    log WARN "Stara instancja blokuje baze (blad database is locked)."
+    log WARN "Stara instancja moze blokowac zasoby aplikacji."
     if [ "${SOK_KILL_STALE:-}" = "1" ]; then
         STO="T"
     elif [ ! -t 0 ] || [ -n "${CI:-}" ]; then

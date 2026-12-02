@@ -1,8 +1,8 @@
 # Baseline wydajności S.O.K. (brama regresji)
 
 > **Zakres porównywalności:** pomiary backendowe i end-to-end zależne od bazy
-> używały SQLite (m.in. `perf-baseline.sqlite` i syntetycznych fixture'ów).
-> Nie porównuj ich bezpośrednio z wynikami PostgreSQL ani nie traktuj jako
+> pochodzą z wcześniejszego środowiska pomiarowego. Nie porównuj ich bezpośrednio
+> z wynikami PostgreSQL ani nie traktuj jako
 > baseline'u PG18. Czyste pomiary renderowania UI opisują osobny koszt
 > przeglądarki, ale nie potwierdzają wydajności runtime PostgreSQL. Wyniki i
 > metodologię historycznych pomiarów zachowano bez zmian; baseline PG18 wymaga
@@ -51,7 +51,7 @@ Wniosek: DOM w ON stały (~12k z chromem strony) niezależnie od N; legacy nie d
 ## Baseline initial-load SPA (P1.6, 2026-09-30, headless Chromium)
 
 Harness: `npm run perf:baseline` (`tests/playwright/perfBaseline.cjs --spawn`;
-build + push/seed `data/perf-baseline.sqlite` + serwer :3178).
+build + seed syntetycznych danych + serwer :3178).
 Metodologia: cold (świeży kontekst) + warm ×3 na stronę, mediana;
 1 login na przebieg (cookie wstrzykiwane — limiter loginów 10/min);
 `PERF_ONLY=a,b` filtruje strony, `PERF_OUT` nadpisuje JSON.
@@ -98,7 +98,7 @@ Prod: `max-age 7d` + `?v=` → 2. pass z disk cache. Brak akcji.
 ## Pulpit jako moduł SPA — waga pierwszego montowania (2026-11-03, headless Chromium)
 
 Harness: `node tests/playwright/perfBaseline.cjs --spawn` (build + seed
-`data/perf-baseline.sqlite` + serwer :3178). Mediana z 3 cold + 3 warm; odczyt po
+syntetycznych danych + serwer :3178). Mediana z 3 cold + 3 warm; odczyt po
 bramce spokoju (liczba wpisów Resource Timing stabilna przez ≥1 s) zamiast stałej
 pauzy, bufor Resource Timing podniesiony do 5000 wpisów (domyślne 250 ucinało
 `studnie.html`, 229 wpisów). Ramka modułu mierzona własnym Resource Timing
@@ -152,7 +152,7 @@ Wnioski:
 - Szum pomiaru: ±2 żądania i ±20 KB między przebiegami (dev `no-store`, zimny start
   serwera). Progi regresji dopiero po 2–3 powtórzeniach na tym samym hoście.
 
-## Baseline opieki P0 (2026-10-14, syntetyczne SQLite, scope=all)
+## Baseline opieki P0 (2026-10-14, syntetyczne dane, scope=all)
 
 Mediany per-op na `careService.ts` (user admin, limit 50):
 
@@ -195,5 +195,5 @@ Faza 1 (skalary + ORDER + LIMIT 51) + faza 2 (pełne kolumny dla ≤51 par
 | panel ≈ suma | ~140 ms    | ~100 ms      |
 
 Ekstrapolacja 1M: ~7 s → ~2.5 s. Ocena przy 1M: 6/10 (zostaje skan
-pełnego zbioru + GROUP BY summary; sufit SQLite).
+pełnego zbioru + GROUP BY summary; limit środowiska pomiarowego).
 Rozrzut pomiarów do ~2× pod obciążeniem hosta — mediany 3–5 powtórzeń.

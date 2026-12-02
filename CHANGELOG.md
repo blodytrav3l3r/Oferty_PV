@@ -663,7 +663,7 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ### Maintenance
 
-- **prisma:** usunięcie kolejki FTS5 i weryfikacja indeksów GIN na PostgreSQL
+- **prisma:** usunięcie kolejki wyszukiwania i weryfikacja indeksów GIN PostgreSQL
 - **test:** izolacja schematu PostgreSQL raz na worker Jest oraz weryfikacja dostępności zalogowanej Kartoteki
 
 ### [1.56.4](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.56.3...v1.56.4) (2026-11-05)
@@ -2396,9 +2396,8 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 - **ci:** docker health check i e2e - DEFAULT_ADMIN_PASSWORD, DATABASE_URL, https przez proxy ([35460fe](https://github.com/blodytrav3l3r/Oferty_PV/commit/35460fe46da0fc9998892abe9a599a480fe7e5d5))
 - **ci:** pipefail w deployu i silniejszy guard nazwy ([5577677](https://github.com/blodytrav3l3r/Oferty_PV/commit/55776777c8265e527ee20b229523ecc43cc27a68))
 - **ci:** secrets niedostepne w if - przeniesione do env jobow deploy ([53bc260](https://github.com/blodytrav3l3r/Oferty_PV/commit/53bc260b953fbe521484fa7898fe721b9bd8b573))
-- **ci:** testy telemetry nie mialy DATABASE_URL - dodano przygotowanie bazy SQLite ([d4db9a1](https://github.com/blodytrav3l3r/Oferty_PV/commit/d4db9a1f0f0d0d2f9d5a1e0e69da32c9290881db))
+- **ci:** testy telemetry nie mialy DATABASE_URL - dodano przygotowanie bazy testowej ([d4db9a1](https://github.com/blodytrav3l3r/Oferty_PV/commit/d4db9a1f0f0d0d2f9d5a1e0e69da32c9290881db))
 - escapowanie nazw uzytkownika w module studni ([71a7616](https://github.com/blodytrav3l3r/Oferty_PV/commit/71a761617271516980bffb5a87e72f04fb502a1f))
-- PRAGMA WAL/synchronous przez queryRaw (executeRaw nie akceptuje wierszy w SQLite) ([fa22f86](https://github.com/blodytrav3l3r/Oferty_PV/commit/fa22f863fee472bdd1073eef7fb2b285e810d504))
 - **tests:** appName E2E - nie twardo-koduj sciezki chromium (Windows path w CI Linux) ([f9b4f91](https://github.com/blodytrav3l3r/Oferty_PV/commit/f9b4f91095f61e47c37afb16cc2c8fc19c424c6c))
 - **tests:** appNameCheck dla interpolacji APP_NAME w orderEditMode ([a6b3b02](https://github.com/blodytrav3l3r/Oferty_PV/commit/a6b3b02791919966bbcbe4f018689614cf5bcd39))
 - **tests:** E2E appName uruchamialny lokalnie (Windows + izolowany serwer) ([a9e31fb](https://github.com/blodytrav3l3r/Oferty_PV/commit/a9e31fb7e556c2fc15bc9a9a6a8900dd3dad7e3d))
@@ -2514,7 +2513,7 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 - **studnie:** blokada edycji studni w Excelu przy PZ accepted i zamowieniu ([ab7cc9c](https://github.com/blodytrav3l3r/Oferty_PV/commit/ab7cc9c90386c31bd9b076ade932745418c26337))
 - **style:** podmiana niedefiniowanych tokenow --primary-alpha i --muted ([2063372](https://github.com/blodytrav3l3r/Oferty_PV/commit/20633724315ebe69534c9df66dc4880a3f5f50ca))
 - **style:** redukcja unikalnych kolorow do 307 (tokens, alfa-rounding) ([7146343](https://github.com/blodytrav3l3r/Oferty_PV/commit/71463439bd46f19e8b574d9233b99707869c582d))
-- **telemetry:** auto-heal indeksow dedup i FTS5, kanoniczny dedup AUTO_JS, wykrywanie zmian cen w telemetrii, aktualizacja dokumentacji schematu bazy ([fe1679f](https://github.com/blodytrav3l3r/Oferty_PV/commit/fe1679ff06b67bfd4892645a226bd4aee41b07e7))
+- **telemetry:** auto-heal indeksow dedup i wyszukiwania pełnotekstowego, kanoniczny dedup AUTO_JS, wykrywanie zmian cen w telemetrii, aktualizacja dokumentacji schematu bazy ([fe1679f](https://github.com/blodytrav3l3r/Oferty_PV/commit/fe1679ff06b67bfd4892645a226bd4aee41b07e7))
 
 ## [1.10.0](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.9.1...v1.10.0) (2026-08-03)
 
@@ -2549,7 +2548,7 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 - **auth:** przywrocenie token w body odpowiedzi logowania ([97f1ba4](https://github.com/blodytrav3l3r/Oferty_PV/commit/97f1ba48c72508939740a50deb1e0d0eb5a6efa9))
 - **cennik:** dodanie brakujacej klasy js-modal-overlay w popupie dodawania produktu ([a063744](https://github.com/blodytrav3l3r/Oferty_PV/commit/a063744c8ad0e8312a295929d13717376b46a67e))
 - **content:** poprawny opis branzy - kanalizacja, studnie, rury betonowe ([021d585](https://github.com/blodytrav3l3r/Oferty_PV/commit/021d585bcbfd0de14f60eb8a65cd9dde7d034dfe))
-- **crud:** naprawa CRUD ofert - FTS5 try/catch, return w DELETE, obsluga 500 we frontendzie ([f9c5703](https://github.com/blodytrav3l3r/Oferty_PV/commit/f9c5703f5bfdd2c395a81ae3b0543870f9ea589c))
+- **crud:** naprawa CRUD ofert - obsługa błędów wyszukiwania, return w DELETE, obsluga 500 we frontendzie ([f9c5703](https://github.com/blodytrav3l3r/Oferty_PV/commit/f9c5703f5bfdd2c395a81ae3b0543870f9ea589c))
 - **data:** poprawka przeskalowanych cen w seed_preco.json i seed_studnie.json ([57bc7c7](https://github.com/blodytrav3l3r/Oferty_PV/commit/57bc7c749091db50bf3e941136f2b869fb5bb8c9))
 - **deploy:** kompleksowa naprawa procesu przenoszenia aplikacji na nowy komputer ([93bc361](https://github.com/blodytrav3l3r/Oferty_PV/commit/93bc361419e10c430560aa8905eb94e001a564be))
 - **deploy:** poprawki po weryfikacji subagentow ([464c37d](https://github.com/blodytrav3l3r/Oferty_PV/commit/464c37d51969abd8c37cc86e47e4d20e1cf5efa6))
@@ -2637,7 +2636,7 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 - **import-export:** eksport/import zamowien XLSX i JSON ([02703a1](https://github.com/blodytrav3l3r/Oferty_PV/commit/02703a1855e0a036dd78bd94fdc504293535a4c7))
 - **kartoteka:** dodanie filtrow daty i uzytkownika z popoverem ([10df453](https://github.com/blodytrav3l3r/Oferty_PV/commit/10df453ef505964d393433ddd7ba5b8cd3b0384d))
 - **kartoteka:** generalizacja notifyOrderMutation po kazdej mutacji zamowienia ([ab02ad2](https://github.com/blodytrav3l3r/Oferty_PV/commit/ab02ad258d00a839334447d4fd87ab7bffdeac2f))
-- **kartoteka:** wyszukiwanie FTS5, naprawa widocznosci zamowien studni, numer klienta ([add9e82](https://github.com/blodytrav3l3r/Oferty_PV/commit/add9e829cbd176db9a191f08fd0742fd145e6b45))
+- **kartoteka:** wyszukiwanie pełnotekstowe, naprawa widocznosci zamowien studni, numer klienta ([add9e82](https://github.com/blodytrav3l3r/Oferty_PV/commit/add9e829cbd176db9a191f08fd0742fd145e6b45))
 - **rury:** zamowienia czastkowe — ilosciowe sledzenie i karta budowy ([64b120b](https://github.com/blodytrav3l3r/Oferty_PV/commit/64b120b1d23953582166dadf3c93f1e2e8af23e2))
 - **studnie:** dodanie ikon cech studni w zestawieniu ofertowym ([70b6c99](https://github.com/blodytrav3l3r/Oferty_PV/commit/70b6c9947384004ebda37a0d78e06992398d19f8))
 - **studnie:** dodanie ilości i średniej ceny studni w popup rabatów ([4ffdb07](https://github.com/blodytrav3l3r/Oferty_PV/commit/4ffdb07835d181cd00af5ab8b26cbbff55199e88))
@@ -2923,7 +2922,7 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 - **Excel Table** — interaktywna tabela Excel z trybem Auto/Manual, dwukierunkową synchronizacją z konfiguratorem, pollingiem 200 ms, per-wiersz przełączaniem Auto/Manual oraz przyciskiem Run Auto.
 - **Auto/Manual** — system automatycznego i ręcznego sterowania konfiguracją studni; każda ręczna zmiana przestawia wiersz w tryb MANUAL, przełączenie na Auto przywraca synchronizację z solverem.
 - **Eksport PDF/DOCX** — pełny eksport ofert (studnie + rury) do formatów PDF (przez Puppeteer) i DOCX (przez docx.js) z kartą budowy i zamówieniem.
-- **Prisma ORM** — migracja z raw SQL na Prisma ORM (SQLite) z automatycznymi migracjami, seedem, generacją typów i integracją z TypeScript.
+- **Prisma ORM** — migracja z raw SQL na Prisma ORM z automatycznymi migracjami, seedem, generacją typów i integracją z TypeScript.
 - **System autoryzacji** — sesje oparte na cookie + bcrypt, role użytkowników (admin/user), ochrona endpointów middleware.
 - **Cenniki** — zarządzanie cenami produktów (rury, studnie) z walidacją, edycją katalogów i synchronizacją z ofertami.
 - **Kartoteka klientów** — zapis, wczytywanie i zarządzanie danymi klientów z poziomu kreatora ofert.

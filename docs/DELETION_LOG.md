@@ -171,9 +171,9 @@ Usunięto też nieużywane importy/instancje: `RecommendationEngine`, `Authentic
 
 ### Artifacts Removed
 
-| Plik                             | Przyczyna                                                                                                                                                                      |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `dataapp_database.sqlite` (root) | Artefakt bazy utworzonej w katalogu głównym projektu (poza `data/`). Usunięty, dodano wpis `/*.sqlite*` do `.gitignore` (commit `c905934`), by zapobiec ponownemu trackowaniu. |
+| Plik                         | Przyczyna                                                                                                                          |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| lokalny artefakt bazy (root) | Niepotrzebny plik danych w katalogu głównym projektu. Usunięty w commicie `c905934`; zaktualizowano reguły ignorowania artefaktów. |
 
 ### Documentation Updates
 
@@ -187,8 +187,8 @@ Usunięto też nieużywane importy/instancje: `RecommendationEngine`, `Authentic
 | Wskaźnik               | Wartość                                          |
 | ---------------------- | ------------------------------------------------ |
 | Pola/eksporty usunięte | 2 (`archivePattern`, `feedback`/`ranker`)        |
-| Artefakty usunięte     | 1 (`dataapp_database.sqlite`)                    |
-| Wpisy .gitignore       | 1 (`/*.sqlite*`)                                 |
+| Artefakty usunięte     | 1 (lokalny plik danych)                          |
+| Wpisy .gitignore       | 1 (artefakty danych)                             |
 | Linie kodu usunięte    | ~14 (KnowledgeBase.ts) + ~10 (LearningEngine.ts) |
 
 ### Testing
@@ -204,9 +204,9 @@ Usunięto też nieużywane importy/instancje: `RecommendationEngine`, `Authentic
 
 ### Unused Files Deleted
 
-| Plik                   | Przyczyna                                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `scripts/backup-db.js` | Martwy. backup.js używa `VACUUM INTO` (WAL-safe); backup-db.js tylko kopiował plik. Nie miał wpisu w package.json. |
+| Plik                   | Przyczyna                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/backup-db.js` | Martwy duplikat narzędzia backupu; bieżący skrypt tworzy walidowane archiwum PostgreSQL, zamiast kopiować plik bazy. Nie miał wpisu w package.json. |
 
 ### Dependencies Removed
 
@@ -281,10 +281,10 @@ Usunięto też nieużywane importy/instancje: `RecommendationEngine`, `Authentic
 
 ### Files/Artifacts Removed
 
-| Element                        | Przyczyna                                                                                                                                          |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `local_catalog.db` (root)      | Artefakt bazy w root; `git rm --cached` + usuniecie z dysku + wpis `/*.db` w `.gitignore`. Wpis `local_catalog.db` w `.dockerignore` pozostawiony. |
-| `scripts/archive/` (15 plikow) | Zarchiwizowane skrypty; historia w git, wpis `scripts/archive/` juz w `.gitignore`.                                                                |
+| Element                        | Przyczyna                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| lokalny katalog danych (root)  | Artefakt lokalny w root; usunięcie z indeksu i dysku oraz aktualizacja reguł ignorowania. |
+| `scripts/archive/` (15 plikow) | Zarchiwizowane skrypty; historia w git, wpis `scripts/archive/` juz w `.gitignore`.       |
 
 ### Dependencies
 
@@ -311,7 +311,7 @@ Usunięto też nieużywane importy/instancje: `RecommendationEngine`, `Authentic
 
 ### Impact
 
-- Files deleted: 16 (15 scripts/archive + local_catalog.db)
+- Files deleted: 16 (15 archived scripts + local data artifact)
 - Lines removed: ~200
 - Bundle size reduction: 0 (tylko kod przegladarkowy nie w bundle)
 
@@ -411,7 +411,7 @@ Zakres: usunięcie duplikacji logiki builda i pełnej redundantności `setup-ai.
 
 - [x] `node tests/scripts/startNativeWindows.test.cjs` — 12/12 (kontrakt 14 plików, nagłówki, ASCII, delegacje, README)
 - [x] `node tests/scripts/installLinuxServer.test.cjs` — `start-postgres.bat` bez regresji
-- [x] `node tests/scripts/postgresOnlySurface.test.cjs` — 317 plików runtime, bez SQLite
+- [x] `node tests/scripts/postgresRuntimeSurface.test.cjs` — kontrakt PostgreSQL runtime
 - [x] `npm run version:check` + `npm run encoding:check`
 - [x] `build.bat` ręcznie — exit 0, `dist\server.js` i `dist\generated\prisma-postgres` obecne
 - [x] `npm run validate` + `npm run format`

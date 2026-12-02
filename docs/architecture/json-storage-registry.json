@@ -1,0 +1,313 @@
+{
+    "version": 3,
+    "policy": "Existing JSON-shaped persistence is grandfathered only with an explicit classification and reason. New Prisma Json fields, JSON-like String fields, and native JSON/JSONB columns in PostgreSQL migrations require a registry entry before merge.",
+    "entries": [
+        {
+            "model": "order_positions",
+            "field": "kind",
+            "classification": "current-plain-text",
+            "reason": "Relational discriminator for the shared order-position identity; constrained by PostgreSQL CHECK and subtype foreign keys."
+        },
+        {
+            "model": "order_positions",
+            "field": "ruryOrderId",
+            "classification": "current-plain-text",
+            "reason": "Optional foreign key to the existing pipe-order header; exactly one typed header reference is enforced in PostgreSQL."
+        },
+        {
+            "model": "order_positions",
+            "field": "studnieOrderId",
+            "classification": "current-plain-text",
+            "reason": "Optional foreign key to the existing well-order header; exactly one typed header reference is enforced in PostgreSQL."
+        },
+        {
+            "model": "order_positions",
+            "field": "sourceKey",
+            "classification": "current-plain-text",
+            "reason": "Stable UID or well ID used to match the same position within one order; this is a source key, not serialized JSON."
+        },
+        {
+            "model": "rury_order_positions",
+            "field": "kind",
+            "classification": "current-plain-text",
+            "reason": "Fixed relational discriminator for pipe-position detail; PostgreSQL CHECK and composite FK prevent wrong-type details."
+        },
+        {
+            "model": "studnie_order_positions",
+            "field": "kind",
+            "classification": "current-plain-text",
+            "reason": "Fixed relational discriminator for well-position detail; PostgreSQL CHECK and composite FK prevent wrong-type details."
+        },
+        {
+            "model": "AiModel",
+            "field": "weights",
+            "classification": "technical-ml-artifact",
+            "reason": "Serialized trained-model weights; retain with the model version and validate AI/ML parity before any redesign."
+        },
+        {
+            "model": "AiModel",
+            "field": "metrics",
+            "classification": "technical-ml-artifact",
+            "reason": "Versioned evaluation metrics consumed by model review and reporting."
+        },
+        {
+            "model": "AiModel",
+            "field": "features",
+            "classification": "technical-ml-artifact",
+            "reason": "Ordered feature names define the trained model input contract."
+        },
+        {
+            "model": "AiModel",
+            "field": "featureMins",
+            "classification": "technical-ml-artifact",
+            "reason": "Observed in the local test inventory; model feature normalization metadata."
+        },
+        {
+            "model": "AiModel",
+            "field": "featureMaxs",
+            "classification": "technical-ml-artifact",
+            "reason": "Observed in the local test inventory; model feature normalization metadata."
+        },
+        {
+            "model": "AiModel",
+            "field": "featureDistributions",
+            "classification": "technical-ml-artifact",
+            "reason": "Observed as JSON null in the local test inventory; retain nullable model diagnostics."
+        },
+        {
+            "model": "AiModel",
+            "field": "lineageSnapshot",
+            "classification": "technical-ml-artifact",
+            "reason": "Versioned, privacy-safe training lineage snapshot."
+        },
+        {
+            "model": "AiTrainingRun",
+            "field": "metrics",
+            "classification": "technical-ml-artifact",
+            "reason": "Observed in the local test inventory; nullable training-run metrics."
+        },
+        {
+            "model": "AiTrainingRun",
+            "field": "lineageSnapshot",
+            "classification": "technical-ml-artifact",
+            "reason": "Versioned training provenance, split fingerprints and result."
+        },
+        {
+            "model": "aiRewardLog",
+            "field": "configSnapshot",
+            "classification": "technical-ml-snapshot",
+            "reason": "Configuration snapshot used to interpret an AI reward event."
+        },
+        {
+            "model": "ai_config_history",
+            "field": "configJson",
+            "classification": "technical-version-history",
+            "reason": "Versioned AI configuration history required for replay and audit."
+        },
+        {
+            "model": "ai_config_history",
+            "field": "diffFromParent",
+            "classification": "technical-version-history",
+            "reason": "Observed in the local test inventory; structured difference between configuration revisions."
+        },
+        {
+            "model": "ai_knowledge_base",
+            "field": "context",
+            "classification": "inventory-pending",
+            "reason": "Potential structured AI context; confirm actual historical shape and consumers before deciding."
+        },
+        {
+            "model": "ai_knowledge_base",
+            "field": "changeHistory",
+            "classification": "inventory-pending",
+            "reason": "Observed in the local test inventory; confirm retained history shape and replay needs."
+        },
+        {
+            "model": "ai_knowledge_base",
+            "field": "recommendation",
+            "classification": "technical-ai-payload",
+            "reason": "Serialized recommendation consumed by AI knowledge-base reads; preserve its current payload contract."
+        },
+        {
+            "model": "ai_recommendations",
+            "field": "payload",
+            "classification": "inventory-pending",
+            "reason": "Observed in the local test inventory; recommendation payload requires consumer and version review."
+        },
+        {
+            "model": "ai_telemetry_events",
+            "field": "changeReason",
+            "classification": "inventory-pending",
+            "reason": "Observed in the local test inventory; confirm whether values are structured JSON or nullable text."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "original_auto_config",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Configuration captured at the automatic recommendation stage."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "final_user_config",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Configuration captured after user changes for telemetry comparison."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "ringHeights",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Observed in the local test inventory; structured component telemetry."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "appliedReductions",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Observed in the local test inventory; structured component telemetry."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "appliedKonus",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Observed in the local test inventory; structured component telemetry."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "appliedHatches",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Observed in the local test inventory; structured component telemetry."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "appliedSeals",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Observed in the local test inventory; structured component telemetry."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "allComponentIds",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Observed in the local test inventory; structured component telemetry."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "featureSnapshot",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Feature snapshot used by telemetry analysis and model reproducibility."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "labelSnapshot",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Label snapshot used by telemetry analysis and model reproducibility."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "predictionSnapshot",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Prediction snapshot used by telemetry analysis and model reproducibility."
+        },
+        {
+            "model": "ai_telemetry_logs",
+            "field": "extraMeta",
+            "classification": "technical-telemetry-snapshot",
+            "reason": "Observed as JSON null in the local test inventory; nullable telemetry metadata."
+        },
+        {
+            "model": "audit_logs",
+            "field": "oldData",
+            "classification": "technical-audit-snapshot",
+            "reason": "Before-image retained to explain and audit changes."
+        },
+        {
+            "model": "audit_logs",
+            "field": "newData",
+            "classification": "technical-audit-snapshot",
+            "reason": "After-image retained to explain and audit changes."
+        },
+        {
+            "model": "drafts",
+            "field": "payload",
+            "classification": "business-snapshot-keep-pending-review",
+            "reason": "Draft payload restores in-progress documents; preserve the current replay contract until a confirmed relational need exists."
+        },
+        {
+            "model": "idempotency_keys",
+            "field": "responseBody",
+            "classification": "technical-idempotency-snapshot",
+            "reason": "Stored response is replayed for an idempotent request."
+        },
+        {
+            "model": "offers_rel",
+            "field": "data",
+            "classification": "business-migration-pending-inventory",
+            "reason": "Legacy pipe offer document; complete historical fields and consumers must be inventoried before migration."
+        },
+        {
+            "model": "offers_rel",
+            "field": "history",
+            "classification": "business-migration-pending-inventory",
+            "reason": "Legacy pipe offer history; retain unknown versions and values until full inventory."
+        },
+        {
+            "model": "offers_studnie_rel",
+            "field": "data",
+            "classification": "business-migration-pending-inventory",
+            "reason": "Legacy well offer document; complete historical fields and consumers must be inventoried before migration."
+        },
+        {
+            "model": "offers_studnie_rel",
+            "field": "history",
+            "classification": "business-migration-pending-inventory",
+            "reason": "Legacy well offer history; retain unknown versions and values until full inventory."
+        },
+        {
+            "model": "orders_rury_rel",
+            "field": "data",
+            "classification": "business-migration-pending-inventory",
+            "reason": "Legacy pipe order document; complete historical fields and consumers must be inventoried before migration."
+        },
+        {
+            "model": "orders_studnie_rel",
+            "field": "data",
+            "classification": "business-migration-pending-inventory",
+            "reason": "Legacy well order document; complete historical fields and consumers must be inventoried before migration."
+        },
+        {
+            "model": "production_orders_rel",
+            "field": "data",
+            "classification": "business-migration-pending-inventory",
+            "reason": "Legacy production document; preserve all fields and resolve its position links before migration."
+        },
+        {
+            "model": "PricelistItemPrecoKonfig",
+            "field": "value",
+            "classification": "existing-relational-keep",
+            "reason": "Field belongs to an existing relational price-list item; no confirmed need to remigrate it."
+        },
+        {
+            "model": "PricelistItemPrecoZakresy",
+            "field": "grupy",
+            "classification": "existing-relational-keep",
+            "reason": "Field belongs to an existing relational price-list item; no confirmed need to remigrate it."
+        },
+        {
+            "model": "settings",
+            "field": "value",
+            "classification": "technical-config-keep",
+            "reason": "Key-value configuration contract; keep unless a specific relational query need is demonstrated."
+        },
+        {
+            "model": "user_preferences",
+            "field": "value",
+            "classification": "current-plain-text",
+            "reason": "Current API reads and writes arbitrary strings directly without a JSON codec; keep the existing relational preference value."
+        },
+        {
+            "model": "users",
+            "field": "subUsers",
+            "classification": "inventory-pending",
+            "reason": "Observed nullable JSON-like user field; establish current consumers and historical meaning before deciding."
+        }
+    ],
+    "sqlEntries": []
+}

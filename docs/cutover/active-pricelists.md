@@ -10,8 +10,7 @@ Instalatory budują obraz, uruchamiają migracje PostgreSQL i seed, walidują
 pakiet oraz jego SHA-256 przez `scripts/import-active-pricelists.ts`, importują
 cenniki do pustego zakresu i dopiero potem uruchamiają aplikację. Importer
 sprawdza liczniki, statusy, kompletność tabel oraz hash każdej wersji i całości.
-Nie pobiera cen z SQLite ani nie wymaga pliku wyeksportowanego ze starego
-komputera.
+Pakiet jest jedynym źródłem cen dla świeżej instalacji.
 
 ## Weryfikacja pakietu
 

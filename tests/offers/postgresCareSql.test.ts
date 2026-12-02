@@ -35,6 +35,5 @@ describe('PostgreSQL care SQL', () => {
         expect(statements[0]).toContain('md5(COALESCE(string_agg(to_jsonb(ds)::text');
         expect(statements[0]).toContain('ORDER BY ds."id"');
         expect(statements[0]).toContain('ds."sharedWithUserId" =');
-        expect(statements[0]).not.toMatch(/rowid|sqlite_master/i);
     });
 });

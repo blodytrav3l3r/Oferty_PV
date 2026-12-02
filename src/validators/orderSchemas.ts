@@ -110,6 +110,9 @@ export const ORDER_CONFIG_ITEM_DTO_FIELDS = [
     'disablePehd',
     'disablePreco',
     'isPsiaBuda',
+    'autoAdded',
+    'height',
+    '_addedAt',
     '_elemId'
 ] as const;
 
@@ -125,6 +128,10 @@ export const ORDER_PRZEJSCIE_DTO_FIELDS = [
     'frozenPrice',
     'frozenPriceBase',
     'frozenName',
+    'frozenDrillingPrice',
+    'frozenDrillingName',
+    'frozenDrillingDn',
+    'frozenTransitionPrice',
     'katWlaczenia',
     'isCustom',
     'customName',
@@ -134,7 +141,12 @@ export const ORDER_PRZEJSCIE_DTO_FIELDS = [
     'zapasDol',
     'zapasGora',
     'zapasDolMin',
-    'zapasGoraMin'
+    'zapasGoraMin',
+    'id',
+    'displayIndex',
+    'tempCategory',
+    'spadekKineta',
+    'spadekMufa'
 ] as const;
 
 export const ORDER_WELL_DTO_FIELDS = [
@@ -186,6 +198,10 @@ export const ORDER_WELL_DTO_FIELDS = [
     'powlokaNameZ',
     'agresjaChemiczna',
     'agresjaMrozowa',
+    'uwagi',
+    'warehouse',
+    'wellHeight',
+    'wkladka',
     'precoFullHeight',
     'frozenTransportCost',
     'frozenPrecoSuma',
@@ -208,9 +224,7 @@ export const ORDER_WELL_RUNTIME_FIELDS = [
     '__resCache',
     '_psiaBudaBackup',
     'configErrors',
-    'configStatus',
-    'wellHeight',
-    'warehouse'
+    'configStatus'
 ] as const;
 
 function unknownKeysOf(

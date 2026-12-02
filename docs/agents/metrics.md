@@ -79,13 +79,12 @@ wymaga odświeżania.
 
 ## 5. Dokumenty poza SSoT
 
-- Baseline'y wydajnościowe z `docs/plans/` opisują pomiary historyczne. Jeśli
-  artefakt wskazuje bazę SQLite, traktuj wynik wyłącznie jako punkt odniesienia
-  dla ówczesnej instalacji, nie jako baseline PostgreSQL ani dowód równoważnej
-  wydajności. Baseline PostgreSQL 18 wymaga osobnego pomiaru bezpośrednio na
-  PostgreSQL; nie wyciągaj wniosków o porównywalnej wydajności z dawnych danych.
-- `docs/AUDIT.md` — **migawka historyczna** (stan 2026-08-24). Liczby zostają jako
-  zapis z daty audytu; nie aktualizować.
+- Baseline'y wydajnościowe z `docs/plans/` opisują pomiary historyczne. Wynik
+  sprzed migracji środowiska nie jest baseline'em PostgreSQL ani dowodem
+  porównywalnej wydajności. Baseline PostgreSQL 18 wymaga osobnego pomiaru na
+  docelowym silniku.
+- `docs/AUDIT.md` — krótki audyt konfiguracji runtime. Aktualizuj po zmianie
+  providera, adaptera, migracji lub narzędzi backup/restore.
 - `docs/plans/` — wpisy historyczne, wartości mogą zostać jako zapis stanu z daty.
 
 Liczniki modułów domenowych (studnie, rury, shared, kartoteka, import-export, admin,

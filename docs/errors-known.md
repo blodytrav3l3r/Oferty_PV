@@ -1,10 +1,7 @@
 # Znane błędy — Oferty_PV
 
-> Historyczny kontekst SQLite: pozycje opisujące `SQLITE_BUSY`, `PRAGMA`, FTS5
-> i wydajność pliku SQLite dokumentują przyczyny oraz dawną naprawę. Nie są
-> aktywną instrukcją dla backendu. Runtime S.O.K. używa wyłącznie PostgreSQL;
-> nie przenoś tych mechanizmów do kodu PostgreSQL. Zachowaj numerację i fakty
-> historyczne dla audytu.
+> Rozwiązane problemy i ich numeracja są zachowane jako rejestr historyczny.
+> Aktualne zachowanie bazy opisują `docs/DATABASE.md` i `docs/agents/database.md`.
 
 > Mapowanie numeracji ↔ `AGENTS.md` §5 (tabela bazy błędów): sekwencje rozeszły się
 > po #22 (osobne dopiski w obu plikach, bez przenumerowania — odnośniki `#3/#24/#39`
@@ -16,7 +13,7 @@
 > | #23 (podwójne zamknięcie modala) | #25       | AGENTS #23 to inny błąd (reindeksacja PZ, bez wpisu tutaj) |
 > | #24 (dedup AUTO_JS)              | —         | brak wiersza w AGENTS; opis w `ARCHITECTURE.md`            |
 > | #25 (indeksy dedup)              | —         | brak wiersza w AGENTS; opis w `ARCHITECTURE.md`            |
-> | #26 (FTS5)                       | —         | brak wiersza w AGENTS                                      |
+> | #26 (wyszukiwanie pełnotekstowe) | —         | brak wiersza w AGENTS                                      |
 > | #27–#45                          | #27–#45   | 1:1, te same tytuły                                        |
 > | #46 (XSS nazw produktów)         | #24       | dopisane później po obu stronach                           |
 > | #47 (walidacja dat)              | #26       | dopisane później po obu stronach                           |
@@ -31,13 +28,12 @@
 ## 1. Seed timeout na Render (productsStudnie)
 
 **Problem**: 824 produktów × 35 pól = 28k wartości w jednej `$transaction` timeoutuje.
-**Objaw**: `Operations timed out after N/A` — SQLite busy_timeout (5000ms default).
-**Kontekst**: Render Persistent Disk (sieciowy) + SQLite 1 writer = wolne zapisy.
+**Objaw**: `Operations timed out after N/A` przy dużym, równoległym seedzie.
+**Kontekst**: zbyt duża liczba zapisów i konkurencyjna inicjalizacja wydłużały start.
 
 **Fix** (v2, `2418394`):
 
 - chunk 25 produktów na transakcję (33 transakcje zamiast 1)
-- `PRAGMA busy_timeout = 30000` w prismaClient.ts
 - sekwencyjne init: rury → studnie → admin → listen
 
 **Powiązane**: productsRury (94 prod) działa z timeout 120s.
@@ -45,7 +41,7 @@
 ## 2. Concurrent IIFE race condition
 
 **Problem**: IIFE w `productsV2.ts` i `productsStudnieV2.ts` startowały równolegle przy `import`.
-**Objaw**: SQLITE_BUSY — obie transakcje walczą o write lock.
+**Objaw**: obie transakcje równolegle walczą o zapis.
 **Fix** (`2418394`): IIFE → wyeksportowane funkcje, `server.ts` `await` sekwencyjnie.
 
 ## 3. XSS w innerHTML
@@ -87,7 +83,7 @@
 ## 9. N+1 queries (Prisma)
 
 **Problem**: Pętla `for` z `findUnique` wewnątrz zamiast batch `findMany` + Map lookup.
-**Objaw**: Wolne endpointy, dużo SQLite queries.
+**Objaw**: Wolne endpointy, dużo zapytań do bazy.
 **Fix** (`1bd859c`): Map lookup + `findMany` z `{ in: [...] }`.
 
 ## 10. Null guards na DOM queries
@@ -104,7 +100,7 @@
 
 ## 12. ensureAdminExists timeout
 
-**Problem**: ensureAdminExists uruchamiany równolegle z seed produktów → SQLite busy.
+**Problem**: ensureAdminExists uruchamiany równolegle z seedem produktów → konflikt inicjalizacji.
 **Objaw**: `Operations timed out after N/A`.
 **Fix** (`2418394`): sekwencyjne init — produkty → admin → listen.
 
@@ -193,15 +189,15 @@ nie wykonuje JS). Ten wpis opisuje stan sprzed CSP-E.
 
 ## 25. Pełne skanowanie ai_telemetry_logs przy dedup (brak indeksów)
 
-**Problem**: Dedup AUTO_JS wymaga wyszukania najnowszego rekordu po `(wellId, solverSource)` — bez indeksu SQLite wykonywał pełny skan tabeli przy każdym zapisie.
+**Problem**: Dedup AUTO_JS wymaga wyszukania najnowszego rekordu po `(wellId, solverSource)` — bez indeksu baza wykonywała pełny skan tabeli przy każdym zapisie.
 **Objaw**: Rosnący czas zapisu telemetrii wraz z rozmiarem tabeli (O(n) na rekord).
 **Fix** (`fe1679f`): migracja `20260805100000_telemetry_well_dedup` dodaje indeksy `idx_logs_well` (`wellId`) i `idx_logs_source_well` (`solverSource, wellId`). Auto-heal: `src/app.ts` tworzy indeksy idempotentnie (`CREATE INDEX IF NOT EXISTS`) przy starcie, a `scripts/check-db.js` wymienia je w `REQUIRED_INDEXES` i ostrzega przed brakiem.
 
-## 26. Brak indeksu FTS5 (full-text search) po aktualizacji
+## 26. Brak indeksu wyszukiwania pełnotekstowego po aktualizacji
 
-**Problem**: Wyszukiwarka produktów oparta o FTS5 wymaga wirtualnej tabeli i indeksu; bazy przed migracją nie miały wymaganego schematu FTS5.
-**Objaw**: Błędy wyszukiwania lub powolne zapytania LIKE po aktualizacji istniejącej instalacji.
-**Fix** (`fe1679f`): `ensureFts5Schema` (`src/utils/fts5Sync.ts`) uruchamiane przy starcie serwera (`src/app.ts`) — idempotentne tworzenie/uzupełnianie schematu FTS5 z backfillem danych.
+**Problem**: Wyszukiwarka produktów nie miała wymaganego indeksu pełnotekstowego po aktualizacji schematu.
+**Objaw**: Błędy wyszukiwania lub wolne zapytania po aktualizacji istniejącej instalacji.
+**Status**: historyczny mechanizm naprawczy został zastąpiony kanonicznym schematem PostgreSQL; aktualne wyszukiwanie i indeksy weryfikuj przez `prisma/migrations-postgresql/`.
 
 ## 27. Rzędna przejścia jako string zamiast liczby (Excel)
 

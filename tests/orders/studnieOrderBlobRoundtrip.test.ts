@@ -50,6 +50,7 @@ function orderDoc(id: string, offerId: string) {
         wells: [
             {
                 id: 'w1',
+                ID_PZK: 9001,
                 name: 'S1',
                 dn: '1000',
                 configSource: 'AUTO',
@@ -62,6 +63,7 @@ function orderDoc(id: string, offerId: string) {
 
 describe('R-BLOB-3 orders studnie blob round-trip (real PostgreSQL)', () => {
     let app: express.Application;
+    let firstPositionId: number;
     const orderId = uid('ord-rt');
     const offerId = uid('offer-rt');
 
@@ -87,6 +89,11 @@ describe('R-BLOB-3 orders studnie blob round-trip (real PostgreSQL)', () => {
         const body = get.body?.data ?? get.body;
 
         expect(body.wells).toHaveLength(1);
+        expect(body.wells[0].id).toBe('w1');
+        expect(body.wells[0].ID_PZK).toEqual(expect.any(Number));
+        expect(Number.isSafeInteger(body.wells[0].ID_PZK)).toBe(true);
+        expect(body.wells[0].ID_PZK).not.toBe(9001);
+        firstPositionId = body.wells[0].ID_PZK;
         expect(body.wells[0].config[0]).toMatchObject({ productId: 'k-1', quantity: 2 });
         expect(body.wells[0].przejscia[0]).toMatchObject({ productId: 'p-1', angle: 90 });
         // Top-level przez rest→blob wraca (passthrough wymagany — sim test).
@@ -100,6 +107,14 @@ describe('R-BLOB-3 orders studnie blob round-trip (real PostgreSQL)', () => {
     test('PUT update: zmiana qty + version increment', async () => {
         const doc: any = orderDoc(orderId, offerId);
         doc.wells[0].config[0].quantity = 7;
+        doc.wells.push({
+            id: 'w2',
+            ID_PZK: 9001,
+            name: 'S2',
+            config: [{ productId: 'k-2', quantity: 1 }],
+            przejscia: []
+        });
+        doc.wells.reverse();
         const put = await request(app)
             .put('/api/orders-studnie')
             .send({ data: [doc] });
@@ -107,7 +122,60 @@ describe('R-BLOB-3 orders studnie blob round-trip (real PostgreSQL)', () => {
 
         const get = await request(app).get(`/api/orders-studnie/${orderId}`);
         const body = get.body?.data ?? get.body;
-        expect(body.wells[0].config[0].quantity).toBe(7);
+        expect(body.wells.map((well: { id: string }) => well.id)).toEqual(['w2', 'w1']);
+        const existingWell = body.wells.find((well: { id: string }) => well.id === 'w1');
+        expect(existingWell.config[0].quantity).toBe(7);
+        expect(body.wells[0].ID_PZK).toEqual(expect.any(Number));
+        expect(body.wells[0].ID_PZK).not.toBe(9001);
+        expect(body.wells[0].ID_PZK).not.toBe(firstPositionId);
+        expect(existingWell.ID_PZK).toBe(firstPositionId);
         expect(body.version).toBe(2);
+
+        const patched = await request(app)
+            .patch(`/api/orders-studnie/${orderId}`)
+            .send({ version: 2, wells: [...body.wells].reverse() });
+        expect(patched.status).toBe(200);
+        const afterPatchGet = await request(app).get(`/api/orders-studnie/${orderId}`);
+        const afterPatchBody = afterPatchGet.body?.data ?? afterPatchGet.body;
+        expect(afterPatchBody.wells.map((well: { id: string }) => well.id)).toEqual(['w1', 'w2']);
+        expect(afterPatchBody.wells.find((well: { id: string }) => well.id === 'w1').ID_PZK).toBe(
+            firstPositionId
+        );
+
+        doc.wells = [doc.wells[0]];
+        const remove = await request(app)
+            .put('/api/orders-studnie')
+            .send({ data: [doc] });
+        expect(remove.status).toBe(200);
+
+        doc.wells.push({
+            id: 'w1',
+            ID_PZK: firstPositionId,
+            name: 'S1',
+            config: [{ productId: 'k-1', quantity: 2 }],
+            przejscia: []
+        });
+        const readd = await request(app)
+            .put('/api/orders-studnie')
+            .send({ data: [doc] });
+        expect(readd.status).toBe(200);
+        const finalGet = await request(app).get(`/api/orders-studnie/${orderId}`);
+        const finalBody = finalGet.body?.data ?? finalGet.body;
+        const readdedWell = finalBody.wells.find((well: { id: string }) => well.id === 'w1');
+        expect(readdedWell.ID_PZK).toEqual(expect.any(Number));
+        expect(readdedWell.ID_PZK).not.toBe(firstPositionId);
+
+        doc.wells = [
+            { id: 'duplicate-well', config: [], przejscia: [] },
+            { id: 'duplicate-well', config: [], przejscia: [] }
+        ];
+        const ambiguous = await request(app)
+            .put('/api/orders-studnie')
+            .send({ data: [doc] });
+        expect(ambiguous.status).toBe(409);
+        expect(ambiguous.body.code).toBe('ORDER_POSITION_IDENTITY');
+        const afterRejectedUpdate = await request(app).get(`/api/orders-studnie/${orderId}`);
+        const unchanged = afterRejectedUpdate.body?.data ?? afterRejectedUpdate.body;
+        expect(unchanged.wells.map((well: { id: string }) => well.id)).toEqual(['w2', 'w1']);
     });
 });

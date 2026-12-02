@@ -12,7 +12,7 @@ function temporaryFile(name: string): string {
 
 describe('PostgreSQL restore guards', () => {
     test('requires a valid explicit PostgreSQL URL', () => {
-        expect(restoreDb.parseDatabaseUrl('file:./app.sqlite')).toBeNull();
+        expect(restoreDb.parseDatabaseUrl('mysql://localhost/sok')).toBeNull();
         expect(restoreDb.parseDatabaseUrl('postgresql:///sok_test')).toBeNull();
         expect(
             restoreDb.parseDatabaseUrl('postgresql://user:password@localhost/sok_test')
@@ -124,7 +124,7 @@ describe('PostgreSQL restore guards', () => {
         ).toEqual({ ok: false, code: 'NO_TARGET' });
         expect(
             restoreDb.resolveTarget({
-                targetArg: 'file:./restore.sqlite',
+                targetArg: 'mysql://localhost/sok',
                 envTarget: undefined,
                 live: false
             })

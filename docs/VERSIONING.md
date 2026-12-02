@@ -26,7 +26,7 @@ Wersja jest przechowywana w pliku `VERSION` w katalogu głównym projektu. Stamt
 - `GET /health` — health check (`{ status, version, ... }`)
 - `public/js/versionDisplay.js` — wyświetlana w UI (toolbar aplikacji)
 - `scripts/auto-cache-bust.mjs` — synchronizuje `?v=` w plikach HTML (`public/*.html`, `public/templates/*.html`) podczas release
-- `scripts/auto-docs-version.mjs` — synchronizuje markery w aktywnym `README.md` i `docs/*.md` oraz przykładowy JSON `"version"`/`"dbVersion"` w `docs/API.md`; raport historyczny `docs/AUDIT.md` i katalogi historii są pomijane
+- `scripts/auto-docs-version.mjs` — synchronizuje markery w aktywnym `README.md` i `docs/*.md` oraz przykładowy JSON `"version"`/`"dbVersion"` w `docs/API.md`; `docs/AUDIT.md` i katalogi historii są pomijane
 - `scripts/auto-bat-version.mjs` — synchronizuje `APP_VERSION` w `.bat` (lista w `scripts/bat-files.mjs`, 14 plików)
 
 Spójność wszystkich źródeł weryfikuje `npm run version:check` (detale i pełna lista miejsc: [RELEASE_PROCESS.md](RELEASE_PROCESS.md)).
@@ -64,9 +64,7 @@ Numer wersji w dokumentacji: w runbookach i komendach deployu pisz `vX.Y.Z` (pla
 
 Docelowa historia schematu PostgreSQL jest zarządzana przez wersjonowane
 migracje Prisma w `prisma/migrations-postgresql/`; wdrożeniowa komenda to
-`npx prisma migrate deploy`, a `db push` nie jest wspieraną ścieżką. SQLite
-`PRAGMA user_version` nie jest mechanizmem wersjonowania docelowej bazy i
-pozostaje wyłącznie historycznym szczegółem starszej instalacji. Pole
+`npx prisma migrate deploy`, a `db push` nie jest wspieraną ścieżką. Pole
 `dbVersion` raportowane przez endpoint administracyjny odzwierciedla wersję
 aplikacji, nie numer migracji PostgreSQL. Runtime i aktywne testy korzystają z
 PostgreSQL 18; historia migracji jest niezależna od wersji aplikacji. Status

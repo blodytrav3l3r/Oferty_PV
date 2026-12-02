@@ -5,14 +5,7 @@ import globals from 'globals';
 
 export default tseslint.config(
     {
-        ignores: [
-            'node_modules/',
-            'data/',
-            '*.sqlite',
-            '**/*.d.ts',
-            '**/*.min.js',
-            'tests/fixtures/'
-        ]
+        ignores: ['node_modules/', 'data/', '**/*.d.ts', '**/*.min.js', 'tests/fixtures/']
     },
     eslint.configs.recommended,
     ...tseslint.configs.recommended.map((c) => ({

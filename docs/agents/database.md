@@ -4,11 +4,11 @@
 
 ## Kierunek i status
 
-PostgreSQL 18 jest jedynym wspieranym silnikiem danych runtime i aktywnych testów. Schemat i kanoniczna historia migracji są w `prisma/schema.prisma` i `prisma/migrations-postgresql/`; klient, runtime, narzędzia operacyjne, CI, instalatory Windows/Linux i Compose używają PostgreSQL. Nowe instalacje importują zatwierdzony pakiet `data/pricelists/active-pricelists.json`; żadne narzędzie runtime ani instalator nie otwiera SQLite. Wydanie 1.56.4 przeszło lokalne walidacje na PostgreSQL 18.6. To nie oznacza produkcyjnego cutoveru: przed live wymagane są osobny GO, zatwierdzenie planu backup/restore oraz weryfikacja docelowego środowiska.
+PostgreSQL 18 jest jedynym wspieranym silnikiem danych runtime i aktywnych testów. Schemat i kanoniczna historia migracji są w `prisma/schema.prisma` i `prisma/migrations-postgresql/`; klient, runtime, narzędzia operacyjne, CI, instalatory Windows/Linux i Compose używają PostgreSQL. Nowe instalacje importują zatwierdzony pakiet `data/pricelists/active-pricelists.json`. Wydanie 1.56.4 przeszło lokalne walidacje na PostgreSQL 18.6. To nie oznacza produkcyjnego cutoveru: przed live wymagane są osobny GO, zatwierdzenie planu backup/restore oraz weryfikacja docelowego środowiska.
 
 ## Standard schematu
 
-- Utrzymuj jeden provider PostgreSQL i jedną kanoniczną historię migracji PostgreSQL, budowaną od pustej bazy. Nie uruchamiaj historii migracji SQLite na PostgreSQL.
+- Utrzymuj jeden provider PostgreSQL i jedną kanoniczną historię migracji PostgreSQL, budowaną od pustej bazy.
 - Kwoty PLN przechowuj jako dokładne `Decimal` z jawnie uzgodnioną precyzją/scale i serializuj na granicach API/eksportu do dotychczasowych typów JSON; zaokrąglaj wyłącznie przez `roundMoney` zgodnie z `docs/MONEY_ROUNDING.md`. Nie używaj typu `money` ani Float do walut.
 - Chwile zdarzeń modeluj jako `timestamptz` UTC, daty kalendarzowe jako `date`; zachowuj publiczny format dat po jawnej serializacji. Nie konwertuj tekstu/epoki bez rozpoznania istniejących formatów i producentów.
 - Używaj `Json`/JSONB dla pól, których kontrakt jest rzeczywiście strukturalnym JSON; wersjonowane snapshoty zachowują kopertę `{schemaVersion, data}`. Nie normalizuj całego modelu JSON bez uzasadnienia domenowego.
@@ -33,4 +33,4 @@ PostgreSQL 18 jest jedynym wspieranym silnikiem danych runtime i aktywnych test�
 
 - Wersje i aktywność cennika zgodnie z `src/services/pricelist/` oraz I-014; ceny ofert i snapshoty zgodnie z I-001.
 - Ownership, numeracja/idempotencja i CAS zgodnie z I-003/I-004/I-009/I-013; nie zastępuj gwarancji przez cache ani lock aplikacyjny.
-- Backup/restore muszą spełniać I-005/I-006. `tests/migrations/restoreRoundtrip.test.ts` weryfikuje archiwum `pg_dump` i restore przez `pg_restore` do izolowanej bazy PostgreSQL; scenariusz wymaga dostępnych binariów klienta PostgreSQL i nie może być zastąpiony testem dawnej bazy SQLite.
+- Backup/restore muszą spełniać I-005/I-006. `tests/migrations/restoreRoundtrip.test.ts` weryfikuje archiwum `pg_dump` i restore przez `pg_restore` do izolowanej bazy PostgreSQL; scenariusz wymaga dostępnych binariów klienta PostgreSQL.

@@ -1,0 +1,187 @@
+import { Prisma } from '../prismaClient';
+import crypto from 'crypto';
+
+export type OrderPositionKind = 'rury' | 'studnie';
+export type PositionIdentityField = 'uid' | 'id';
+
+export class OrderPositionIdentityError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'OrderPositionIdentityError';
+    }
+}
+
+type PositionDb = Pick<Prisma.TransactionClient, 'order_positions'>;
+type PositionWriteDb = Pick<
+    Prisma.TransactionClient,
+    'order_positions' | 'rury_order_positions' | 'studnie_order_positions'
+>;
+
+function safeNumber(idPzk: bigint): number {
+    const value = Number(idPzk);
+    if (!Number.isSafeInteger(value)) {
+        throw new OrderPositionIdentityError('ID_PZK przekracza zakres bezpiecznej liczby');
+    }
+    return value;
+}
+
+function getHeaderWhere(kind: OrderPositionKind, orderId: string) {
+    return kind === 'rury' ? { ruryOrderId: orderId } : { studnieOrderId: orderId };
+}
+
+export async function syncOrderPositionIds(
+    tx: PositionWriteDb,
+    args: {
+        kind: OrderPositionKind;
+        orderId: string;
+        positions: unknown;
+        identityField: PositionIdentityField;
+    }
+): Promise<Record<string, unknown>[]> {
+    const { kind, orderId, identityField } = args;
+    if (!Array.isArray(args.positions)) return [];
+
+    const existing = await tx.order_positions.findMany({
+        where: { ...getHeaderWhere(kind, orderId), kind },
+        select: { idPzk: true, sourceKey: true }
+    });
+    if (args.positions.length > 0 && existing.some((row) => row.sourceKey === null)) {
+        throw new OrderPositionIdentityError('Nie można pewnie dopasować pozycji do ID_PZK');
+    }
+    const existingByKey = new Map(
+        existing.filter((row) => row.sourceKey !== null).map((row) => [row.sourceKey!, row])
+    );
+    const seen = new Set<string>();
+    const retained = new Set<bigint>();
+    const saved: Record<string, unknown>[] = [];
+
+    for (const [ordinal, raw] of args.positions.entries()) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+            throw new OrderPositionIdentityError('Pozycja zamówienia ma nieprawidłową strukturę');
+        }
+        const position = raw as Record<string, unknown>;
+        const originalKey = position[identityField];
+        if (existing.length > 0 && (typeof originalKey !== 'string' || originalKey.length === 0)) {
+            throw new OrderPositionIdentityError('Nie można pewnie dopasować pozycji do ID_PZK');
+        }
+        const sourceKey =
+            typeof originalKey === 'string' && originalKey.length > 0
+                ? originalKey
+                : crypto.randomUUID();
+        if (seen.has(sourceKey)) {
+            throw new OrderPositionIdentityError('Powielony klucz pozycji zamówienia');
+        }
+        seen.add(sourceKey);
+
+        const matching = existingByKey.get(sourceKey);
+        let idPzk: bigint;
+        if (matching) {
+            idPzk = matching.idPzk;
+            await tx.order_positions.update({
+                where: { idPzk },
+                data: { ordinal }
+            });
+        } else {
+            const parent = await tx.order_positions.create({
+                data: {
+                    kind,
+                    ...getHeaderWhere(kind, orderId),
+                    sourceKey,
+                    ordinal
+                },
+                select: { idPzk: true }
+            });
+            idPzk = parent.idPzk;
+            if (kind === 'rury') {
+                await tx.rury_order_positions.create({ data: { idPzk } });
+            } else {
+                await tx.studnie_order_positions.create({ data: { idPzk } });
+            }
+        }
+        retained.add(idPzk);
+        saved.push({ ...position, [identityField]: sourceKey, ID_PZK: safeNumber(idPzk) });
+    }
+
+    const removed = existing.filter((row) => !retained.has(row.idPzk));
+    if (removed.length > 0) {
+        await tx.order_positions.deleteMany({
+            where: { idPzk: { in: removed.map((row) => row.idPzk) } }
+        });
+    }
+    return saved;
+}
+
+export async function projectOrderPositionIds(
+    db: PositionDb,
+    args: {
+        kind: OrderPositionKind;
+        orderId: string;
+        positions: unknown;
+        identityField: PositionIdentityField;
+    }
+): Promise<Record<string, unknown>[]> {
+    if (!Array.isArray(args.positions)) return [];
+    const rows = await db.order_positions.findMany({
+        where: { ...getHeaderWhere(args.kind, args.orderId), kind: args.kind },
+        select: { idPzk: true, sourceKey: true }
+    });
+    const idsByKey = new Map(
+        rows
+            .filter((row) => row.sourceKey !== null)
+            .map((row) => [row.sourceKey!, safeNumber(row.idPzk)])
+    );
+    return args.positions.flatMap((raw) => {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+        const position = raw as Record<string, unknown>;
+        const key = position[args.identityField];
+        const idPzk = typeof key === 'string' ? idsByKey.get(key) : undefined;
+        const { ID_PZK: _untrustedId, ...rest } = position;
+        return idPzk === undefined ? [rest] : [{ ...rest, ID_PZK: idPzk }];
+    });
+}
+
+export async function projectOrderPositionIdsForOrders(
+    db: PositionDb,
+    args: {
+        kind: OrderPositionKind;
+        identityField: PositionIdentityField;
+        orders: Array<{ orderId: string; positions: unknown }>;
+    }
+): Promise<Map<string, Record<string, unknown>[]>> {
+    const ordersWithPositions = args.orders.filter((order) => Array.isArray(order.positions));
+    const orderIds = ordersWithPositions.map((order) => order.orderId);
+    const rows = orderIds.length
+        ? await db.order_positions.findMany({
+              where:
+                  args.kind === 'rury'
+                      ? { kind: args.kind, ruryOrderId: { in: orderIds } }
+                      : { kind: args.kind, studnieOrderId: { in: orderIds } },
+              select: { idPzk: true, sourceKey: true, ruryOrderId: true, studnieOrderId: true }
+          })
+        : [];
+    const idsByOrder = new Map<string, Map<string, number>>();
+    for (const row of rows) {
+        const orderId = args.kind === 'rury' ? row.ruryOrderId : row.studnieOrderId;
+        if (!orderId || !row.sourceKey) continue;
+        const ids = idsByOrder.get(orderId) ?? new Map<string, number>();
+        ids.set(row.sourceKey, safeNumber(row.idPzk));
+        idsByOrder.set(orderId, ids);
+    }
+
+    return new Map(
+        args.orders.map(({ orderId, positions }) => {
+            const ids = idsByOrder.get(orderId) ?? new Map<string, number>();
+            const projected = Array.isArray(positions)
+                ? positions.flatMap((raw) => {
+                      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+                      const position = raw as Record<string, unknown>;
+                      const key = position[args.identityField];
+                      const idPzk = typeof key === 'string' ? ids.get(key) : undefined;
+                      const { ID_PZK: _untrustedId, ...rest } = position;
+                      return idPzk === undefined ? [rest] : [{ ...rest, ID_PZK: idPzk }];
+                  })
+                : [];
+            return [orderId, projected];
+        })
+    );
+}

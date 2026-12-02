@@ -41,7 +41,6 @@ data/pricelists/**
 **/*.log
 **/*.tmp
 **/*.dump
-**/*.sqlite*
 **/*.db
 /.cache/
 public/css/min/

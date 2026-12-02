@@ -3,9 +3,7 @@
 **Status:** Zaakceptowany
 **Data:** 2026-10-10
 
-> Historyczny kontekst tej decyzji zakładał pojedynczy proces SQLite. Bieżący
-> runtime używa PostgreSQL 18; założenia o SQLite poniżej nie opisują silnika
-> bazy. Ograniczenia procesu i ich aktualna implementacja są opisane w
+> Ograniczenia procesu i ich aktualna implementacja są opisane w
 > `docs/ARCHITECTURE.md`.
 
 ## Kontekst
@@ -21,8 +19,8 @@ Sync przy odczycie zostaje:
 
 - powiadomienie to pochodna stanu (jak badge), nie zdarzenie biznesowe — brak
   konsumentów poza skrzynką usera, brak webhooków, brak rozliczeń;
-- brak schedulera w S.O.K. (historyczne uzasadnienie: SQLite single-node,
-  ADR-001/ADR-012, zero cronów follow-up) — sync per-request zastępuje workera;
+- brak schedulera w S.O.K. (zero cronów follow-up) — sync per-request zastępuje
+  workera;
 - idempotentny (unikalność przez sprawdzenie przed INSERT, rerun = 0 wstawek);
 - pauza (snooze/done) i terminale nie generują; wygasły snooze wraca do kandydatów.
 
@@ -42,11 +40,11 @@ Sync przy odczycie zostaje:
 
 ## Alternatywy odrzucone
 
-| Alternatywa              | Powód odrzucenia                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------ |
-| Czysty odczyt bez tabeli | Brak historii/odczytania (badge bez „przeczytane"), liczenie przy każdym pollingu          |
-| Osobny POST /sync        | Drugi round-trip co 60 s bez zysku; sync i tak musi biec przed listą                       |
-| Cron/worker              | Brak schedulera w bieżącej implementacji; uzasadnienie single-node SQLite jest historyczne |
+| Alternatywa              | Powód odrzucenia                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| Czysty odczyt bez tabeli | Brak historii/odczytania (badge bez „przeczytane"), liczenie przy każdym pollingu |
+| Osobny POST /sync        | Drugi round-trip co 60 s bez zysku; sync i tak musi biec przed listą              |
+| Cron/worker              | Brak schedulera w bieżącej implementacji; synchronizacja działa per-request       |
 
 ## Suplement 2026-10-11 (decyzja A+C: podgląd repa)
 

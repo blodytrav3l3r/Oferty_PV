@@ -23,5 +23,5 @@
         "types": ["jest", "node", "supertest"]
     },
     "include": ["src/**/*.ts", "server.ts", "scripts/**/*.ts", "tests/**/*.ts", "prisma/**/*.ts"],
-    "exclude": ["node_modules", "dist", "public", "data", "*.sqlite", "scripts/archive"]
+    "exclude": ["node_modules", "dist", "public", "data", "scripts/archive"]
 }

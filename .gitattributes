@@ -16,8 +16,6 @@
 *.woff2 binary
 *.ttf binary
 *.eot binary
-*.sqlite binary
-
 # Windows batch files MUST keep CRLF line endings
 *.bat text eol=crlf
 *.cmd text eol=crlf

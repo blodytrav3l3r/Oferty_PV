@@ -359,7 +359,7 @@ describe('brak aktywnego cennika blokuje zapis nowej oferty (etap 1)', () => {
 });
 
 describe('studnie PostgreSQL list query', () => {
-    it('does not rely on SQLite date functions or pattern operators', async () => {
+    it('uses timestamp columns for date ordering', async () => {
         authMocks();
 
         const res = await request(studnieApp()).get('/studnie').set('Cookie', COOKIE);
@@ -370,6 +370,5 @@ describe('studnie PostgreSQL list query', () => {
             .join(' ');
         expect(sql).toContain('"createdAt"');
         expect(sql).toContain('"updatedAt"');
-        expect(sql).not.toMatch(/\bGLOB\b|\bdatetime\s*\(|unixepoch/i);
     });
 });

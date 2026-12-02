@@ -19,10 +19,10 @@ operacyjne i nie wynikają z lokalnej walidacji.
 ## 1. Zasady docelowego schematu
 
 - PostgreSQL 18 jest jedynym wspieranym providerem w development, testach, CI,
-  release i produkcji. Nie utrzymujemy równoległego runtime SQLite ani fallbacku
-  do lokalnego pliku bazy.
+  release i produkcji. Runtime, narzędzia operacyjne, CI i instalatory używają
+  PostgreSQL.
 - Utrzymuj jedną kanoniczną historię migracji PostgreSQL, tworzoną od pustej
-  bazy. Dawna historia migracji SQLite pozostaje wyłącznie w historii Git.
+  bazy.
 - Relacje modeluj przy użyciu nazwanych PK/FK, jawnych reguł `ON DELETE`,
   `UNIQUE`/`CHECK` oraz indeksów uzasadnionych rzeczywistymi zapytaniami. Nie
   przenoś runtime DDL ani schema auto-heal do aplikacji.
@@ -72,8 +72,8 @@ wykonany i wymaga osobnej akceptacji oraz walidacji konkretnego środowiska.
 
 - Test harness wymaga jawnego `POSTGRES_TEST_URL`, a brak połączenia jest
   błędem. Każdy worker działa w odizolowanym schemacie PostgreSQL; Playwright
-  otrzymuje osobny URL testowy. SQLite nie jest providerem aktywnych testów
-  aplikacji. Importer aktywnych cenników używa pakietu S.O.K., nie starej bazy.
+  otrzymuje osobny URL testowy. Importer aktywnych cenników używa zatwierdzonego
+  pakietu S.O.K.
 - Testuj migrate deploy na pustej bazie, ponowny deploy, drift, constraints,
   FTS/search, JSON, null ordering, Decimal round-trip, transakcje, CAS,
   idempotency i konkurencyjne zapisy.

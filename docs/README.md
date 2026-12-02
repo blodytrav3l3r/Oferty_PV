@@ -48,4 +48,4 @@ Wyniki bieżącego uzgodnienia i zachowane checkpointy historyczne są w [`docum
 
 ## Status i ograniczenia
 
-Stan zależności SQLite, pokrycie dokumentacji, źródła i pozycje nierozstrzygnięte są w [`documentation-audit.md`](documentation-audit.md). Dokumenty historyczne i ADR oznaczone jako superseded służą do śledzenia decyzji; nie stanowią instrukcji aktywnego runtime.
+Aktualny audyt dokumentacji i konfiguracji PostgreSQL znajduje się w [`documentation-audit.md`](documentation-audit.md). Dokumenty historyczne i ADR oznaczone jako superseded nie stanowią instrukcji aktywnego runtime.

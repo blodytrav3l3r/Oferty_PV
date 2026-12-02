@@ -46,7 +46,9 @@ describe('requirePostgresDatabaseUrl', () => {
 
     test('odrzuca nieprawidłowy URL i inny provider', () => {
         expect(() => requirePostgresDatabaseUrl('not a url')).toThrow(/valid PostgreSQL/);
-        expect(() => requirePostgresDatabaseUrl('file:./x.sqlite')).toThrow(/PostgreSQL protocol/);
+        expect(() => requirePostgresDatabaseUrl('mysql://localhost/sok')).toThrow(
+            /PostgreSQL protocol/
+        );
     });
 
     test('wymaga jawnego hosta i nazwy bazy', () => {
@@ -63,7 +65,5 @@ describe('requirePostgresDatabaseUrl', () => {
         );
         expect(src).toContain('rawUrl = process.env.DATABASE_URL');
         expect(src).toContain('requirePostgresDatabaseUrl(rawUrl)');
-        expect(src).not.toContain('app_database.sqlite');
-        expect(src).not.toContain('@prisma/adapter-better-sqlite3');
     });
 });

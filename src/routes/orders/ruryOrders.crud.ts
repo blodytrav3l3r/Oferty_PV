@@ -31,6 +31,12 @@ import { HOT_TX_OPTS } from '../../utils/hotTx';
 import { loadOrderStamps, stampForOrder } from '../../utils/orderStamp';
 import { getNumberingYear } from '../../utils/numberingYear';
 import crypto from 'crypto';
+import {
+    OrderPositionIdentityError,
+    projectOrderPositionIds,
+    projectOrderPositionIdsForOrders,
+    syncOrderPositionIds
+} from '../../services/orderPositionIds';
 
 const router = express.Router();
 
@@ -84,6 +90,14 @@ router.get('/', requireAuth, async (req, res) => {
             ${normalizedDateTimeSql(Prisma.sql`"createdAt"`)} as "createdAt"
          FROM orders_rury_rel o ${whereCondition}`;
 
+        const projectedItems = await projectOrderPositionIdsForOrders(prisma, {
+            kind: 'rury',
+            identityField: 'uid',
+            orders: orders.map((order) => ({
+                orderId: order.id,
+                positions: parseJsonField<Record<string, unknown>>(order.data, {})['items']
+            }))
+        });
         const mapped = orders.map((o) => {
             const parsedData = parseJsonField<Record<string, unknown>>(o.data, {});
             // Kolumna offerId to SSoT powiązania z ofertą. Stare klucze FK
@@ -95,6 +109,9 @@ router.get('/', requireAuth, async (req, res) => {
             delete parsedData['offerId'];
             delete parsedData['offerStudnieId'];
             delete parsedData['offer_id'];
+            if (Array.isArray(parsedData['items'])) {
+                parsedData['items'] = projectedItems.get(o.id) ?? [];
+            }
             return {
                 ...parsedData,
                 id: o.id,
@@ -221,7 +238,8 @@ router.put(
                     // P0-D2: baza optimistic lockingu — nie trafia do bloba JSON.
                     const clientVersion =
                         typeof clientVersionRaw === 'number' ? clientVersionRaw : null;
-                    const dataStr = JSON.stringify(rest);
+                    const newData = { ...rest };
+                    const dataStr = JSON.stringify(newData);
 
                     const createdAt = normalizeDate(createdAtRaw);
 
@@ -252,21 +270,6 @@ router.put(
                     if (!old || nextOfferId !== (old.offerId || '')) {
                         await assertOrderOfferLinkAccess(tx, authReq.user, nextOfferId, 'rury');
                     }
-                    const newData = { ...rest };
-
-                    if (old) {
-                        logAudit(
-                            'order',
-                            docId,
-                            authReq.user?.id || '',
-                            'update',
-                            newData,
-                            parseJsonField<Record<string, unknown>>(old.data, {})
-                        );
-                    } else {
-                        logAudit('order', docId, authReq.user?.id || '', 'create', newData);
-                    }
-
                     // P0-D2: predykat wersji w zapisie (kolumna wygrywa z blobem).
                     // Twarda blokada: brak wiersza = stara sesja = przepusc (chroni 409).
                     await assertDocLockForWrite(tx, {
@@ -296,6 +299,33 @@ router.put(
                         },
                         conflictMessage: 'Zamówienie zmieniono w międzyczasie'
                     });
+                    if (Array.isArray(newData['items']) || old) {
+                        const savedItems = await syncOrderPositionIds(tx, {
+                            kind: 'rury',
+                            orderId: docId,
+                            positions: newData['items'] ?? [],
+                            identityField: 'uid'
+                        });
+                        if (Array.isArray(newData['items'])) {
+                            newData['items'] = savedItems;
+                            await tx.orders_rury_rel.update({
+                                where: { id: docId },
+                                data: { data: JSON.stringify(newData) }
+                            });
+                        }
+                    }
+                    if (old) {
+                        logAudit(
+                            'order',
+                            docId,
+                            authReq.user?.id || '',
+                            'update',
+                            newData,
+                            parseJsonField<Record<string, unknown>>(old.data, {})
+                        );
+                    } else {
+                        logAudit('order', docId, authReq.user?.id || '', 'create', newData);
+                    }
                 }
             }, HOT_TX_OPTS);
 
@@ -307,6 +337,9 @@ router.put(
             if (mapPrismaError(res, e)) return;
             if (e instanceof OrderOfferLinkError) {
                 return res.status(e.status).json({ error: e.message, code: e.code });
+            }
+            if (e instanceof OrderPositionIdentityError) {
+                return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
             }
             const accessError = e as { status?: number; message?: string; code?: string };
             if (accessError.status === 403 || accessError.status === 404) {
@@ -338,6 +371,14 @@ router.get('/:id', requireAuth, async (req, res) => {
         }
 
         const parsedData = parseJsonField<Record<string, unknown>>(o.data, {});
+        if (Array.isArray(parsedData['items'])) {
+            parsedData['items'] = await projectOrderPositionIds(prisma, {
+                kind: 'rury',
+                orderId: docId,
+                positions: parsedData['items'],
+                identityField: 'uid'
+            });
+        }
 
         res.json({
             data: {
@@ -409,43 +450,67 @@ router.patch(
                 newUserId = req.body.userId;
             }
 
-            const dataStr = JSON.stringify(updatedData);
-
-            if (patchVersion != null) {
-                // P0-D2: predykat w JEDNYM SQL.
-                const upd = await prisma.orders_rury_rel.updateMany({
-                    where: { id: docId, version: patchVersion },
-                    data: {
-                        status: newStatus,
-                        userId: newUserId,
-                        data: dataStr,
-                        version: { increment: 1 }
+            await prisma.$transaction(async (tx) => {
+                const dataStr = JSON.stringify(updatedData);
+                if (patchVersion != null) {
+                    // P0-D2: predykat wersji i pozycje są zapisywane atomowo.
+                    const upd = await tx.orders_rury_rel.updateMany({
+                        where: { id: docId, version: patchVersion },
+                        data: {
+                            status: newStatus,
+                            userId: newUserId,
+                            data: dataStr,
+                            version: { increment: 1 }
+                        }
+                    });
+                    if (upd.count === 0) {
+                        throw {
+                            status: 409,
+                            code: 'VERSION_CONFLICT',
+                            message: 'Zamówienie zmieniono w międzyczasie',
+                            serverVersion: o.version ?? 1
+                        };
                     }
-                });
-                if (upd.count === 0) {
-                    return res.status(409).json({
-                        error: 'Zamówienie zmieniono w międzyczasie',
-                        code: 'VERSION_CONFLICT',
-                        serverVersion: o.version ?? 1
+                } else {
+                    await tx.orders_rury_rel.update({
+                        where: { id: docId },
+                        data: {
+                            status: newStatus,
+                            userId: newUserId,
+                            data: dataStr,
+                            version: { increment: 1 }
+                        }
                     });
                 }
-            } else {
-                await prisma.orders_rury_rel.update({
-                    where: { id: docId },
-                    data: {
-                        status: newStatus,
-                        userId: newUserId,
-                        data: dataStr,
-                        version: { increment: 1 }
-                    }
-                });
-            }
+                if (Array.isArray(updatedData['items'])) {
+                    updatedData['items'] = await syncOrderPositionIds(tx, {
+                        kind: 'rury',
+                        orderId: docId,
+                        positions: updatedData['items'],
+                        identityField: 'uid'
+                    });
+                    await tx.orders_rury_rel.update({
+                        where: { id: docId },
+                        data: { data: JSON.stringify(updatedData) }
+                    });
+                }
+            });
 
             logAudit('order', docId, authReq.user?.id || '', 'update', updatedData, oldData);
 
             searchCache.invalidateAll();
             res.json({ ok: true });
         } catch (e: unknown) {
+            if (e instanceof OrderPositionIdentityError) {
+                return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
+            }
+            if ((e as { code?: string }).code === 'VERSION_CONFLICT') {
+                return res.status(409).json({
+                    error: 'Zamówienie zmieniono w międzyczasie',
+                    code: 'VERSION_CONFLICT',
+                    serverVersion: (e as { serverVersion?: number }).serverVersion
+                });
+            }
             if (mapDocLockConflict(res, e)) return;
             if (mapPrismaError(res, e)) return;
             const message = e instanceof Error ? e.message : 'Unknown error';

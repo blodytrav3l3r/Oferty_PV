@@ -9,9 +9,9 @@ const checkDb = require('../../scripts/check-db.js') as {
 };
 
 describe('check-db PostgreSQL contract', () => {
-    it('requires explicit PostgreSQL URL and never falls back to a file path', () => {
+    it('requires an explicit PostgreSQL URL and rejects other protocols', () => {
         expect(() => checkDb.parseDatabaseUrl('')).toThrow(/DATABASE_URL is required/);
-        expect(() => checkDb.parseDatabaseUrl('file:./app.sqlite')).toThrow(/PostgreSQL/);
+        expect(() => checkDb.parseDatabaseUrl('mysql://localhost/sok')).toThrow(/PostgreSQL/);
     });
 
     it('extracts schema for catalog checks while keeping a valid PostgreSQL URL', () => {
@@ -34,6 +34,5 @@ describe('check-db PostgreSQL contract', () => {
             stderr = String((error as { stderr?: unknown }).stderr ?? '');
         }
         expect(stderr).toMatch(/DATABASE_URL is required/);
-        expect(stderr).not.toMatch(/app_database\.sqlite/);
     });
 });

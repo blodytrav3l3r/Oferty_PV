@@ -26,7 +26,6 @@ const IGNORE_EXT = new Set([
     '.eot',
     '.otf',
     '.svg',
-    '.sqlite',
     '.db',
     '.exe',
     '.dll',
