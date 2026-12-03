@@ -16,7 +16,6 @@ Skrypt `backfill:order-position-ids` uzupełnia wspólną tożsamość dla istni
 - **NO-GO obecnie:** nie ma zatwierdzonego, niezależnego restore-resistant źródła high-water. Starszy backup bazy może cofnąć sekwencję; nie uruchamiaj produkcyjnego backfillu ani runtime ID_PZK, dopóki ten warunek nie zostanie rozwiązany.
 - **NO-GO obecnie:** nie ma zweryfikowanej pełnej kopii historii PostgreSQL 18. Historyczne pola spoza bieżących DTO, ich NULL/typy/wersje oraz zagnieżdżone `config[]`/`przejscia[]` wymagają kompletnego inventory i relacyjnego mapowania.
 - **NO-GO obecnie:** nie wykonano rollback drill, który odtwarza zapisy powstałe po przełączeniu aplikacji.
-- **NO-GO obecnie:** import transferowy zachowuje `order.id` i używa batch `PUT`; istniejący nagłówek jest aktualizowany, a ID pozycji zachowywane dla pasujących `uid`/`well.id`. Kontrakt nie rozróżnia importu tej samej tożsamości od utworzenia nowej kopii.
 
 ### Trwały high-water dla `ID_PZK`
 
@@ -52,9 +51,13 @@ GO wymaga przejścia każdej bramki dla obu modułów. Wyników jednego modułu 
 
 ### Transfer importowy i cykl życia ID
 
-Pliki transferowe obu modułów przekazują źródłowe `order.id` do `PUT /api/orders-rury` lub `PUT /api/orders-studnie`. Backend traktuje istniejący nagłówek jako edycję i zachowuje `ID_PZK` dla pozycji z pasującymi `uid`/`well.id`, ignorując wartość `ID_PZK` z pliku. To jest poprawne dla odtworzenia tej samej pozycji, ale nie rozstrzyga, czy użytkownik chce utworzyć nową kopię importowanego zamówienia.
+Pliki transferowe obu modułów przekazują `order.id` do `PUT /api/orders-rury` lub `PUT /api/orders-studnie`. Na podstawie istniejącego zapisu API i testów obowiązuje następująca granica:
 
-Przed GO dla importu trzeba określić zachowanie przy kolizji `order.id` i pokryć testami oba moduły: aktualizacja/odtworzenie tej samej pozycji zachowuje ID, a pozycja rzeczywiście nowa dostaje świeże ID. Do czasu potwierdzenia rozróżnienia przepływów nie zmieniaj automatycznie identyfikatora nagłówka ani istniejących referencji produkcyjnych.
+- Jeżeli `order.id` wskazuje istniejący lokalny nagłówek, import jest aktualizacją tego zamówienia. Backend zachowuje `ID_PZK` pozycji dopasowanych przez `uid`/`well.id`, a pozycjom rzeczywiście nowym nadaje świeże ID.
+- Jeżeli nagłówek o tym `order.id` nie istnieje lokalnie, API tworzy nagłówek; lokalne `ID_PZK` są nadawane przez PostgreSQL, niezależnie od wartości `ID_PZK` przesłanych w pliku.
+- Kopiowanie zamówień do oferty używa nowego UUID nagłówka i nowego numeru handlowego. Zachowane `uid`/`well.id` służą do identyfikacji źródłowej pozycji, ale każda pozycja nowego nagłówka dostaje odrębne lokalne `ID_PZK`.
+
+Znaczenie jest wyznaczone przez działający przepływ API: plik z istniejącym lokalnym `order.id` odtwarza/aktualizuje tę tożsamość; klon oferty lub import do nieistniejącego nagłówka tworzy nowe zamówienie. Import pliku z kolidującym `order.id` aktualizuje istniejący nagłówek zgodnie z obecnym zachowaniem. Nie zmieniaj automatycznie identyfikatora nagłówka ani referencji produkcyjnych.
 
 ## Rollback po zapisach po cutoverze
 
