@@ -72,6 +72,38 @@ function loadCtx(opts: { withOrderDto?: boolean } = {}) {
 }
 
 describe('draft lifecycle — SAVE blokuje draft-ducha', () => {
+    it('odzyskuje uid pozycji zamówienia rur potrzebne do zachowania ID_PZK', () => {
+        const { sandbox, calls, click } = loadCtx();
+        const savedItems = JSON.parse(JSON.stringify(RURY_ITEMS));
+        sandbox.orderEditMode = { orderId: 'order-1' };
+        sandbox.window.orderEditMode = sandbox.orderEditMode;
+        sandbox.editingRuryOrderId = 'order-1';
+        sandbox.window.editingRuryOrderId = 'order-1';
+        sandbox.ordersRury = [
+            {
+                id: 'order-1',
+                version: 1,
+                ...RURY_FIELDS,
+                items: savedItems,
+                transportMode: 'full'
+            }
+        ];
+        sandbox.window.ordersRury = sandbox.ordersRury;
+        sandbox.orderCurrentItems = JSON.parse(JSON.stringify(savedItems));
+        sandbox.window.orderCurrentItems = sandbox.orderCurrentItems;
+        sandbox.orderCurrentItems[0].quantity = 7;
+
+        expect(sandbox._draftWriteKind('order_rury', true)).toBe(true);
+        sandbox.orderCurrentItems = JSON.parse(JSON.stringify(savedItems));
+        sandbox.window.orderCurrentItems = sandbox.orderCurrentItems;
+        sandbox.window.draftAutosave.checkRecovery('order_rury');
+        expect(calls.showModal.length).toBe(1);
+
+        click()({ target: { closest: () => ({ getAttribute: () => 'restore' }) } });
+
+        expect(sandbox.orderCurrentItems[0]).toMatchObject({ uid: 'rur_1', quantity: 7 });
+    });
+
     it('rury oferta: zapis przy live==SAVED nie pisze draftu (equality gate)', () => {
         const { sandbox, st } = loadCtx();
         sandbox.editingOfferId = 'o1';
