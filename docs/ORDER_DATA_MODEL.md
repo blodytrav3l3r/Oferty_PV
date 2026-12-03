@@ -2,6 +2,8 @@
 
 Dokument opisuje strukturę zamówień zapisywaną obecnie przez S.O.K. — zarówno zamówienia rur, jak i studni. To opis aktualnego kodu, nie osobny kontrakt API dla systemu zewnętrznego. Pola i przykłady poniżej służą do mapowania danych; pola biznesowe nadal mogą być rozszerzane.
 
+Zakres przebudowy testowej obejmuje czystą bazę PostgreSQL 18. Wszystkie dostępne bazy są testowe; trwale zachowujemy wyłącznie kompletne dane cenników, a pozostałych rekordów historycznych nie backfillujemy. To nie ogranicza zachowania obsługiwanych pól ani funkcji: mapowanie relacyjne ma wynikać z bieżących producentów, konsumentów, walidatorów, kontraktów API i testów. Produkcyjny cutover ma osobne bramki restore i rollbacku.
+
 ## Najważniejsze odpowiedzi
 
 - Nagłówki zamówień nadal przechowują pełny dokument w tekstowej kolumnie `data` jako JSON. Bieżący etap relacyjny dodaje trwałą tożsamość wierszy pozycji; nie przenosi jeszcze pełnego payloadu biznesowego z `data`.
@@ -150,7 +152,7 @@ Każdy zachowany element `przejscia[]` opisuje przejście rurowe albo własne i 
 
 Powyższe allowlisty są zdefiniowane w [`orderDto.js`](../public/js/studnie/orderDto.js#L25). Między innymi `config[]` i `przejscia[]` są **podpozycjami wewnątrz studni**, a nie pozycjami z własnymi wierszami tabeli zamówień. `wellsExport[]` to projekcja pomocnicza; do odtworzenia produktu trzeba czytać `wells[]`.
 
-Allowlista DTO opisuje aktualny transport, a nie kompletny inwentarz każdej historycznej wersji. Archiwum audit ujawniło dodatkowe pola wymienione powyżej. `przejscia[].tempCategory` jest aktywnym polem biznesowym: służy do określania i walidowania kategorii przejścia, także dla starszych wpisów bez `productId`; należy je zachować relacyjnie jako zapisaną wartość, bez zakładania niepotwierdzonego FK do katalogu. `well.wkladka` pozostaje semantycznie nierozstrzygnięte i nie jest utożsamiane z innymi polami `wkladka`; zachowujemy je jako wyjątek historyczny do dalszej klasyfikacji. Dostępna lokalna kopia PostgreSQL ma tylko jedno historyczne zamówienie studni i nie zawiera rur, więc nie dowodzi kompletności ani zgodności docelowego mapowania. Do czasu pełnego inwentarza nie wolno usuwać ani pomijać nieznanych pól przy migracji.
+Allowlista DTO opisuje aktualny transport, a nie wszystkie struktury historyczne. Archiwum audit ujawniło dodatkowe pola wymienione powyżej. `przejscia[].tempCategory` jest aktywnym polem biznesowym: służy do określania i walidowania kategorii przejścia, także dla wpisów bez `productId`; należy zachować je relacyjnie jako zapisaną wartość, bez niepotwierdzonego FK do katalogu. `well.wkladka` pozostaje semantycznie nierozstrzygnięte i nie jest utożsamiane z innymi polami `wkladka`; przed mapowaniem trzeba potwierdzić jego producenta lub konsumenta. Wymagany jest inwentarz struktur używanych przez aktualny kod, niezależnie od dostępności dawnych rekordów. Dane testowe przeznaczone do wyczyszczenia nie wymagają backfillu; obsługiwane pola i zachowanie muszą przejść testy na reprezentatywnych danych.
 
 ### Klasyfikacja pól widocznych w lokalnym archiwum
 
@@ -164,7 +166,7 @@ Manifest `docs/plans/2026-12-02-audit-archive-json-inventory.json` obejmuje 226 
 | `wellsExport[*]`, `_xp`, `_xd`, `_xskip`                                                                                           | Projekcja/artefakty eksportu, a nie drugie źródło pozycji. Zachować lub odtwarzać do czasu wykazania parytetu legacy eksportu i wyszukiwania.                                                  |
 | Starsze `_aiScore`, `_mlOnline`, `_modelVersion`, `well.wkladka` oraz zanonimizowane `<dynamic-key>`                               | Nierozstrzygnięte. Zachować jako uzasadnione wyjątki na etapie migracji; nie uznawać za zbędne ani nie mapować na podstawie podobnej nazwy.                                                    |
 
-Wyniki tej klasyfikacji nie zamykają GO: pełna historia wymaga zweryfikowanego dumpa PostgreSQL 18, inwentaryzacji wszystkich tabel/pól i zera ścieżek nierozstrzygniętych przed przełączeniem.
+Wyniki tej klasyfikacji nie zamykają GO dla relacyjnego pilotażu: wymagane są dalsza analiza aktualnych producentów i konsumentów oraz testy parytetu funkcji. Pełny historyczny dump nie jest warunkiem implementacji czystej bazy testowej. Produkcyjne przełączenie pozostaje poza tym etapem i wymaga osobnego GO.
 
 ## Identyfikatory i ich ograniczenia
 

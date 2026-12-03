@@ -1,5 +1,13 @@
 # Backfill ID_PZK pozycji zamówień
 
+## Zakres bieżącej przebudowy testowej
+
+Właściciel potwierdził, że wszystkie dostępne bazy S.O.K. są testowe i że jedynymi danymi wymagającymi trwałego zachowania są kompletne cenniki. Pozostałe rekordy mogą zostać pominięte w czystej bazie docelowej. Brak pełnego historycznego dumpa lub historycznego high-water nie blokuje implementacji ani testów na tej bazie.
+
+Kopie cenników z dwóch lokalnych PostgreSQL 18.7 należy zachować i odtwarzać oddzielnie: mają różne identyfikatory wersji i niezerowe zbiory rekordów. Zanim zostaną połączone w jednej bazie, należy potwierdzić brak kolizji kluczy, zgodność zależności i wyników kalkulacji. Udany restore drill każdej kopii jest warunkiem usunięcia lub przebudowy źródłowych baz testowych.
+
+Powyższe nie stanowi zgody na operacje produkcyjne. Produkcyjny cutover pozostaje osobną bramką i wymaga sprawdzenia restore-resistant high-water oraz rollbacku nowych zapisów.
+
 Skrypt `backfill:order-position-ids` uzupełnia wspólną tożsamość dla istniejących pozycji rur i studni. Odczytuje `items[]`/`wells[]`, zachowuje wszystkie pozostałe pola dokumentu i przypisuje identyfikatory przez sekwencję PostgreSQL. Importowane wartości `ID_PZK` są zastępowane lokalnymi. Skrypt odmawia pracy, jeśli `DATABASE_URL` nie wskazuje lokalnej bazy `_test`/`_test_db`.
 
 ## Przebieg lokalny / przed cutoverem
@@ -13,17 +21,17 @@ Skrypt `backfill:order-position-ids` uzupełnia wspólną tożsamość dla istni
 
 ## Warunki GO/NO-GO przed produkcją
 
-- **NO-GO obecnie:** nie ma zatwierdzonego, niezależnego restore-resistant źródła high-water. Starszy backup bazy może cofnąć sekwencję; nie uruchamiaj produkcyjnego backfillu ani runtime ID_PZK, dopóki ten warunek nie zostanie rozwiązany.
-- **NO-GO obecnie:** nie ma zweryfikowanej pełnej kopii historii PostgreSQL 18. Historyczne pola spoza bieżących DTO, ich NULL/typy/wersje oraz zagnieżdżone `config[]`/`przejscia[]` wymagają kompletnego inventory i relacyjnego mapowania.
-- **NO-GO obecnie:** nie wykonano rollback drill, który odtwarza zapisy powstałe po przełączeniu aplikacji.
+- **NO-GO dla produkcyjnego cutoveru:** nie wdrożono i nie przetestowano restore-resistant high-water. Nie blokuje to lokalnego testowego runtime ani implementacji.
+- **NO-GO dla produkcyjnego cutoveru:** nie wykonano rollback drill, który odtwarza zapisy powstałe po przełączeniu aplikacji.
+- Brak pełnej kopii historycznych rekordów nie blokuje czystej przebudowy testowej. Implementacja nadal musi odwzorować obsługiwane pola i zachowanie na podstawie aktualnego kodu, kontraktów API, walidatorów, testów i dostępnych artefaktów; danych testowych przeznaczonych do wyczyszczenia nie backfillujemy.
 
 ### Trwały high-water dla `ID_PZK`
 
 Sekwencja PostgreSQL nie cofa `nextval()` przy rollbacku transakcji, więc rollback i usunięcie pozycji nie powodują ponownego użycia numeru. Odtworzenie starszego dumpa może jednak przywrócić starszy stan sekwencji; `MAX(ID_PZK)` z istniejących wierszy nie uwzględnia numerów zużytych przez rollbacki ani usunięte rekordy.
 
-Najprostszy wariant dający pełną gwarancję po restore to osobna, append-only sekwencja PostgreSQL 18 na niezależnej instancji, objętej niezależnym backupem. Musi być jedynym autorytatywnym generatorem, a alokacja numeru musi zostać zatwierdzona na tej instancji przed zwróceniem ID aplikacji; przerwane zapisy mogą zużyć numery, ale nie mogą je uwolnić. Instancja i jej historia nie mogą być cofane razem z główną bazą. Przy odtworzeniu głównej bazy writery pozostają zablokowane do synchronizacji jej sekwencji z zewnętrznym high-water. Nie można zastąpić tego rejestrem wyliczanym z aktualnych rekordów lub sidecarem generowanym tylko przy backupie.
+Lokalna baza testowa może zacząć numerację od początku, ponieważ jej identyfikatory nie są zewnętrznym kontraktem. Dla przyszłego środowiska produkcyjnego należy wdrożyć i przetestować trwały high-water niezależny od odtwarzanej kopii. Najpierw sprawdzić, czy istniejące środowisko backupu/restore oferuje trwały, append-only rejestr lub procedurę rezerwacji zakresów; nie zakładać osobnego serwera. Jeśli odtworzenie całego środowiska może cofnąć każdy lokalny rejestr, potrzebne będzie źródło z niezależnym cyklem backupu. Alokacja musi zostać trwale zarezerwowana przed zwróceniem ID; niewykorzystane numery po awarii można porzucić.
 
-Generator musi przerwać alokację po `Number.MAX_SAFE_INTEGER`; nie wolno zawijać, resetować ani konwertować większego `BIGINT` na niebezpieczną liczbę JavaScript. Dopóki niezależna instancja/ledger, jej niezależny backup i procedura synchronizacji przy restore nie są skonfigurowane oraz przetestowane, produkcyjne nadawanie `ID_PZK` pozostaje **NO-GO**. Obecna lokalna sekwencja jest etapem pilotażowym i nie zapewnia tej gwarancji.
+Generator musi przerwać alokację po `Number.MAX_SAFE_INTEGER`; nie wolno zawijać, resetować ani konwertować większego `BIGINT` na niebezpieczną liczbę JavaScript. Produkcyjne nadawanie pozostaje **NO-GO**, dopóki wybrany mechanizm i procedura restore nie przejdą testu. Obecna lokalna sekwencja wystarcza dla pilotażu i nie deklaruje gwarancji po odtworzeniu starszej kopii.
 
 ## Mierzalne kryteria GO dla modułów
 
@@ -73,9 +81,9 @@ Do czasu implementacji i udanego drillu odwróconej projekcji rollback aplikacyj
 
 ## Zakres dostępnego inwentarza
 
-Archiwalny manifest `docs/plans/2026-12-02-audit-archive-json-inventory.json` wykazuje historyczne pola poza bieżącym DTO, m.in. `well.uwagi`, `warehouse`, `wellHeight`, `config.autoAdded`, `config.height`, zamrożone ceny i nazwy, `przejscia.id`, `displayIndex`, `tempCategory`, `spadekKineta` i `spadekMufa`. Część pól ma też charakter cache/telemetrii. Manifest jest agregatem archiwum audit i nie zastępuje pełnego, wersjonowanego inwentarza wszystkich zamówień.
+Archiwalny manifest `docs/plans/2026-12-02-audit-archive-json-inventory.json` wykazuje pola poza bieżącym DTO, m.in. `well.uwagi`, `warehouse`, `wellHeight`, `config.autoAdded`, `config.height`, zamrożone ceny i nazwy, `przejscia.id`, `displayIndex`, `tempCategory`, `spadekKineta` i `spadekMufa`. Część pól ma też charakter cache/telemetrii. Traktuj to jako dowód zakresu struktur, nie wymóg backfillu danych przeznaczonych do wyczyszczenia.
 
-Manifest z izolowanego PostgreSQL 18.7 (`docs/plans/2026-12-02-local-test-json-field-inventory.json`) obejmuje 371 kolumn, ale obecnie zawiera tylko 1 historyczne zamówienie studni i 0 zamówień rur. Jest więc dowodem działania skanera, nie reprezentatywną kopią do GO. Brak wartości źródłowych w manifestach jest celowy; porównania wartości wykonuj bez zapisywania danych klienta w artefaktach.
+Manifest z izolowanego PostgreSQL 18.7 (`docs/plans/2026-12-02-local-test-json-field-inventory.json`) obejmuje 371 kolumn, ale zawiera tylko 1 zamówienie studni i 0 zamówień rur. Jest dowodem działania skanera, nie reprezentatywnym zestawem testowym. Brak wartości źródłowych w manifestach jest celowy. Przygotuj reprezentatywne dane testowe dla regresji; nie wymagaj historii rekordów przeznaczonych do wyczyszczenia.
 
 ## Ochrona pól przy zapisie zamówienia studni
 
@@ -84,3 +92,26 @@ Frontendowe DTO i obserwacyjna allowlista backendu zachowują teraz zidentyfikow
 `config.isPlaceholder` pozostaje wycięte z DTO: kod przeciągania tworzy tę flagę tylko na czas drag-and-drop i czyści ją przy końcu przeciągania; zapis chwilowego stanu mógłby odtworzyć placeholder zamiast normalnego komponentu. Cache `_xp` również pozostaje wycięty. Pozostałe historyczne pola wymagają pełnej klasyfikacji z kopii źródłowej; nie traktuj obecnej allowlisty jako kompletnego inwentarza.
 
 Wersja runtime i ten skrypt są przygotowane w lokalnym checkoutcie. Ten runbook nie został wykonany na produkcji i nie stanowi zgody na operacje produkcyjne.
+
+## Checkpoint cenników lokalnych PostgreSQL 18.7 (2026-12-03)
+
+Utworzono pełne archiwa oraz niezależne archiwa sześciu tabel cennikowych dla obu dostępnych baz. Archiwa mają format Custom i poprawny TOC `pg_restore --list`. Każde archiwum cenników odtworzono do nowej bazy scratch na tym samym lokalnym PostgreSQL 18.7; dla każdej z sześciu tabel porównano liczbę wierszy i MD5 kanonicznego strumienia rekordów źródło↔restore. Wszystkie wyniki są identyczne.
+
+| Źródło     | Wersje | Rury | Studnie | PRECO konfiguracje | PRECO kinety | PRECO zakresy | SHA-256 archiwum cenników                                          |
+| ---------- | -----: | ---: | ------: | -----------------: | -----------: | ------------: | ------------------------------------------------------------------ |
+| `sok`      |      4 |   95 |   1 380 |                  5 |           54 |           179 | `E157F2D6A05CB69452C2D7C8CAF7C68FC61E6AB561641517A867DD28B6CD23D8` |
+| `sok_test` |      3 |   95 |     690 |                  5 |           54 |           179 | `297A5358D332DB78CEF759DA861BC4A567784A1DCE081712471F3756DACCD94F` |
+
+Zbiory mają różne identyfikatory wersji i rekordów (brak wspólnych PK w tych sześciu tabelach). Zachowano je jako dwa osobne, odtwarzalne zestawy; połączenie w jeden katalog wymaga jeszcze testu FK, aktywnych wersji i kalkulacji. Źródłowe bazy pozostały nietknięte. Archiwa i kopie seedów są w ignorowanym przez Git `data/backups/pre-relational-20261203/`; SHA-256 kopii seedów są zapisane w lokalnym checkpointcie planu.
+
+Ten checkpoint potwierdza odtwarzalność kopii cenników, ale nie oznacza jeszcze czystej docelowej bazy, zaimportowania obu zestawów, porównania kalkulacji ani zgody na usunięcie źródeł.
+
+## Checkpoint czystej bazy testowej i rozbieżności cenników (2026-12-03)
+
+Utworzono `sok_relational_canonical_test` w lokalnym PostgreSQL 18.7. Wszystkie 13 migracji Prisma zastosowało się od zera; `prisma migrate status` potwierdza aktualny schemat. Zaimportowano wyłącznie sześć tabel cenników z `sok`, bez danych zamówień/użytkowników. Dla każdej tabeli porównano ID i hash każdego wiersza źródło↔cel; 4 wersje i 1 717 wierszy zgadzają się dokładnie.
+
+`npm run prices:verify` kończy się powodzeniem w trybie zwykłym, ale zgłasza istniejący dryf aktywnego cennika studni względem seedów: 275 różnic w `Sv7-20261109`. Tryb `--strict` kończy się błędem dla tych różnic. Nie zmieniano danych: kopia w bazie docelowej jest dokładna względem źródła `sok`, a pakiet instalacyjny nadal zgadza się z seedami. Parytetu kalkulacji nie uznajemy za zweryfikowany; trzeba ustalić właściwy wzorzec z aktualnej bazy i odtworzyć go w testach.
+
+Osobny merge drill obu zestawów cenników spełnił FK i zachował 7 wersji oraz 2 736 pozycji, ale `sok_test` wnosi trzy nowsze `APPROVED` baseline’y. Te stają się ACTIVE po połączeniu i nie zgadzają się z seedami. Dlatego nie używać połączonego scratch DB jako aplikacyjnej bazy docelowej. Zestaw `sok_test` pozostaje zachowany w oryginalnej bazie, niezależnym archiwum i odtworzonej bazie scratch. Oba zestawy nie są scalane do aktywnego katalogu bez decyzji wyznaczonej na podstawie parytetu kalkulacji.
+
+Stan: czysta baza jest przygotowana do dalszych testów schematu i aplikacji, lecz bramka parytetu cenników pozostaje **NO-GO**. Źródła i archiwa pozostają nietknięte.
