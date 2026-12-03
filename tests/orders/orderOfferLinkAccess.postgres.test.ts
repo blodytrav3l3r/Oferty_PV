@@ -354,3 +354,60 @@ afterAll(async () => {
     await prisma.offers_studnie_rel.deleteMany({ where: { id: { in: createdOffers.studnie } } });
     await prisma.$disconnect();
 });
+
+test('ID_PZK ma jedną pulę dla pozycji rur i studni', async () => {
+    const ruryOfferId = offerId('rury', 'cross-module-position');
+    const studnieOfferId = offerId('studnie', 'cross-module-position');
+    const ruryOrderId = orderId('rury', 'cross-module-position');
+    const studnieOrderId = orderId('studnie', 'cross-module-position');
+    await createOffer('rury', ruryOfferId, mockUser.id);
+    await createOffer('studnie', studnieOfferId, mockUser.id);
+    createdOrders.rury.push(ruryOrderId);
+    createdOrders.studnie.push(studnieOrderId);
+
+    const ruryResponse = await request(createApp('rury'))
+        .put('/api/orders-rury')
+        .send({
+            data: [
+                {
+                    id: ruryOrderId,
+                    offerId: ruryOfferId,
+                    status: 'new',
+                    items: [{ uid: 'cross-module-source', productId: 'p-1' }]
+                }
+            ]
+        });
+    expect(ruryResponse.status).toBe(200);
+
+    const studnieResponse = await request(createApp('studnie'))
+        .put('/api/orders-studnie')
+        .send({
+            data: [
+                {
+                    id: studnieOrderId,
+                    offerStudnieId: studnieOfferId,
+                    status: 'new',
+                    wells: [
+                        {
+                            id: 'cross-module-source',
+                            config: [{ productId: 'k-1', quantity: 1 }],
+                            przejscia: []
+                        }
+                    ]
+                }
+            ]
+        });
+    expect(studnieResponse.status).toBe(200);
+
+    const [ruryGet, studnieGet] = await Promise.all([
+        request(createApp('rury')).get(`/api/orders-rury/${ruryOrderId}`),
+        request(createApp('studnie')).get(`/api/orders-studnie/${studnieOrderId}`)
+    ]);
+    expect(ruryGet.status).toBe(200);
+    expect(studnieGet.status).toBe(200);
+    const ruryPositionId = ruryGet.body.data.items[0].ID_PZK;
+    const studniePositionId = studnieGet.body.data.wells[0].ID_PZK;
+    expect(Number.isSafeInteger(ruryPositionId)).toBe(true);
+    expect(Number.isSafeInteger(studniePositionId)).toBe(true);
+    expect(ruryPositionId).not.toBe(studniePositionId);
+});
