@@ -28,6 +28,54 @@ describe('shared relational order position identity', () => {
             ]);
             expect(schemaDiff).not.toMatch(/order_positions/i);
 
+            const subitemTables = project.query<{ table_name: string }>(
+                `SELECT table_name FROM information_schema.tables
+                 WHERE table_schema = current_schema()
+                   AND table_name IN (
+                     'studnie_order_position_configs',
+                     'studnie_order_position_transitions'
+                   )
+                 ORDER BY table_name`
+            );
+            expect(subitemTables).toEqual([
+                { table_name: 'studnie_order_position_configs' },
+                { table_name: 'studnie_order_position_transitions' }
+            ]);
+
+            const childConstraints = project.query<{ table_name: string; constraint_name: string }>(
+                `SELECT tc.table_name, tc.constraint_name
+                 FROM information_schema.table_constraints tc
+                 WHERE tc.table_schema = current_schema()
+                   AND tc.constraint_type = 'FOREIGN KEY'
+                   AND tc.table_name IN (
+                     'studnie_order_position_configs',
+                     'studnie_order_position_transitions'
+                   )
+                 ORDER BY tc.table_name`
+            );
+            expect(childConstraints).toEqual([
+                {
+                    table_name: 'studnie_order_position_configs',
+                    constraint_name: 'studnie_order_position_configs_ID_PZK_fkey'
+                },
+                {
+                    table_name: 'studnie_order_position_transitions',
+                    constraint_name: 'studnie_order_position_transitions_ID_PZK_fkey'
+                }
+            ]);
+
+            const positionPresenceColumns = project.query<{ column_name: string }>(
+                `SELECT column_name FROM information_schema.columns
+                 WHERE table_schema = current_schema()
+                   AND table_name = 'studnie_order_positions'
+                   AND column_name IN ('configState', 'transitionsState')
+                 ORDER BY column_name`
+            );
+            expect(positionPresenceColumns).toEqual([
+                { column_name: 'configState' },
+                { column_name: 'transitionsState' }
+            ]);
+
             const sequence = project.query<{ cycle: boolean; max_value: string }>(
                 `SELECT max_value::text AS max_value, cycle FROM pg_sequences
                  WHERE schemaname = current_schema() AND sequencename = 'order_positions_ID_PZK_seq'`

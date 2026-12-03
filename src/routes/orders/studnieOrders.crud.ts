@@ -33,6 +33,10 @@ import {
     projectOrderPositionIdsForOrders,
     syncOrderPositionIds
 } from '../../services/orderPositionIds';
+import {
+    OrderPositionSubitemError,
+    stripRelationalStudnieFields
+} from '../../services/orderPositionSubitems';
 
 const router = express.Router();
 
@@ -354,7 +358,9 @@ router.put(
                             newData['wells'] = savedWells;
                             await tx.orders_studnie_rel.update({
                                 where: { id: docId },
-                                data: { data: JSON.stringify(newData) }
+                                data: {
+                                    data: JSON.stringify(stripRelationalStudnieFields(newData))
+                                }
                             });
                         }
                     }
@@ -412,6 +418,12 @@ router.put(
             }
             if (e instanceof OrderPositionIdentityError) {
                 return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
+            }
+            if (e instanceof OrderPositionSubitemError) {
+                return res.status(400).json({
+                    error: e.message,
+                    code: 'ORDER_POSITION_SUBITEM_INVALID'
+                });
             }
             const accessError = e as { status?: number; message?: string; code?: string };
             if (accessError.status === 403 || accessError.status === 404) {
@@ -535,6 +547,13 @@ router.patch(
                 });
             }
             const updatedData = { ...oldData, ...req.body };
+            const hasWellsUpdate = Object.prototype.hasOwnProperty.call(req.body, 'wells');
+            if (hasWellsUpdate && !Array.isArray(req.body.wells)) {
+                return res.status(400).json({
+                    error: 'wells musi być tablicą',
+                    code: 'ORDER_POSITION_SUBITEM_INVALID'
+                });
+            }
             delete updatedData.id;
             delete updatedData.type;
             delete updatedData.userId;
@@ -598,7 +617,7 @@ router.patch(
                         }
                     });
                 }
-                if (Array.isArray(updatedData['wells'])) {
+                if (hasWellsUpdate && Array.isArray(updatedData['wells'])) {
                     updatedData['wells'] = await syncOrderPositionIds(tx, {
                         kind: 'studnie',
                         orderId: docId,
@@ -607,7 +626,7 @@ router.patch(
                     });
                     await tx.orders_studnie_rel.update({
                         where: { id: docId },
-                        data: { data: JSON.stringify(updatedData) }
+                        data: { data: JSON.stringify(stripRelationalStudnieFields(updatedData)) }
                     });
                 }
             });
@@ -628,6 +647,12 @@ router.patch(
         } catch (e: unknown) {
             if (e instanceof OrderPositionIdentityError) {
                 return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
+            }
+            if (e instanceof OrderPositionSubitemError) {
+                return res.status(400).json({
+                    error: e.message,
+                    code: 'ORDER_POSITION_SUBITEM_INVALID'
+                });
             }
             if ((e as { code?: string }).code === 'VERSION_CONFLICT') {
                 return res.status(409).json({

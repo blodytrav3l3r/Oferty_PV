@@ -1,5 +1,10 @@
 import { Prisma } from '../prismaClient';
 import crypto from 'crypto';
+import {
+    attachStudniePositionSubitems,
+    loadStudnieSubitems,
+    saveStudniePositionSubitems
+} from './orderPositionSubitems';
 
 export type OrderPositionKind = 'rury' | 'studnie';
 export type PositionIdentityField = 'uid' | 'id';
@@ -11,10 +16,14 @@ export class OrderPositionIdentityError extends Error {
     }
 }
 
-type PositionDb = Pick<Prisma.TransactionClient, 'order_positions'>;
+type PositionDb = Pick<Prisma.TransactionClient, 'order_positions' | 'studnie_order_positions'>;
 type PositionWriteDb = Pick<
     Prisma.TransactionClient,
-    'order_positions' | 'rury_order_positions' | 'studnie_order_positions'
+    | 'order_positions'
+    | 'rury_order_positions'
+    | 'studnie_order_positions'
+    | 'studnie_order_position_configs'
+    | 'studnie_order_position_transitions'
 >;
 
 function safeNumber(idPzk: bigint): number {
@@ -98,6 +107,9 @@ export async function syncOrderPositionIds(
                 await tx.studnie_order_positions.create({ data: { idPzk } });
             }
         }
+        if (kind === 'studnie') {
+            await saveStudniePositionSubitems(tx, idPzk, position);
+        }
         retained.add(idPzk);
         saved.push({ ...position, [identityField]: sourceKey, ID_PZK: safeNumber(idPzk) });
     }
@@ -130,13 +142,25 @@ export async function projectOrderPositionIds(
             .filter((row) => row.sourceKey !== null)
             .map((row) => [row.sourceKey!, safeNumber(row.idPzk)])
     );
+    const subitems =
+        args.kind === 'studnie'
+            ? await loadStudnieSubitems(
+                  db,
+                  rows.map((row) => row.idPzk)
+              )
+            : new Map();
     return args.positions.flatMap((raw) => {
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
         const position = raw as Record<string, unknown>;
         const key = position[args.identityField];
         const idPzk = typeof key === 'string' ? idsByKey.get(key) : undefined;
         const { ID_PZK: _untrustedId, ...rest } = position;
-        return idPzk === undefined ? [rest] : [{ ...rest, ID_PZK: idPzk }];
+        if (idPzk === undefined) return [rest];
+        const projected = { ...rest, ID_PZK: idPzk };
+        if (args.kind !== 'studnie') return [projected];
+        const row = rows.find((item) => item.sourceKey === key);
+        const details = row ? subitems.get(row.idPzk) : undefined;
+        return [details ? attachStudniePositionSubitems(projected, details) : projected];
     });
 }
 
@@ -159,6 +183,13 @@ export async function projectOrderPositionIdsForOrders(
               select: { idPzk: true, sourceKey: true, ruryOrderId: true, studnieOrderId: true }
           })
         : [];
+    const subitems =
+        args.kind === 'studnie'
+            ? await loadStudnieSubitems(
+                  db,
+                  rows.map((row) => row.idPzk)
+              )
+            : new Map();
     const idsByOrder = new Map<string, Map<string, number>>();
     for (const row of rows) {
         const orderId = args.kind === 'rury' ? row.ruryOrderId : row.studnieOrderId;
@@ -178,7 +209,17 @@ export async function projectOrderPositionIdsForOrders(
                       const key = position[args.identityField];
                       const idPzk = typeof key === 'string' ? ids.get(key) : undefined;
                       const { ID_PZK: _untrustedId, ...rest } = position;
-                      return idPzk === undefined ? [rest] : [{ ...rest, ID_PZK: idPzk }];
+                      if (idPzk === undefined) return [rest];
+                      const projected = { ...rest, ID_PZK: idPzk };
+                      if (args.kind !== 'studnie') return [projected];
+                      const row = rows.find(
+                          (candidate) =>
+                              candidate.sourceKey === key && candidate.studnieOrderId === orderId
+                      );
+                      const details = row ? subitems.get(row.idPzk) : undefined;
+                      return [
+                          details ? attachStudniePositionSubitems(projected, details) : projected
+                      ];
                   })
                 : [];
             return [orderId, projected];

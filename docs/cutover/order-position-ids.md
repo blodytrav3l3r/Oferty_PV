@@ -117,3 +117,11 @@ Osobny merge drill obu zestawów cenników spełnił FK i zachował 7 wersji ora
 Na czystej bazie wykonano `studnieOrderBlobRoundtrip` (2/2), a osobno testy API i migracji ID_PZK (3 suite’y, 31/31), JSON guard (42/42), `test:docs`, `version:check` i migracje Prisma. Po testach publiczne tabele zamówień i pozycji były puste; cztery wersje cenników pozostały. Nie zmieniano danych w bazach źródłowych.
 
 Stan: czysta baza jest przygotowana do dalszych testów schematu i aplikacji, lecz bramka parytetu kalkulacji pozostaje **NO-GO**. Źródła i archiwa pozostają nietknięte.
+
+## Relacyjne podpozycje konfiguracji studni (2026-12-03)
+
+W tabelach `studnie_order_position_configs` oraz `studnie_order_position_transitions` zapisujemy elementy `config[]` i `przejscia[]` z zachowaniem kolejności (`ordinal`), wartości oraz rozróżnienia pola pominiętego i jawnego `null`. Tabele podrzędne wskazują wspólne `ID_PZK` i nie otrzymują własnego ID_PZK. Dane te są odtwarzane do dotychczasowego kształtu API; blob zamówienia przechowuje pola studni poza `ID_PZK` i tymi dwiema tablicami. Migracja dodaje FK kaskadowe, klucze złożone `(ID_PZK, ordinal)` i kontrole wariantów typów mieszanych.
+
+Backend waliduje strukturę podpozycji i zapisuje nagłówek, tożsamość pozycji, szczegóły i podpozycje atomowo. PATCH bez `wells` pozostawia pozycje i podpozycje bez zmian; jawne `wells` niebędące tablicą kończy się HTTP 400. Test regresyjny obejmuje zachowanie konfiguracji przy PATCH statusu i odrzucenie `wells: null`.
+
+Weryfikacja etapu: test API round-trip studni i test migracji `orderPositions.test.ts` na izolowanym PostgreSQL 18, `npm run typecheck`, `npm run lint`, `npm run test:architecture-json` (42 testy), `npx prisma validate` i `npm run version:check`. Pełna bramka GO dla migracji danych, wydruków, kalkulacji, AI/ML i wydajności nadal pozostaje otwarta; ten etap nie wykonuje backfillu ani cutoveru.

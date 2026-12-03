@@ -39,6 +39,156 @@
             "reason": "Fixed relational discriminator for well-position detail; PostgreSQL CHECK and composite FK prevent wrong-type details."
         },
         {
+            "model": "studnie_order_positions",
+            "field": "configState",
+            "classification": "current-plain-text",
+            "reason": "Relational state marker distinguishes missing, null, and array config values without JSON storage."
+        },
+        {
+            "model": "studnie_order_positions",
+            "field": "transitionsState",
+            "classification": "current-plain-text",
+            "reason": "Relational state marker distinguishes missing, null, and array transition values without JSON storage."
+        },
+        {
+            "model": "studnie_order_position_configs",
+            "field": "productId",
+            "classification": "current-plain-text",
+            "reason": "Product reference retained as a scalar in a relational configuration subitem."
+        },
+        {
+            "model": "studnie_order_position_configs",
+            "field": "frozenName",
+            "classification": "current-plain-text",
+            "reason": "Frozen display name retained as a scalar in a relational configuration subitem."
+        },
+        {
+            "model": "studnie_order_position_configs",
+            "field": "elementId",
+            "classification": "current-plain-text",
+            "reason": "Configuration element identity retained as a scalar in a relational subitem."
+        },
+        {
+            "model": "studnie_order_position_configs",
+            "field": "fieldPresence",
+            "classification": "current-plain-text",
+            "reason": "Typed metadata records omitted versus explicitly null source properties; it is not serialized JSON."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "productId",
+            "classification": "current-plain-text",
+            "reason": "Product reference retained as a scalar in a relational transition subitem."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "dnText",
+            "classification": "current-plain-text",
+            "reason": "Diameter preserves its original scalar type using a text value and explicit type marker."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "dnType",
+            "classification": "current-plain-text",
+            "reason": "Scalar type marker preserves historical diameter number or string values."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "rzednaWlaczeniaText",
+            "classification": "current-plain-text",
+            "reason": "Mixed-type value's string representation is stored as a scalar, not serialized JSON."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "rzednaWlaczeniaType",
+            "classification": "current-plain-text",
+            "reason": "Scalar type marker preserves historical number or string values."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "angleGonyText",
+            "classification": "current-plain-text",
+            "reason": "Mixed-type value's string representation is stored as a scalar, not serialized JSON."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "angleGonyType",
+            "classification": "current-plain-text",
+            "reason": "Scalar type marker preserves historical number or string values."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "flowType",
+            "classification": "current-plain-text",
+            "reason": "Transition flow type is a scalar domain value."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "frozenName",
+            "classification": "current-plain-text",
+            "reason": "Frozen display name retained as a scalar in a relational transition subitem."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "frozenDrillingName",
+            "classification": "current-plain-text",
+            "reason": "Frozen drilling name retained as a scalar in a relational transition subitem."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "frozenDrillingDnText",
+            "classification": "current-plain-text",
+            "reason": "Mixed-type value's string representation is stored as a scalar, not serialized JSON."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "frozenDrillingDnType",
+            "classification": "current-plain-text",
+            "reason": "Scalar type marker preserves historical number or string values."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "katWlaczeniaText",
+            "classification": "current-plain-text",
+            "reason": "Mixed-type connection angle is stored as a scalar text value."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "katWlaczeniaType",
+            "classification": "current-plain-text",
+            "reason": "Scalar type marker preserves historical number or string values."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "customName",
+            "classification": "current-plain-text",
+            "reason": "Custom transition display name retained as a scalar."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "customTypeId",
+            "classification": "current-plain-text",
+            "reason": "Custom transition type reference retained as a scalar."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "transitionId",
+            "classification": "current-plain-text",
+            "reason": "Transition's source identifier retained as a scalar."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "tempCategory",
+            "classification": "current-plain-text",
+            "reason": "Temporary category label retained as a scalar."
+        },
+        {
+            "model": "studnie_order_position_transitions",
+            "field": "fieldPresence",
+            "classification": "current-plain-text",
+            "reason": "Typed metadata records omitted versus explicitly null source properties; it is not serialized JSON."
+        },
+        {
             "model": "AiModel",
             "field": "weights",
             "classification": "technical-ml-artifact",

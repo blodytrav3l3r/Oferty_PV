@@ -557,9 +557,82 @@ model rury_order_positions {
 }
 
 model studnie_order_positions {
-  idPzk    BigInt          @id @map("ID_PZK")
-  kind     String          @default("studnie") // Plain text: stały discriminator szczegółu studni.
-  position order_positions @relation(fields: [idPzk, kind], references: [idPzk, kind], onDelete: Cascade)
+  idPzk            BigInt                               @id @map("ID_PZK")
+  kind             String                               @default("studnie") // Plain text: stały discriminator szczegółu studni.
+  configState      String                               @default("missing") // Plain text: distinguishes missing, null, and array values.
+  transitionsState String                               @default("missing") // Plain text: distinguishes missing, null, and array values.
+  position         order_positions                      @relation(fields: [idPzk, kind], references: [idPzk, kind], onDelete: Cascade)
+  configItems      studnie_order_position_configs[]
+  transitions      studnie_order_position_transitions[]
+}
+
+model studnie_order_position_configs {
+  idPzk                 BigInt                  @map("ID_PZK")
+  ordinal               Int
+  productId             String? // Plain text: scalar product reference.
+  quantity              Decimal?                @db.Decimal(65, 30)
+  frozenPrice           Decimal?                @db.Decimal(18, 2)
+  frozenPriceBase       Decimal?                @db.Decimal(18, 2)
+  frozenStandalonePrice Decimal?                @db.Decimal(18, 2)
+  frozenName            String? // Plain text: frozen display label.
+  disablePehd           Boolean?
+  disablePreco          Boolean?
+  isPsiaBuda            Boolean?
+  autoAdded             Boolean?
+  height                Decimal?                @db.Decimal(65, 30)
+  addedAt               BigInt?
+  elementId             String? // Plain text: source element identity.
+  fieldPresence         String[]                @default([]) // Plain text: names of present source fields.
+  position              studnie_order_positions @relation(fields: [idPzk], references: [idPzk], onDelete: Cascade)
+
+  @@id([idPzk, ordinal])
+}
+
+model studnie_order_position_transitions {
+  idPzk                 BigInt                  @map("ID_PZK")
+  ordinal               Int
+  productId             String? // Plain text: scalar product reference.
+  dnText                String? // Plain text: scalar diameter value.
+  dnType                String? // Plain text: scalar type marker.
+  rzednaWlaczenia       Decimal?                @db.Decimal(65, 30)
+  rzednaWlaczeniaText   String? // Plain text: scalar value representation.
+  rzednaWlaczeniaType   String? // Plain text: scalar type marker.
+  angle                 Decimal?                @db.Decimal(65, 30)
+  angleExecution        Decimal?                @db.Decimal(65, 30)
+  angleGony             Decimal?                @db.Decimal(65, 30)
+  angleGonyText         String? // Plain text: scalar value representation.
+  angleGonyType         String? // Plain text: scalar type marker.
+  flowType              String? // Plain text: transition flow category.
+  doplata               Decimal?                @db.Decimal(18, 2)
+  frozenPrice           Decimal?                @db.Decimal(18, 2)
+  frozenPriceBase       Decimal?                @db.Decimal(18, 2)
+  frozenName            String? // Plain text: frozen display label.
+  frozenDrillingPrice   Decimal?                @db.Decimal(18, 2)
+  frozenDrillingName    String? // Plain text: frozen drilling label.
+  frozenDrillingDn      Decimal?                @db.Decimal(65, 30)
+  frozenDrillingDnText  String? // Plain text: scalar value representation.
+  frozenDrillingDnType  String? // Plain text: scalar type marker.
+  frozenTransitionPrice Decimal?                @db.Decimal(18, 2)
+  katWlaczeniaText      String? // Plain text: scalar value representation.
+  katWlaczeniaType      String? // Plain text: scalar type marker.
+  isCustom              Boolean?
+  customName            String? // Plain text: custom transition label.
+  customPrice           Decimal?                @db.Decimal(18, 2)
+  customWeight          Decimal?                @db.Decimal(65, 30)
+  customTypeId          String? // Plain text: custom transition type reference.
+  zapasDol              Decimal?                @db.Decimal(65, 30)
+  zapasGora             Decimal?                @db.Decimal(65, 30)
+  zapasDolMin           Decimal?                @db.Decimal(65, 30)
+  zapasGoraMin          Decimal?                @db.Decimal(65, 30)
+  transitionId          String? // Plain text: source transition identity.
+  displayIndex          Int?
+  tempCategory          String? // Plain text: category label.
+  spadekKineta          Decimal?                @db.Decimal(65, 30)
+  spadekMufa            Decimal?                @db.Decimal(65, 30)
+  fieldPresence         String[]                @default([]) // Plain text: names of present source fields.
+  position              studnie_order_positions @relation(fields: [idPzk], references: [idPzk], onDelete: Cascade)
+
+  @@id([idPzk, ordinal])
 }
 
 model production_order_counters {
@@ -867,8 +940,8 @@ model doc_locks {
 }
 
 model users {
-  id                         String  @id
-  username                   String  @unique
+  id                         String           @id
+  username                   String           @unique
   password                   String
   role                       String
   firstName                  String?
@@ -878,11 +951,11 @@ model users {
   symbol                     String?
   subUsers                   String?
   createdAt                  String?
-  orderStartNumber           Int?    @default(1)
-  productionOrderStartNumber Int?    @default(1)
+  orderStartNumber           Int?             @default(1)
+  productionOrderStartNumber Int?             @default(1)
   productionRangeFrom        Int?
   productionRangeTo          Int?
-  totalReward                Float?  @default(0)
+  totalReward                Float?           @default(0)
   subordinateLinks           user_sub_users[]
 
   @@index([role], map: "idx_users_role")
