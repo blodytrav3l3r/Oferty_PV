@@ -85,6 +85,7 @@ async function startServer() {
             ...process.env,
             PORT: '3177',
             DATABASE_URL: dbUrl,
+            ID_PZK_ALLOCATOR_DATABASE_URL: dbUrl,
             DEFAULT_ADMIN_PASSWORD: ADMIN_PASSWORD,
             NODE_ENV: 'development'
         },

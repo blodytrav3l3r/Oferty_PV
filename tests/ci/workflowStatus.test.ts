@@ -17,6 +17,11 @@ const POSTGRES_DOCKER = fs.readFileSync(
     path.join(ROOT, '.github', 'workflows', 'postgres-docker.yml'),
     'utf8'
 );
+const ORDER_WRITING_E2E_HARNESSES = [
+    'draftLoopProof.cjs',
+    'orderTabAutosave.cjs',
+    'qeQuickEditSwitch.cjs'
+].map((filename) => fs.readFileSync(path.join(ROOT, 'tests', 'playwright', filename), 'utf8'));
 
 describe('P1.1 load status semantics', () => {
     it('ci.yml: brak maskujacego LOAD_SKIP=true', () => {
@@ -198,6 +203,17 @@ describe('PostgreSQL test toolchain', () => {
         expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=/);
         expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL=/);
         expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=[^\n]*sok_id_allocator/);
+    });
+
+    it('order-writing E2E harnesses inject the isolated PostgreSQL schema as ID_PZK allocator', () => {
+        for (const harness of ORDER_WRITING_E2E_HARNESSES) {
+            expect(harness).toMatch(/ID_PZK_ALLOCATOR_DATABASE_URL:\s*dbUrl/);
+        }
+
+        const extended = CI.slice(CI.indexOf('    e2e-extended:'));
+        expect(extended).toMatch(
+            /ID_PZK_ALLOCATOR_DATABASE_URL='postgresql:\/\/sok_test:ci-only-sok-test@localhost:5432\/sok_test\?schema=public'/
+        );
     });
 
     it('docker-build provisions PostgreSQL roles without nested shell quoting', () => {
