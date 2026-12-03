@@ -66,6 +66,7 @@ module.exports = class PostgresTestEnvironment extends TestEnvironment {
         await super.setup();
         workerDatabaseUrl ??= initializeWorkerSchema();
         this.global.process.env.DATABASE_URL = await workerDatabaseUrl;
+        this.global.process.env.ID_PZK_ALLOCATOR_DATABASE_URL = await workerDatabaseUrl;
         this.global.process.env.POSTGRES_TEST_URL = process.env.POSTGRES_TEST_URL;
         this.global[registerCleanup] = (disconnect) => this.prismaCleanup.push(disconnect);
     }

@@ -42,6 +42,17 @@ function main() {
         content = readFileSync(ENV_FILE, 'utf8');
     }
 
+    const allocatorKeys = ['ID_PZK_ALLOCATOR_DATABASE_URL', 'ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL'];
+    const missingAllocatorKey = allocatorKeys.find((key) => {
+        const value = content.match(new RegExp(`^${key}=(.*)$`, 'm'))?.[1]?.trim();
+        return !value || /CHANGE_ME|REPLACE_WITH/.test(value);
+    });
+    if (missingAllocatorKey) {
+        console.warn(
+            `[init-env] ${missingAllocatorKey} is not configured. Set both ID_PZK allocator URLs before starting Docker; bootstrap will fail closed.`
+        );
+    }
+
     const match = content.match(/^DEFAULT_ADMIN_PASSWORD=(.*)$/m);
     const current = match ? match[1].trim() : '';
     if (current && current !== DEFAULT_PASSWORD) {

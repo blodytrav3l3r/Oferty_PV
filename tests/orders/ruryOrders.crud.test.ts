@@ -2,6 +2,7 @@ import request from 'supertest';
 import express from 'express';
 import ruryOrdersRouter from '../../src/routes/orders/ruryOrders.crud';
 import prisma from '../../src/prismaClient';
+import { allocateOrderPositionId, IdPzkAllocatorError } from '../../src/services/idPzkAllocator';
 import { getNumberingYear } from '../../src/utils/numberingYear';
 
 const mockUser: any = { id: 'user-id', role: 'user', subUsers: [] };
@@ -24,6 +25,11 @@ jest.mock('../../src/utils/logger', () => ({
         warn: jest.fn(),
         debug: jest.fn()
     }
+}));
+
+jest.mock('../../src/services/idPzkAllocator', () => ({
+    allocateOrderPositionId: jest.fn().mockResolvedValue(123n),
+    IdPzkAllocatorError: class IdPzkAllocatorError extends Error {}
 }));
 
 jest.mock('../../src/prismaClient', () => ({
@@ -112,6 +118,7 @@ beforeEach(() => {
     ]);
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
     mockPositionDelegates();
+    (allocateOrderPositionId as jest.Mock).mockResolvedValue(123n);
 });
 
 describe('Rury Orders CRUD', () => {
@@ -133,6 +140,7 @@ describe('Rury Orders CRUD', () => {
         ]);
         (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
         mockPositionDelegates();
+        (allocateOrderPositionId as jest.Mock).mockResolvedValue(123n);
         app = createApp();
     });
 
@@ -274,11 +282,36 @@ describe('Rury Orders CRUD', () => {
                 .send({ data: [{ id: 'or-uid', offerId: 'off-1', items }] });
 
             expect(res.statusCode).toBe(200);
+            expect(res.body.positionIdsByOrder).toEqual([
+                { id: 'or-uid', positions: [{ key: 'rur-source-uid-1', ID_PZK: 123 }] }
+            ]);
             expect(prisma.orders_rury_rel.create).toHaveBeenCalledWith(
                 expect.objectContaining({
                     data: expect.objectContaining({ data: JSON.stringify({ items }) })
                 })
             );
+        });
+
+        it('fail-closed gdy alokator ID_PZK jest niedostępny', async () => {
+            (allocateOrderPositionId as jest.Mock).mockRejectedValue(
+                new IdPzkAllocatorError('allocator unavailable')
+            );
+
+            const res = await request(app)
+                .put('/api/orders-rury')
+                .set('x-user-id', 'user-id')
+                .send({
+                    data: [
+                        {
+                            id: 'or-no-allocator',
+                            offerId: 'off-1',
+                            items: [{ uid: 'pipe-1', productId: 'product-1' }]
+                        }
+                    ]
+                });
+
+            expect(res.statusCode).toBe(503);
+            expect(res.body.code).toBe('ID_PZK_ALLOCATOR_UNAVAILABLE');
         });
 
         it('aktualizuje istniejące zamówienie właściciela', async () => {

@@ -21,7 +21,8 @@ import { searchAccessScope } from '../../utils/searchAccessScope';
 import {
     jsonTextSql,
     mapProductionOrderRow,
-    normalizedDateTimeSql
+    normalizedDateTimeSql,
+    toSafeNumericPzk
 } from '../../utils/productionSearchUtils';
 import { mapPrismaError } from '../../utils/prismaErrors';
 import { assertDocLockForWrite } from '../../utils/docLocks';
@@ -32,6 +33,7 @@ import {
     withoutProductionPrintNumber
 } from '../../utils/productionNumber';
 import { buildProductionOrderCrossReferences } from '../../utils/productionOrderCrossReferences';
+import { resolveProductionOrderPosition } from '../../services/productionOrderPosition';
 import {
     incrementPrintCount,
     preservePrintCounts,
@@ -61,6 +63,11 @@ type RecycleEntry = SequenceEntry & { hasGlobalClaim: boolean };
 type ClaimDb = Pick<typeof prisma, '$queryRaw' | 'production_global_number_claims'>;
 
 type ExistingProductionNumber = { ownerId: string | null; value: string | null };
+
+function withoutProductionIdentity<T extends Record<string, unknown>>(value: T): T {
+    const { ID_PZK: _idPzk, idPzk: _idPzkCamel, ...rest } = value;
+    return rest as T;
+}
 
 function getProductionNumber(data: string | null, columnValue?: string | null): string | null {
     if (typeof columnValue === 'string' && columnValue.length > 0) return columnValue;
@@ -287,8 +294,9 @@ router.get('/', requireAuth, async (req, res) => {
                 handlerSymbol: string | null;
                 dbSalesOrderNumber: string | null;
                 dbSalesOrderId: string | null;
+                ID_PZK: bigint | null;
             }>
-        >`SELECT production_orders_rel.id, production_orders_rel."userId", production_orders_rel."orderId", production_orders_rel."wellId", production_orders_rel."elementIndex", production_orders_rel."elementKey", production_orders_rel.data, production_orders_rel.version,
+        >`SELECT production_orders_rel.id, production_orders_rel."userId", production_orders_rel."orderId", production_orders_rel."wellId", production_orders_rel."ID_PZK", production_orders_rel."elementIndex", production_orders_rel."elementKey", production_orders_rel.data, production_orders_rel.version,
             ${normalizedDateTimeSql(Prisma.sql`production_orders_rel."createdAt"`)} as "createdAt",
             ${normalizedDateTimeSql(Prisma.sql`production_orders_rel."updatedAt"`)} as "updatedAt",
             u1."firstName" as handlerFirstName, u1."lastName" as handlerLastName, u1.username as handlerUsername, u1.symbol as "handlerSymbol",
@@ -340,9 +348,11 @@ router.get('/index', requireAuth, async (req, res) => {
                 productionOrderNumber: string | null;
                 offerId: string | null;
                 handlerSymbol: string | null;
+                ID_PZK: bigint | null;
             }>
         >`SELECT production_orders_rel.id, production_orders_rel."userId",
             production_orders_rel."orderId", production_orders_rel."wellId",
+            production_orders_rel."ID_PZK",
             production_orders_rel."elementIndex", production_orders_rel."elementKey",
             production_orders_rel.version, production_orders_rel."createdAt", production_orders_rel."updatedAt",
             ${jsonTextSql(Prisma.sql`production_orders_rel.data`, 'status')} as "status",
@@ -360,6 +370,7 @@ router.get('/index', requireAuth, async (req, res) => {
                 userId: r.userId,
                 orderId: r.orderId,
                 wellId: r.wellId,
+                ID_PZK: toSafeNumericPzk(r.ID_PZK),
                 elementIndex: r.elementIndex,
                 elementKey: r.elementKey,
                 version: r.version,
@@ -390,7 +401,7 @@ router.put(
         // batcha PRZED transakcją; ownership sprawdzany W transakcji (TOCTOU).
         // P0-V: saved niesie wersje faktycznie zapisane (po inkrementacji) —
         // API jest źródłem prawdy dla version, frontend merguje do RAM.
-        const saved: Array<{ id: string; version: number }> = [];
+        const saved: Array<{ id: string; version: number; ID_PZK: number | null }> = [];
         try {
             const incoming: ProductionOrdersBatchInput['data'] = req.body.data || [];
             // P0.3: docId przypisane Z GÓRY (1:1 z dotychczasową semantyką —
@@ -417,6 +428,9 @@ router.put(
                         productionNumber: string | null;
                         userId: string | null;
                         version: number | null;
+                        idPzk: bigint | null;
+                        orderId: string | null;
+                        wellId: string | null;
                     }
                 >();
                 if (batchIds.length > 0) {
@@ -427,7 +441,10 @@ router.put(
                             data: true,
                             productionNumber: true,
                             userId: true,
-                            version: true
+                            version: true,
+                            idPzk: true,
+                            orderId: true,
+                            wellId: true
                         }
                     });
                     for (const r of rows) oldById.set(r.id, r);
@@ -441,6 +458,8 @@ router.put(
                         userId: incomingUserId,
                         orderId,
                         wellId,
+                        ID_PZK: _idPzk,
+                        idPzk: _idPzkCamel,
                         elementIndex,
                         elementKey,
                         createdAt,
@@ -449,7 +468,9 @@ router.put(
                         version: clientVersionRaw,
                         ...rawRest
                     } = o;
-                    const rest = withoutProductionPrintNumber(rawRest as Record<string, unknown>);
+                    const rest = withoutProductionIdentity(
+                        withoutProductionPrintNumber(rawRest as Record<string, unknown>)
+                    );
                     const clientVersion =
                         typeof clientVersionRaw === 'number' ? clientVersionRaw : null;
                     // Passthrough Zod = pola spoza schematu są unknown; zawężenie
@@ -487,6 +508,14 @@ router.put(
                         }
                         targetUserId = created.effectiveUserId;
                     }
+
+                    const positionLink = await resolveProductionOrderPosition(tx, {
+                        oldIdPzk: old?.idPzk,
+                        oldOrderId: old?.orderId,
+                        oldWellId: old?.wellId,
+                        orderId,
+                        wellId
+                    });
 
                     const oldNumber = old
                         ? getProductionNumber(old.data, old.productionNumber)
@@ -553,8 +582,9 @@ router.put(
                                 id: docId,
                                 userId: targetUserId,
                                 creatorId: authReq.user?.id,
-                                orderId: orderId || '',
-                                wellId: wellId || '',
+                                orderId: positionLink.orderId,
+                                wellId: positionLink.wellId,
+                                idPzk: positionLink.idPzk,
                                 elementIndex: elementIndex || 0,
                                 elementKey: elementKey || '',
                                 createdAt: createdAtStr || new Date().toISOString(),
@@ -564,13 +594,20 @@ router.put(
                                 version: 1
                             }
                         });
-                        saved.push({ id: docId, version: 1 });
+                        saved.push({
+                            id: docId,
+                            version: 1,
+                            ID_PZK: toSafeNumericPzk(positionLink.idPzk) ?? null
+                        });
                         oldById.set(docId, {
                             id: docId,
                             data: dataStr,
                             productionNumber: prodNum ?? null,
                             userId: targetUserId,
-                            version: 1
+                            version: 1,
+                            idPzk: positionLink.idPzk,
+                            orderId: positionLink.orderId,
+                            wellId: positionLink.wellId
                         });
                     } else {
                         if (clientVersion == null) {
@@ -588,8 +625,9 @@ router.put(
                             data: {
                                 userId: targetUserId,
                                 creatorId: authReq.user?.id,
-                                orderId: orderId || '',
-                                wellId: wellId || '',
+                                orderId: positionLink.orderId,
+                                wellId: positionLink.wellId,
+                                idPzk: positionLink.idPzk,
                                 elementIndex: elementIndex || 0,
                                 elementKey: elementKey || '',
                                 createdAt: createdAtStr || new Date().toISOString(),
@@ -608,13 +646,20 @@ router.put(
                                 serverVersion: old.version ?? 1
                             };
                         }
-                        saved.push({ id: docId, version: clientVersion + 1 });
+                        saved.push({
+                            id: docId,
+                            version: clientVersion + 1,
+                            ID_PZK: toSafeNumericPzk(positionLink.idPzk) ?? null
+                        });
                         oldById.set(docId, {
                             id: docId,
                             data: dataStr,
                             productionNumber: prodNum ?? old.productionNumber,
                             userId: targetUserId,
-                            version: clientVersion + 1
+                            version: clientVersion + 1,
+                            idPzk: positionLink.idPzk,
+                            orderId: positionLink.orderId,
+                            wellId: positionLink.wellId
                         });
                     }
                     if (old && oldNumber && prodNum !== undefined && prodNum !== oldNumber) {
@@ -716,6 +761,7 @@ router.post(
                           .slice(0, 16)
                     : crypto.randomUUID();
             }
+            let savedIdPzk: bigint | null = null;
 
             const {
                 id: _id,
@@ -723,6 +769,8 @@ router.post(
                 userId: incomingUserId,
                 orderId,
                 wellId,
+                ID_PZK: _idPzk,
+                idPzk: _idPzkCamel,
                 elementIndex,
                 elementKey,
                 createdAt: createdAtRaw,
@@ -731,7 +779,9 @@ router.post(
                 version: clientVersionRaw,
                 ...rawRest
             } = o;
-            const rest = withoutProductionPrintNumber(rawRest as Record<string, unknown>);
+            const rest = withoutProductionIdentity(
+                withoutProductionPrintNumber(rawRest as Record<string, unknown>)
+            );
             const clientVersion = typeof clientVersionRaw === 'number' ? clientVersionRaw : null;
             // Błąd #48: update chudym obiektem nadpisywał pełny blob (jak w PUT
             // wyżej) — dataStr dopiero po odczycie starego, z merge.
@@ -747,9 +797,16 @@ router.post(
             await prisma.$transaction(async (tx) => {
                 const old = await tx.production_orders_rel.findUnique({
                     where: { id: docId },
-                    select: { data: true, productionNumber: true, userId: true, version: true }
+                    select: {
+                        data: true,
+                        productionNumber: true,
+                        userId: true,
+                        version: true,
+                        idPzk: true,
+                        orderId: true,
+                        wellId: true
+                    }
                 });
-
                 const reqUser = typeof incomingUserId === 'string' ? incomingUserId : undefined;
                 let targetUserId: string;
                 if (old) {
@@ -771,6 +828,15 @@ router.post(
                     }
                     targetUserId = created.effectiveUserId;
                 }
+
+                const positionLink = await resolveProductionOrderPosition(tx, {
+                    oldIdPzk: old?.idPzk,
+                    oldOrderId: old?.orderId,
+                    oldWellId: old?.wellId,
+                    orderId,
+                    wellId
+                });
+                savedIdPzk = positionLink.idPzk;
 
                 const oldNumber = old ? getProductionNumber(old.data, old.productionNumber) : null;
                 const numberToValidate = prodNum ?? oldNumber;
@@ -828,8 +894,9 @@ router.post(
                             id: docId,
                             userId: targetUserId,
                             creatorId: authReq.user?.id || '',
-                            orderId: orderId || '',
-                            wellId: wellId || '',
+                            orderId: positionLink.orderId,
+                            wellId: positionLink.wellId,
+                            idPzk: positionLink.idPzk,
                             elementIndex: elementIndex || 0,
                             elementKey: elementKey || '',
                             createdAt: createdAt,
@@ -854,8 +921,9 @@ router.post(
                         data: {
                             userId: targetUserId,
                             creatorId: authReq.user?.id || '',
-                            orderId: orderId || '',
-                            wellId: wellId || '',
+                            orderId: positionLink.orderId,
+                            wellId: positionLink.wellId,
+                            idPzk: positionLink.idPzk,
                             elementIndex: elementIndex || 0,
                             elementKey: elementKey || '',
                             updatedAt: updatedAt,
@@ -892,9 +960,10 @@ router.post(
             if (idemKey)
                 await completeIdempotencyKey(idemUser, idemEndpoint, idemKey, 200, {
                     ok: true,
-                    id: docId
+                    id: docId,
+                    ID_PZK: toSafeNumericPzk(savedIdPzk) ?? null
                 });
-            res.json({ ok: true, id: docId });
+            res.json({ ok: true, id: docId, ID_PZK: toSafeNumericPzk(savedIdPzk) ?? null });
         } catch (e: unknown) {
             if ((e as { status?: number }).status === 409) {
                 const conflict = e as { message?: string; code?: string; serverVersion?: number };
@@ -1302,6 +1371,7 @@ router.get('/:id', requireAuth, async (req, res) => {
                 createdAt: order.createdAt,
                 updatedAt: order.updatedAt,
                 ...parsedData,
+                ID_PZK: toSafeNumericPzk((order as typeof order & { idPzk?: bigint | null }).idPzk),
                 siblingCrossReferences,
                 // P0-D: kolumna wygrywa z blobem — baza optimistic lockingu.
                 version: order.version ?? 1,

@@ -115,10 +115,34 @@ async function saveOrdersDataStudnie(data) {
             body
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const savedBody = await res.json().catch(() => ({}));
+        ordersStudnie = mergeSavedWellPositionIds(ordersStudnie, savedBody.positionIdsByOrder);
     } catch (err) {
         logger.error('orderManager', 'Błąd zapisu zamówień studni:', err);
         showToast('Błąd zapisu zamówień', 'error');
     }
+}
+
+function mergeSavedWellPositionIds(orders, savedPositions) {
+    if (!Array.isArray(orders) || !Array.isArray(savedPositions)) return orders;
+    const savedByOrderId = new Map(
+        savedPositions.map((entry) => [
+            entry.id,
+            new Map((entry.positions || []).map((position) => [position.key, position.ID_PZK]))
+        ])
+    );
+    return orders.map((order) => {
+        const idsByWellId = savedByOrderId.get(order.id);
+        if (!idsByWellId || !Array.isArray(order.wells)) return order;
+        return {
+            ...order,
+            wells: order.wells.map((well) => {
+                const id = idsByWellId.get(String(well.id ?? ''));
+                const { ID_PZK: _oldId, ...rest } = well;
+                return id === undefined ? rest : { ...rest, ID_PZK: id };
+            })
+        };
+    });
 }
 
 /* ===== P1 HIGH: ZAPIS POJEDYNCZEGO ZAMÓWIENIA =====
@@ -306,6 +330,14 @@ async function putSingleOrderStudnie(order) {
             (okPutBody && okPutBody.updatedAt) || order.updatedAt,
             okPutBody && typeof okPutBody.version === 'number' ? okPutBody.version : undefined
         );
+        const positions = Array.isArray(okPutBody.positionIdsByOrder)
+            ? okPutBody.positionIdsByOrder.find((entry) => entry.id === order.id)?.positions
+            : undefined;
+        if (Array.isArray(positions)) {
+            const merged = mergeSavedWellPositionIds([order], [{ id: order.id, positions }])[0];
+            order.wells = merged.wells;
+            ordersStudnie = mergeSavedWellPositionIds(ordersStudnie, [{ id: order.id, positions }]);
+        }
         syncOrdersStudnieEntry(order);
         return true;
     } catch (err) {

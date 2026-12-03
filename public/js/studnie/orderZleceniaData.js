@@ -347,6 +347,9 @@ async function _saveProductionChunk(chunk, noRetry) {
             if (!po) continue;
             const ver = entry && typeof entry.version === 'number' ? entry.version : undefined;
             if (ver !== undefined) po.version = ver;
+            if (entry && Object.prototype.hasOwnProperty.call(entry, 'ID_PZK')) {
+                po.ID_PZK = entry.ID_PZK;
+            }
         }
     }
     return rawSaved;

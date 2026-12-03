@@ -41,7 +41,9 @@ jest.mock('../../src/utils/searchCache', () => ({
 }));
 
 jest.mock('../../src/utils/productionSearchUtils', () => ({
-    mapProductionOrderRow: (o: any) => o
+    mapProductionOrderRow: (o: any) => o,
+    toSafeNumericPzk: (value: unknown) =>
+        typeof value === 'bigint' && Number.isSafeInteger(Number(value)) ? Number(value) : undefined
 }));
 
 jest.mock('../../src/prismaClient', () => ({
@@ -56,6 +58,7 @@ jest.mock('../../src/prismaClient', () => ({
             updateMany: jest.fn(),
             deleteMany: jest.fn()
         },
+        order_positions: { findFirst: jest.fn() },
         // P1-A: Idempotency-Key.
         idempotency_keys: {
             create: jest.fn(),
@@ -94,6 +97,7 @@ beforeEach(() => {
     mockUser.subUsers = [];
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
     (prisma as any).users = { findMany: jest.fn().mockResolvedValue([]) };
+    (prisma as any).order_positions.findFirst.mockResolvedValue({ idPzk: 71n });
 });
 
 describe('Production Orders (PZ) routes', () => {
@@ -124,6 +128,41 @@ describe('Production Orders (PZ) routes', () => {
             expect(typeof res.body.id).toBe('string');
             expect(res.body.id.length).toBeGreaterThan(0);
             expect(prisma.production_orders_rel.create).toHaveBeenCalled();
+        });
+
+        it('wyznacza ID_PZK po stronie serwera i nie zapisuje ID z payloadu', async () => {
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma.production_orders_rel.create as jest.Mock).mockResolvedValue({});
+
+            const res = await request(app)
+                .post('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({ id: 'pz-new', orderId: 'o-1', wellId: 'w-1', ID_PZK: 999 });
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.ID_PZK).toBe(71);
+            expect(
+                (prisma.production_orders_rel.create as jest.Mock).mock.calls[0][0].data.idPzk
+            ).toBe(71n);
+            expect(
+                JSON.parse(
+                    (prisma.production_orders_rel.create as jest.Mock).mock.calls[0][0].data.data
+                )
+            ).not.toHaveProperty('ID_PZK');
+        });
+
+        it('odrzuca PZ z orderId, gdy pozycja studni nie ma jednoznacznego dopasowania', async () => {
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma as any).order_positions.findFirst.mockResolvedValue(null);
+
+            const res = await request(app)
+                .post('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({ id: 'pz-unmatched', orderId: 'o-1', wellId: 'w-unknown' });
+
+            expect(res.statusCode).toBe(409);
+            expect(res.body.code).toBe('POSITION_LINK_CONFLICT');
+            expect(prisma.production_orders_rel.create).not.toHaveBeenCalled();
         });
 
         it('odrzuca aktualizację istniejącego PZ bez version', async () => {
@@ -350,6 +389,9 @@ describe('Production Orders (PZ) routes', () => {
                     id: 'pz-1',
                     userId: 'user-id',
                     version: 1,
+                    idPzk: 71n,
+                    orderId: 'o-1',
+                    wellId: 'w-1',
                     data: JSON.stringify({
                         status: 'draft',
                         productionOrderNumber: 'SA/N/00001/26',
@@ -385,6 +427,9 @@ describe('Production Orders (PZ) routes', () => {
             expect(savedData.wellName).toBe('S1');
             expect(savedData.productName).toBe('Dennica DN1000 H=650/500');
             expect(savedData.productId).toBe('DDD-10-065');
+            expect(
+                (prisma.production_orders_rel.updateMany as jest.Mock).mock.calls[0][0].data
+            ).toMatchObject({ idPzk: 71n, orderId: 'o-1', wellId: 'w-1' });
         });
 
         it('P0-V: create zwraca version=1', async () => {
@@ -397,7 +442,7 @@ describe('Production Orders (PZ) routes', () => {
                 .send({ data: [{ wellId: 'w-1', elementIndex: 0, status: 'draft' }] });
 
             expect(res.statusCode).toBe(200);
-            expect(res.body.saved).toEqual([{ id: expect.any(String), version: 1 }]);
+            expect(res.body.saved).toEqual([{ id: expect.any(String), version: 1, ID_PZK: null }]);
         });
 
         it('P0-V: update v6 → sukces z version=7 (echo serwera)', async () => {
@@ -429,7 +474,7 @@ describe('Production Orders (PZ) routes', () => {
                 });
 
             expect(res.statusCode).toBe(200);
-            expect(res.body.saved).toEqual([{ id: 'pz-1', version: 7 }]);
+            expect(res.body.saved).toEqual([{ id: 'pz-1', version: 7, ID_PZK: null }]);
             const savedData = JSON.parse(
                 (prisma.production_orders_rel.updateMany as jest.Mock).mock.calls[0][0].data.data
             );
@@ -461,7 +506,7 @@ describe('Production Orders (PZ) routes', () => {
                 .send({ data: [{ id: 'pz-1', wellId: 'w-1', version: 6, status: 'draft' }] });
 
             expect(res.statusCode).toBe(200);
-            expect(res.body.saved).toEqual([{ id: 'pz-1', version: 7 }]);
+            expect(res.body.saved).toEqual([{ id: 'pz-1', version: 7, ID_PZK: null }]);
             const savedData = JSON.parse(
                 (prisma.production_orders_rel.updateMany as jest.Mock).mock.calls[0][0].data.data
             );
@@ -505,7 +550,7 @@ describe('Production Orders (PZ) routes', () => {
                     data: [{ id: 'pz-1', wellId: 'w-1', version: echoed, status: 'draft' }]
                 });
             expect(second.statusCode).toBe(200);
-            expect(second.body.saved).toEqual([{ id: 'pz-1', version: echoed + 1 }]);
+            expect(second.body.saved).toEqual([{ id: 'pz-1', version: echoed + 1, ID_PZK: null }]);
         });
 
         it('P0-V: zapis ze starą wersją → prawdziwy 409 (ochrona działa)', async () => {
@@ -564,8 +609,13 @@ describe('Production Orders (PZ) routes', () => {
                 userId: 'user-id',
                 orderId: 'o-1',
                 wellId: 'w-1',
+                idPzk: 45n,
                 elementIndex: 0,
-                data: JSON.stringify({ status: 'draft', productionOrderNumber: 'AB/PZ/1/26' })
+                data: JSON.stringify({
+                    status: 'draft',
+                    productionOrderNumber: 'AB/PZ/1/26',
+                    ID_PZK: 999
+                })
             });
             (prisma.production_orders_rel.findMany as jest.Mock).mockResolvedValue([]);
 
@@ -573,6 +623,7 @@ describe('Production Orders (PZ) routes', () => {
             expect(res.statusCode).toBe(200);
             expect(res.body.data.id).toBe('pz-1');
             expect(res.body.data.productionOrderNumber).toBe('AB/PZ/1/26');
+            expect(res.body.data.ID_PZK).toBe(45);
         });
 
         it('zwraca numery powiązanych PZ tylko dla rekordów czytelnych przez użytkownika', async () => {

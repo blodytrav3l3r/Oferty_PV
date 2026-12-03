@@ -33,6 +33,7 @@ import {
     projectOrderPositionIdsForOrders,
     syncOrderPositionIds
 } from '../../services/orderPositionIds';
+import { IdPzkAllocatorError } from '../../services/idPzkAllocator';
 import {
     OrderPositionSubitemError,
     stripRelationalStudnieFields
@@ -221,6 +222,10 @@ router.put(
             // P2: dla single-save zapamiętaj nową wersję do odpowiedzi (serwer SSoT).
             let singleVersion: number | null = null;
             let singleUpdatedAt: string | undefined;
+            const positionIdsByOrder: Array<{
+                id: string;
+                positions: Array<{ key: string; ID_PZK: number }>;
+            }> = [];
             await prisma.$transaction(async (tx) => {
                 for (const o of incoming) {
                     let docId = o.id;
@@ -364,6 +369,16 @@ router.put(
                             });
                         }
                     }
+                    const savedWells = Array.isArray(newData['wells'])
+                        ? (newData['wells'] as Array<Record<string, unknown>>)
+                        : [];
+                    positionIdsByOrder.push({
+                        id: docId,
+                        positions: savedWells.map((well) => ({
+                            key: String(well['id'] ?? ''),
+                            ID_PZK: Number(well['ID_PZK'])
+                        }))
+                    });
                     if (old) {
                         logAudit(
                             'order',
@@ -393,9 +408,14 @@ router.put(
 
             searchCache.invalidateAll();
             if (incoming.length === 1 && singleVersion != null) {
-                res.json({ ok: true, version: singleVersion, updatedAt: singleUpdatedAt });
+                res.json({
+                    ok: true,
+                    version: singleVersion,
+                    updatedAt: singleUpdatedAt,
+                    positionIdsByOrder
+                });
             } else {
-                res.json({ ok: true });
+                res.json({ ok: true, positionIdsByOrder });
             }
         } catch (e: unknown) {
             // P0-C: baseUpdatedAt-throw niesie gotowy serverOrder (przed generyką).
@@ -415,6 +435,11 @@ router.put(
             if (mapPrismaError(res, e)) return;
             if (e instanceof OrderOfferLinkError) {
                 return res.status(e.status).json({ error: e.message, code: e.code });
+            }
+            if (e instanceof IdPzkAllocatorError) {
+                return res
+                    .status(503)
+                    .json({ error: e.message, code: 'ID_PZK_ALLOCATOR_UNAVAILABLE' });
             }
             if (e instanceof OrderPositionIdentityError) {
                 return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });

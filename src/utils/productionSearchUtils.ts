@@ -250,6 +250,7 @@ export function mapProductionOrderRow(row: Record<string, unknown>) {
         creatorName: creatorName || undefined,
         handlerSymbol: handlerSymbol || undefined,
         ...parsedData,
+        ID_PZK: toSafeNumericPzk(row.ID_PZK),
         // P0-D: kolumna wygrywa z blobem — baza optimistic lockingu.
         version: typeof row.version === 'number' ? row.version : 1,
         // Liczniki wydruków: jawny kontrakt, brak pola = 0 (kompatybilność wsteczna).
@@ -274,4 +275,9 @@ export function mapProductionOrderRow(row: Record<string, unknown>) {
         dbSalesOrderNumber: dbSalesOrderNumber || undefined,
         dbSalesOrderId: row.dbSalesOrderId || undefined
     };
+}
+
+export function toSafeNumericPzk(value: unknown): number | undefined {
+    const numeric = typeof value === 'bigint' ? Number(value) : value;
+    return typeof numeric === 'number' && Number.isSafeInteger(numeric) ? numeric : undefined;
 }

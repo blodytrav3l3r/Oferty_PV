@@ -1,5 +1,6 @@
 import { Prisma } from '../prismaClient';
 import crypto from 'crypto';
+import { allocateOrderPositionId } from './idPzkAllocator';
 import {
     attachStudniePositionSubitems,
     loadStudnieSubitems,
@@ -91,16 +92,16 @@ export async function syncOrderPositionIds(
                 data: { ordinal }
             });
         } else {
-            const parent = await tx.order_positions.create({
+            idPzk = await allocateOrderPositionId();
+            await tx.order_positions.create({
                 data: {
+                    idPzk,
                     kind,
                     ...getHeaderWhere(kind, orderId),
                     sourceKey,
                     ordinal
-                },
-                select: { idPzk: true }
+                }
             });
-            idPzk = parent.idPzk;
             if (kind === 'rury') {
                 await tx.rury_order_positions.create({ data: { idPzk } });
             } else {

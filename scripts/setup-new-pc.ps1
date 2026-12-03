@@ -181,6 +181,8 @@ function Get-EnvValue {
 function Initialize-LocalEnvironment {
     param([switch]$FreshPostgresDatabase)
 
+    $script:InitializeIdPzkAllocator = [bool]$FreshPostgresDatabase
+
     $envPath = Join-Path $script:Root '.env'
     $templatePath = Join-Path $script:Root '.env.example'
     $passwordPath = Join-Path $script:Root 'data\install-admin-password.txt'
@@ -217,6 +219,8 @@ function Initialize-LocalEnvironment {
             MIGRATION_DATABASE_URL    = "postgresql://sok_migrator:${migratorPassword}@postgres:5432/sok?schema=public"
             DATABASE_URL              = "postgresql://sok_app:${appPassword}@postgres:5432/sok?schema=public"
             BACKUP_DATABASE_URL       = "postgresql://sok_backup:${backupPassword}@postgres:5432/sok?schema=public"
+            ID_PZK_ALLOCATOR_DATABASE_URL = "postgresql://sok_app:${appPassword}@postgres:5432/sok_id_allocator?schema=public"
+            ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL = "postgresql://sok_bootstrap:${bootstrapPassword}@postgres:5432/postgres?schema=public"
             TRUST_PROXY               = '0'
             COOKIE_SECURE             = 'false'
         }
@@ -238,7 +242,8 @@ function Initialize-LocalEnvironment {
         $required = @(
             'DEFAULT_ADMIN_PASSWORD', 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD',
             'SOK_MIGRATOR_PASSWORD', 'SOK_APP_PASSWORD', 'SOK_BACKUP_PASSWORD',
-            'MIGRATION_DATABASE_URL', 'DATABASE_URL', 'BACKUP_DATABASE_URL', 'TRUST_PROXY', 'COOKIE_SECURE'
+            'MIGRATION_DATABASE_URL', 'DATABASE_URL', 'BACKUP_DATABASE_URL',
+            'ID_PZK_ALLOCATOR_DATABASE_URL', 'ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL', 'TRUST_PROXY', 'COOKIE_SECURE'
         )
         $invalid = @($required | Where-Object {
             $value = Get-EnvValue -Content $content -Name $_
@@ -266,6 +271,8 @@ function Initialize-LocalEnvironment {
                 MIGRATION_DATABASE_URL = "postgresql://sok_migrator:${migratorPassword}@postgres:5432/sok?schema=public"
                 DATABASE_URL           = "postgresql://sok_app:${appPassword}@postgres:5432/sok?schema=public"
                 BACKUP_DATABASE_URL    = "postgresql://sok_backup:${backupPassword}@postgres:5432/sok?schema=public"
+                ID_PZK_ALLOCATOR_DATABASE_URL = "postgresql://sok_app:${appPassword}@postgres:5432/sok_id_allocator?schema=public"
+                ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL = "postgresql://sok_bootstrap:${bootstrapPassword}@postgres:5432/postgres?schema=public"
                 TRUST_PROXY            = '0'
                 COOKIE_SECURE          = 'false'
             }
@@ -343,14 +350,17 @@ function Initialize-LocalEnvironment {
         foreach ($entry in @(
             @{ Name = 'MIGRATION_DATABASE_URL'; User = 'sok_migrator'; Password = 'SOK_MIGRATOR_PASSWORD' },
             @{ Name = 'DATABASE_URL'; User = 'sok_app'; Password = 'SOK_APP_PASSWORD' },
-            @{ Name = 'BACKUP_DATABASE_URL'; User = 'sok_backup'; Password = 'SOK_BACKUP_PASSWORD' }
+            @{ Name = 'BACKUP_DATABASE_URL'; User = 'sok_backup'; Password = 'SOK_BACKUP_PASSWORD' },
+            @{ Name = 'ID_PZK_ALLOCATOR_DATABASE_URL'; User = 'sok_app'; Password = 'SOK_APP_PASSWORD'; Database = 'sok_id_allocator' },
+            @{ Name = 'ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL'; User = 'sok_bootstrap'; Password = 'POSTGRES_PASSWORD'; Database = 'postgres' }
         )) {
             $urlValue = Get-EnvValue -Content $content -Name $entry.Name
             $databaseUrl = $null
+            $expectedDatabase = if ($entry.Database) { $entry.Database } else { $databaseName }
             if (-not [Uri]::TryCreate($urlValue, [UriKind]::Absolute, [ref]$databaseUrl) -or
                 $databaseUrl.Scheme -notin @('postgres', 'postgresql') -or
                 $databaseUrl.Host -ne 'postgres' -or
-                $databaseUrl.AbsolutePath.Trim('/') -ne $databaseName -or
+                $databaseUrl.AbsolutePath.Trim('/') -ne $expectedDatabase -or
                 [Uri]::UnescapeDataString($databaseUrl.UserInfo.Split(':')[0]) -ne $entry.User -or
                 [Uri]::UnescapeDataString($databaseUrl.UserInfo.Split(':', 2)[1]) -ne (Get-EnvValue -Content $content -Name $entry.Password)) {
                 throw ".env $($entry.Name) must target the local Compose database and role $($entry.User). Existing .env was not changed."
@@ -480,6 +490,10 @@ function Invoke-DatabaseSetup {
     $secretCheckOutput | ForEach-Object { Write-Host $_ }
     Repair-UnsafeAdminSecret -CheckOutput ($secretCheckOutput -join [Environment]::NewLine)
 
+    if ($script:InitializeIdPzkAllocator) {
+        $allocatorInitOutput = @(Invoke-Compose -Arguments @('run', '--rm', '--no-deps', 'db-bootstrap', 'initialize-id-pzk'))
+        $allocatorInitOutput | ForEach-Object { Write-Host $_ }
+    }
     $bootstrapOutput = @(Invoke-Compose -Arguments @('run', '--rm', '--no-deps', 'db-bootstrap'))
     $bootstrapOutput | ForEach-Object { Write-Host $_ }
     $bootstrapText = $bootstrapOutput -join [Environment]::NewLine

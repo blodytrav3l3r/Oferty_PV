@@ -96,6 +96,15 @@ assert.match(linuxInstaller, /data\/pricelists\/active-pricelists\.json/);
 assert.doesNotMatch(linuxInstaller, /--artifact|ARTIFACT_PATH|exportuj aktywne cenniki/i);
 assert.match(linuxInstaller, /MIGRATE AND SEED/);
 assert.match(linuxInstaller, /compose run --rm --no-deps db-bootstrap/);
+assert.match(linuxInstaller, /ID_PZK_ALLOCATOR_DATABASE_URL/);
+assert.match(linuxInstaller, /ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL/);
+assert.match(linuxInstaller, /compose run --rm --no-deps db-bootstrap initialize-id-pzk/);
+assert.match(linuxInstaller, /\$volume_exists" == false/);
+assert.ok(
+    linuxInstaller.indexOf('db-bootstrap initialize-id-pzk') <
+        linuxInstaller.indexOf('bootstrap_output="$(compose run --rm --no-deps db-bootstrap'),
+    'fresh Linux setup must initialize the allocator before the normal application bootstrap'
+);
 assert.match(linuxInstaller, /isUnsafeDefaultAdminPassword/);
 assert.match(linuxInstaller, /SOK_ADMIN_SECRET_UNSAFE/);
 assert.match(linuxInstaller, /RESET_ADMIN_PASSWORD_ON_BOOTSTRAP true/);
@@ -128,6 +137,23 @@ assert.doesNotMatch(windowsInstaller, /volume inspect --format/);
 assert.match(windowsInstaller, /param\(\[switch\]\$FreshPostgresDatabase\)/);
 assert.match(windowsInstaller, /-and \$FreshPostgresDatabase\) \{/);
 assert.match(windowsInstaller, /DATABASE_URL\s+= "postgresql:\/\/sok_app:/);
+assert.match(windowsInstaller, /ID_PZK_ALLOCATOR_DATABASE_URL\s*=/);
+assert.match(windowsInstaller, /ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL\s*=/);
+assert.match(
+    windowsInstaller,
+    /\$script:InitializeIdPzkAllocator = \[bool\]\$FreshPostgresDatabase/
+);
+assert.match(
+    windowsInstaller,
+    /if \(\$script:InitializeIdPzkAllocator\) \{\s+\$allocatorInitOutput = @\(Invoke-Compose -Arguments @\('run', '--rm', '--no-deps', 'db-bootstrap', 'initialize-id-pzk'\)\)/
+);
+assert.ok(
+    windowsInstaller.indexOf("'initialize-id-pzk'") <
+        windowsInstaller.indexOf(
+            "$bootstrapOutput = @(Invoke-Compose -Arguments @('run', '--rm', '--no-deps', 'db-bootstrap'))"
+        ),
+    'fresh Windows setup must initialize the allocator before the normal application bootstrap'
+);
 assert.match(
     windowsInstaller,
     /if \(\$volumeExists\) \{\s+Initialize-LocalEnvironment\s+\} else \{\s+Initialize-LocalEnvironment -FreshPostgresDatabase\s+\}/
@@ -183,7 +209,7 @@ assert.match(windowsInstaller, /data\\pricelists\\active-pricelists\.json/);
 assert.doesNotMatch(windowsInstaller, /Path to active-pricelists\.json|export the active lists/i);
 assert.match(dockerIgnore, /^assets\/$/m);
 assert.match(dockerIgnore, new RegExp('^data/price_' + 'defaults\\.json$', 'm'));
-assert.match(windowsInstaller, /'run', '--rm', '--no-deps', 'db-bootstrap'/);
+assert.match(windowsInstaller, /'run', '--rm', '--no-deps', 'db-bootstrap'\)/);
 assert.match(windowsInstaller, /Write-PostgresInstallMarker/);
 assert.match(linuxInstaller, /mv -T -- "\$MARKER_TEMP" "\$INSTALL_MARKER"/);
 assert.match(windowsLauncher, /\.sok-postgres-installed/);

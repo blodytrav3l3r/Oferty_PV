@@ -246,6 +246,21 @@ function runRoleGrants(migrationUrl) {
     });
 }
 
+function verifyOrderPositionAllocator(mainDatabaseUrl, required) {
+    const allocatorUrl = process.env.ID_PZK_ALLOCATOR_DATABASE_URL;
+    const allocatorAdminUrl = process.env.ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL;
+    if (!allocatorUrl || !allocatorAdminUrl) {
+        if (required) throw new Error('ID_PZK allocator URLs are required for live restore');
+        return;
+    }
+    execFileSync(process.execPath, [path.join(__dirname, 'bootstrap-id-pzk-allocator.mjs')], {
+        cwd: path.resolve(__dirname, '..'),
+        env: { ...process.env, DATABASE_URL: mainDatabaseUrl },
+        stdio: 'pipe',
+        timeout: 30_000
+    });
+}
+
 async function main() {
     let options;
     try {
@@ -320,6 +335,7 @@ async function main() {
         const migrationUrl = target.live ? process.env.MIGRATION_DATABASE_URL : target.target;
         runPrisma(['migrate', 'deploy'], migrationUrl);
         if (target.live) runRoleGrants(migrationUrl);
+        verifyOrderPositionAllocator(migrationUrl, target.live);
         console.log('PostgreSQL database restored and migrations checked.');
     } catch {
         console.error(

@@ -4,7 +4,8 @@ set -eu
 export NODE_ENV=production
 BOOTSTRAP_MODE="${1:-bootstrap}"
 
-if [ "$BOOTSTRAP_MODE" != 'bootstrap' ] && [ "$BOOTSTRAP_MODE" != 'migrate-only' ]; then
+if [ "$BOOTSTRAP_MODE" != 'bootstrap' ] && [ "$BOOTSTRAP_MODE" != 'migrate-only' ] && \
+    [ "$BOOTSTRAP_MODE" != 'initialize-id-pzk' ]; then
     echo '[ERROR] Unsupported PostgreSQL bootstrap mode.' >&2
     exit 1
 fi
@@ -26,6 +27,12 @@ try {
 if [ -z "${MIGRATION_DATABASE_URL:-}" ] || \
     { [ "$BOOTSTRAP_MODE" = 'bootstrap' ] && { [ -z "${DATABASE_URL:-}" ] || [ -z "${DEFAULT_ADMIN_PASSWORD:-}" ]; }; }; then
     echo '[ERROR] MIGRATION_DATABASE_URL is required; bootstrap mode also requires DATABASE_URL and DEFAULT_ADMIN_PASSWORD.' >&2
+    exit 1
+fi
+
+if [ -z "${ID_PZK_ALLOCATOR_DATABASE_URL:-}" ] || \
+    [ -z "${ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL:-}" ]; then
+    echo '[ERROR] ID_PZK allocator runtime and admin URLs are required.' >&2
     exit 1
 fi
 
@@ -59,8 +66,20 @@ if ! run_database_command env DATABASE_URL="$MIGRATION_DATABASE_URL" npx prisma 
     exit 1
 fi
 
-if [ "$BOOTSTRAP_MODE" = 'migrate-only' ]; then
-    echo '[INFO] PostgreSQL migrations completed; bootstrap data steps were skipped.'
+echo '[INFO] Checking the independent ID_PZK allocator high-water.'
+allocator_mode=''
+if [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then allocator_mode='--initialize'; fi
+if ! run_database_command env DATABASE_URL="$MIGRATION_DATABASE_URL" node scripts/bootstrap-id-pzk-allocator.mjs $allocator_mode; then
+    echo '[ERROR] ID_PZK allocator is unavailable or behind the restored database.' >&2
+    exit 1
+fi
+
+if [ "$BOOTSTRAP_MODE" = 'migrate-only' ] || [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then
+    if [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then
+        echo '[INFO] Initial ID_PZK allocator provisioning completed.'
+    else
+        echo '[INFO] PostgreSQL migrations and allocator check completed; bootstrap data steps were skipped.'
+    fi
     exit 0
 fi
 

@@ -81,12 +81,19 @@ describe('shared relational order position identity', () => {
                  WHERE schemaname = current_schema() AND sequencename = 'order_positions_ID_PZK_seq'`
             );
             expect(sequence).toEqual([{ max_value: '9007199254740991', cycle: false }]);
+            expect(
+                project.query<{ column_default: string | null }>(
+                    `SELECT column_default FROM information_schema.columns
+                     WHERE table_schema = current_schema()
+                       AND table_name = 'order_positions' AND column_name = 'ID_PZK'`
+                )
+            ).toEqual([{ column_default: null }]);
 
             project.query('INSERT INTO "orders_rury_rel" ("id") VALUES ($1)', ['rury-order-1']);
             const parent = project.query<{ ID_PZK: string }>(
                 `WITH new_position AS (
-                    INSERT INTO "order_positions" ("kind", "ruryOrderId")
-                    VALUES ('rury', 'rury-order-1')
+                    INSERT INTO "order_positions" ("ID_PZK", "kind", "ruryOrderId")
+                    VALUES (nextval('"order_positions_ID_PZK_seq"'), 'rury', 'rury-order-1')
                     RETURNING "ID_PZK"
                  )
                  INSERT INTO "rury_order_positions" ("ID_PZK")
@@ -139,7 +146,7 @@ describe('shared relational order position identity', () => {
                  SELECT "ID_PZK" FROM new_position
                  RETURNING "ID_PZK"`
             )[0];
-            expect(secondPosition.ID_PZK).not.toBe('9001');
+            expect(secondPosition.ID_PZK).toBe('9001');
 
             expect(() =>
                 project.query(
@@ -222,7 +229,7 @@ describe('shared relational order position identity', () => {
                  SELECT "ID_PZK" FROM new_position
                  RETURNING "ID_PZK"`
             )[0];
-            expect(studniePosition.ID_PZK).not.toBe('9002');
+            expect(studniePosition.ID_PZK).toBe('9002');
 
             project.query('DELETE FROM "orders_studnie_rel" WHERE "id" = $1', ['studnie-order-2']);
             expect(
@@ -235,8 +242,8 @@ describe('shared relational order position identity', () => {
             project.query(`SELECT setval('"order_positions_ID_PZK_seq"', 9007199254740991, true)`);
             expect(() =>
                 project.query(
-                    `INSERT INTO "order_positions" ("kind", "studnieOrderId")
-                     VALUES ('studnie', 'studnie-order-1')`
+                    `INSERT INTO "order_positions" ("ID_PZK", "kind", "studnieOrderId")
+                     VALUES (nextval('"order_positions_ID_PZK_seq"'), 'studnie', 'studnie-order-1')`
                 )
             ).toThrow();
         } finally {

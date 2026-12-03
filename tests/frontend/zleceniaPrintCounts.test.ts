@@ -33,6 +33,7 @@ function loadZleceniaRender(
             escapeHtml: escapeHtmlStub,
             escapeJsStr: escapeJsStrStub
         },
+        escapeHtmlAttr: escapeHtmlStub,
         document: docStub,
         lucide: lucideStub,
         console
@@ -44,6 +45,7 @@ function loadZleceniaRender(
 
 interface ZleceniaRenderApi {
     renderPrintCounts(o: Record<string, unknown>): string;
+    renderOrderRow(o: Record<string, unknown>, selectedIds: Set<string>): string;
     updatePrintCells(items: Array<Record<string, unknown>>): void;
 }
 
@@ -92,6 +94,15 @@ describe('frontend vm: zleceniaRender.printCounts', () => {
         expect(html).toContain('0x');
         // data przechodzi przez escapeHtml w title
         expect(html).toContain('&quot;&gt;&lt;img');
+    });
+
+    it('pokazuje ID_PZK pozycji studni przy PZ z zamówienia', () => {
+        const row = render.renderOrderRow(
+            { id: 'pz-1', ID_PZK: 712, elementName: 'Dennica' },
+            new Set()
+        );
+        expect(row).toContain('ID_PZK 712');
+        expect(row).not.toContain('ID_PZK undefined');
     });
 
     it('updatePrintCells: aktualizuje komórkę i woła lucide z wąskim rootem', () => {

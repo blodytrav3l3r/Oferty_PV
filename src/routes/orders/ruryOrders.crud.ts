@@ -37,6 +37,7 @@ import {
     projectOrderPositionIdsForOrders,
     syncOrderPositionIds
 } from '../../services/orderPositionIds';
+import { IdPzkAllocatorError } from '../../services/idPzkAllocator';
 
 const router = express.Router();
 
@@ -219,6 +220,10 @@ router.put(
         const authReq = req as AuthenticatedRequest;
         try {
             const incoming = req.body.data || [];
+            const positionIdsByOrder: Array<{
+                id: string;
+                positions: Array<{ key: string; ID_PZK: number }>;
+            }> = [];
 
             // Pieczątka cennika: z oferty, inaczej aktywny cennik (body ignorujemy).
             const stamps = await loadOrderStamps(
@@ -327,6 +332,16 @@ router.put(
                             });
                         }
                     }
+                    const savedItems = Array.isArray(newData['items'])
+                        ? (newData['items'] as Array<Record<string, unknown>>)
+                        : [];
+                    positionIdsByOrder.push({
+                        id: docId,
+                        positions: savedItems.map((item) => ({
+                            key: String(item['uid'] ?? ''),
+                            ID_PZK: Number(item['ID_PZK'])
+                        }))
+                    });
                     if (old) {
                         logAudit(
                             'order',
@@ -343,13 +358,18 @@ router.put(
             }, HOT_TX_OPTS);
 
             searchCache.invalidateAll();
-            res.json({ ok: true });
+            res.json({ ok: true, positionIdsByOrder });
         } catch (e: unknown) {
             if (mapDocLockConflict(res, e)) return;
             if (mapVersionConflict(res, e)) return;
             if (mapPrismaError(res, e)) return;
             if (e instanceof OrderOfferLinkError) {
                 return res.status(e.status).json({ error: e.message, code: e.code });
+            }
+            if (e instanceof IdPzkAllocatorError) {
+                return res
+                    .status(503)
+                    .json({ error: e.message, code: 'ID_PZK_ALLOCATOR_UNAVAILABLE' });
             }
             if (e instanceof OrderPositionIdentityError) {
                 return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });

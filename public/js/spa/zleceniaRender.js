@@ -234,6 +234,9 @@ const ZleceniaRender = (() => {
             o.elementName ||
             o.productName ||
             (o.elementIndex !== undefined ? 'Element #' + o.elementIndex : '\u2014');
+        const positionId = Number.isSafeInteger(o.ID_PZK)
+            ? '<small class="production-position-id">ID_PZK ' + escHtml(o.ID_PZK) + '</small>'
+            : '';
 
         const isDraft = o.status !== 'accepted' && Boolean(o.id);
         const isChecked = selectedIds.has(o.id);
@@ -300,6 +303,7 @@ const ZleceniaRender = (() => {
             '</td>\n' +
             '<td class="element-cell">' +
             escHtml(elementInfo) +
+            positionId +
             '</td>\n' +
             '<td><span class="person-badge person-handler"><i data-lucide="user" aria-hidden="true"></i> ' +
             escHtml(o.handlerName || '\u2014') +

@@ -49,6 +49,7 @@ router.get('/', requireAuth, async (req, res) => {
                    production_orders_rel."userId",
                    production_orders_rel."orderId",
                    production_orders_rel."wellId",
+                   production_orders_rel."ID_PZK",
                    production_orders_rel."elementIndex",
                    production_orders_rel."elementKey",
                    production_orders_rel.data,

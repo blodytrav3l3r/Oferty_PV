@@ -524,22 +524,23 @@ model orders_rury_rel {
   @@index([pricelistVersionId], map: "idx_ordrury_pricelistversion")
 }
 
-// Wspólna tożsamość pozycji zamówień. Sekwencja PostgreSQL jest ograniczona do
-// zakresu bezpiecznie reprezentowanego przez Number w JavaScript.
+// Wspólna tożsamość pozycji zamówień otrzymywana z niezależnego allocatora PostgreSQL.
 model order_positions {
-  idPzk          BigInt  @id @default(dbgenerated()) @map("ID_PZK")
+  idPzk          BigInt  @id @map("ID_PZK")
   kind           String // Plain text: discriminator ograniczony przez CHECK i FK w PostgreSQL.
   ruryOrderId    String? // Plain text: FK do nagłówka rur; alternatywny FK nagłówka jest NULL.
   studnieOrderId String? // Plain text: FK do nagłówka studni; alternatywny FK nagłówka jest NULL.
   sourceKey      String? // Plain text: stable source key within this order, not a serialized payload.
   ordinal        Int     @default(0)
 
-  ruryOrder      orders_rury_rel?          @relation(fields: [ruryOrderId], references: [id], onDelete: Cascade)
-  studnieOrder   orders_studnie_rel?       @relation(fields: [studnieOrderId], references: [id], onDelete: Cascade)
-  ruryDetails    rury_order_positions[]
-  studnieDetails studnie_order_positions[]
+  ruryOrder        orders_rury_rel?          @relation(fields: [ruryOrderId], references: [id], onDelete: Cascade)
+  studnieOrder     orders_studnie_rel?       @relation(fields: [studnieOrderId], references: [id], onDelete: Cascade)
+  ruryDetails      rury_order_positions[]
+  studnieDetails   studnie_order_positions[]
+  productionOrders production_orders_rel[]   @relation("production_order_position")
 
   @@unique([idPzk, kind], map: "uq_order_positions_id_kind")
+  @@unique([idPzk, studnieOrderId, sourceKey], map: "uq_order_positions_studnie_identity")
   @@unique([ruryOrderId, sourceKey], map: "uq_order_positions_rury_source_key")
   @@unique([studnieOrderId, sourceKey], map: "uq_order_positions_studnie_source_key")
   @@index([ruryOrderId], map: "idx_order_positions_rury_header")
@@ -663,6 +664,7 @@ model production_orders_rel {
   userId           String?
   orderId          String?
   wellId           String?
+  idPzk            BigInt? @map("ID_PZK")
   elementIndex     Int?
   elementKey       String?
   createdAt        String?
@@ -675,6 +677,8 @@ model production_orders_rel {
   // P0-D: licznik optimistic lockingu (UPDATE ... WHERE id+version, 409).
   version          Int     @default(1)
 
+  orderPosition order_positions? @relation("production_order_position", fields: [idPzk, orderId, wellId], references: [idPzk, studnieOrderId, sourceKey], onDelete: Restrict, onUpdate: Restrict, map: "production_orders_rel_ID_PZK_orderId_wellId_fkey")
+
   @@unique([userId, productionNumber], map: "uq_prod_user_number")
   @@index([userId], map: "idx_prod_user")
   @@index([creatorId], map: "idx_prod_creator")
@@ -682,6 +686,7 @@ model production_orders_rel {
   @@index([updatedAt], map: "idx_prod_updated")
   @@index([orderId], map: "idx_prod_order")
   @@index([wellId], map: "idx_prod_well")
+  @@index([idPzk, orderId, wellId], map: "idx_production_orders_rel_position_fk")
   @@index([wellId, elementIndex], map: "idx_prod_well_elem")
   @@index([userId, createdAt, id], map: "idx_prod_user_created_id")
   @@index([userId, updatedAt, id], map: "idx_prod_user_updated_id")

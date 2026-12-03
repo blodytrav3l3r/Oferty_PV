@@ -31,17 +31,19 @@ przed produkcją.
 
 ## 2. Konfiguracja środowiska
 
-| Ustawienie                                                         | Docelowe znaczenie                                 | Zasada bezpieczeństwa                                                                      |
-| ------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                                                     | Rola runtime `sok_app`, tylko wymagane DML         | Secret/env; TLS dla połączeń zdalnych; nigdy nie logować ani commitować.                   |
-| `MIGRATION_DATABASE_URL`                                           | Rola migratora `sok_migrator`, uprawnienia DDL     | Używana wyłącznie w kontrolowanym deploy/import; nie przekazuj do runtime serwera.         |
-| `BACKUP_DATABASE_URL`                                              | Rola backupu `sok_backup`, prawa odczytu           | Secret/env; używana przez backup; nigdy nie logować ani commitować.                        |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`                               | Rola bootstrapowa kontenera PostgreSQL             | Superuser inicjalizacyjny; tylko provisioning, nie używać jako roli runtime aplikacji.     |
-| `SOK_MIGRATOR_PASSWORD`, `SOK_APP_PASSWORD`, `SOK_BACKUP_PASSWORD` | Hasła ról aplikacyjnych                            | Wstrzykiwane wyłącznie do init PostgreSQL/Compose z secret managera albo lokalnego `.env`. |
-| `DEFAULT_ADMIN_PASSWORD`                                           | Sekret startowego administratora pustej instalacji | Wstrzykiwany tylko na czas utworzenia konta; nie zapisuj w obrazie ani pliku przykładowym. |
-| `HOST`, `PORT`                                                     | Adres i port procesu HTTP                          | Domyślnie bind lokalny za reverse proxy; publiczny dostęp przez HTTPS.                     |
-| `TRUST_PROXY`, `PUBLIC_BASE_URL`, `COOKIE_SECURE`                  | Granica reverse proxy i bezpieczne cookie          | Ustaw zgodnie z faktycznym łańcuchem proxy; w produkcji HTTPS i Secure cookies.            |
-| `SENTRY_DSN`                                                       | Endpoint telemetryczny błędów, jeśli używany       | Tylko sekret/env; scrub danych klienta i connection stringów.                              |
+| Ustawienie                                                         | Docelowe znaczenie                                    | Zasada bezpieczeństwa                                                                      |
+| ------------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                     | Rola runtime `sok_app`, tylko wymagane DML            | Secret/env; TLS dla połączeń zdalnych; nigdy nie logować ani commitować.                   |
+| `MIGRATION_DATABASE_URL`                                           | Rola migratora `sok_migrator`, uprawnienia DDL        | Używana wyłącznie w kontrolowanym deploy/import; nie przekazuj do runtime serwera.         |
+| `BACKUP_DATABASE_URL`                                              | Rola backupu `sok_backup`, prawa odczytu              | Secret/env; używana przez backup; nigdy nie logować ani commitować.                        |
+| `ID_PZK_ALLOCATOR_DATABASE_URL`                                    | Rola runtime `sok_app` do osobnej bazy sekwencji      | Oddzielny backup/retencja; brak połączenia blokuje tworzenie pozycji; bez fallbacku.       |
+| `ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL`                              | Rola bootstrap do weryfikacji/provisioningu alokatora | Tylko migrator/operacje; nie przekazywać do procesu aplikacji.                             |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`                               | Rola bootstrapowa kontenera PostgreSQL                | Superuser inicjalizacyjny; tylko provisioning, nie używać jako roli runtime aplikacji.     |
+| `SOK_MIGRATOR_PASSWORD`, `SOK_APP_PASSWORD`, `SOK_BACKUP_PASSWORD` | Hasła ról aplikacyjnych                               | Wstrzykiwane wyłącznie do init PostgreSQL/Compose z secret managera albo lokalnego `.env`. |
+| `DEFAULT_ADMIN_PASSWORD`                                           | Sekret startowego administratora pustej instalacji    | Wstrzykiwany tylko na czas utworzenia konta; nie zapisuj w obrazie ani pliku przykładowym. |
+| `HOST`, `PORT`                                                     | Adres i port procesu HTTP                             | Domyślnie bind lokalny za reverse proxy; publiczny dostęp przez HTTPS.                     |
+| `TRUST_PROXY`, `PUBLIC_BASE_URL`, `COOKIE_SECURE`                  | Granica reverse proxy i bezpieczne cookie             | Ustaw zgodnie z faktycznym łańcuchem proxy; w produkcji HTTPS i Secure cookies.            |
+| `SENTRY_DSN`                                                       | Endpoint telemetryczny błędów, jeśli używany          | Tylko sekret/env; scrub danych klienta i connection stringów.                              |
 
 Aktualny `DATABASE_URL` runtime musi używać jawnego URL PostgreSQL. Nie ma
 fallbacku do innego silnika. Brak, błąd TLS lub brak połączenia blokuje
@@ -55,8 +57,11 @@ nadaje role runtime/backup do istniejących tabel i ustawia default privileges;
 następnie seed/import używa
 `DATABASE_URL` roli `sok_app`. Backup używa `BACKUP_DATABASE_URL`. Zwykły
 Compose wymaga `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, haseł ról
-`SOK_*_PASSWORD` oraz URL-i `DATABASE_URL`, `MIGRATION_DATABASE_URL` i
-`BACKUP_DATABASE_URL`. `SENTRY_DSN` jest opcjonalny; `DEFAULT_ADMIN_PASSWORD`
+`SOK_*_PASSWORD` oraz URL-i `DATABASE_URL`, `MIGRATION_DATABASE_URL`,
+`BACKUP_DATABASE_URL`, `ID_PZK_ALLOCATOR_DATABASE_URL` i
+`ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL`. Alokator `ID_PZK` używa osobnej bazy
+PostgreSQL i własnego cyklu backupu; runtime nie przełącza się na lokalną
+sekwencję, gdy alokator jest niedostępny. `SENTRY_DSN` jest opcjonalny; `DEFAULT_ADMIN_PASSWORD`
 jest wymagane tylko dla jednorazowego serwisu `db-bootstrap` z profilem `ops`.
 Pozostałe ustawienia z wartościami domyślnymi w `docker-compose.yml` nie są
 wymagane do zwykłego startu.
@@ -69,6 +74,16 @@ Po zatwierdzeniu wdrożenia release przebiega w następującej kolejności:
    połączenia/pool limits oraz role runtime, migration i backup.
 2. Utwórz pustą bazę i zweryfikuj endpoint, wersję serwera, TLS oraz uprawnienia
    przez izolowany preflight. Nie używaj produkcyjnych danych w CI.
+   Przy pierwszym provisioningu alokatora (nowa instalacja lub pierwsze
+   kontrolowane przełączenie istniejącej bazy), przy zatrzymanych writerach i
+   po potwierdzeniu bieżącego high-water, wykonaj
+   jednorazowe `docker compose --profile ops run --rm db-bootstrap initialize-id-pzk`.
+   Alokatorowa baza musi jeszcze nie istnieć; skrypt utworzy ją i sekwencję
+   powyżej istniejącego high-water. Rola bootstrapowa potrzebuje `CREATEDB`.
+   Komenda stosuje także migracje głównej bazy.
+   Nie uruchamiaj jej ponownie dla już istniejącego alokatora ani po utracie jego
+   historii; wtedy odzyskaj najnowszą wiarygodną kopię. Zapewnij alokatorowi
+   niezależną kopię/retencję i przećwicz restore tej bazy.
 3. Zatwierdzony release job wykonuje PostgreSQL migration deploy jako osobny,
    jednorazowy krok przed uruchomieniem aplikacji. Compose blokuje start serwera
    na ukończenie migratora; migracje są odtwarzalne od pustej bazy. Po nich

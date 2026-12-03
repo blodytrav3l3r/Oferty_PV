@@ -173,7 +173,7 @@ test.each([
     ['rury', 'RuryTransferJson', '/api/orders-rury'],
     ['studnie', 'StudnieTransferJson', '/api/orders-studnie']
 ])('%s import wysyła istniejący nagłówek i zachowuje klucz pozycji', async (kind, name, url) => {
-    const order = {
+    const order: Record<string, any> = {
         id: 'existing-order',
         type: 'order',
         userId: 'source-user',
@@ -393,3 +393,78 @@ it('does not reassign an order ID that already belongs to another offer', async 
     expect(result.message).toMatch(/Wybierz „Klonuj”/);
     expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+    [
+        'rury',
+        'RuryTransferJson',
+        {
+            items: [
+                { uid: 'pipe-1', ID_PZK: 501, productId: 'R1' },
+                { uid: 'pipe-2', ID_PZK: 502, productId: 'R2' }
+            ]
+        }
+    ],
+    [
+        'studnie',
+        'StudnieTransferJson',
+        {
+            wells: [
+                {
+                    id: 'well-1',
+                    ID_PZK: 601,
+                    config: [{ productId: 'DEN-1', quantity: 1 }],
+                    przejscia: [{ productId: 'TR-1', dn: 200 }]
+                },
+                { id: 'well-2', ID_PZK: 602, config: [], przejscia: [] }
+            ]
+        }
+    ]
+])(
+    '%s order transfer JSON completes an export/import file round trip',
+    async (kind, name, positions) => {
+        const order: Record<string, any> = {
+            id: 'order-1',
+            orderNumber: 'ZK/1',
+            createdAt: '2026-12-03',
+            status: 'accepted',
+            notes: 'zachowaj',
+            ...positions
+        };
+        let filePayload: unknown;
+        const fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+        const transfer = {
+            ...loadJsonOfferTransfer({}, fetch),
+            fetchOrder: jest.fn().mockResolvedValue(order),
+            downloadFile: jest.fn((payload: unknown) => {
+                filePayload = JSON.parse(JSON.stringify(payload));
+            }),
+            readFile: async () => filePayload
+        };
+        const sandbox: any = { window: {}, fetch, JsonOfferTransfer: transfer };
+        const source = fs.readFileSync(
+            path.join(__dirname, '../../public/js/import-export', kind, 'transferJson.js'),
+            'utf8'
+        );
+        vm.runInNewContext(source, sandbox);
+
+        await sandbox.window[name].exportOrder(order.id);
+        const result = await sandbox.window[name].importOrder({});
+
+        expect(result).toEqual({ success: true });
+        const importRequest = fetch.mock.calls.find((call) => call[1]?.method === 'PUT');
+        expect(importRequest[0]).toBe(`/api/orders-${kind}`);
+        const importedOrder = JSON.parse(importRequest[1].body).data[0];
+        expect(importedOrder.id).toBe(order.id);
+        expect(importedOrder.notes).toBe(order.notes);
+        if (kind === 'rury') {
+            expect(importedOrder.items).toEqual(order.items);
+            expect(importedOrder.items.map((item: any) => item.uid)).toEqual(['pipe-1', 'pipe-2']);
+        } else {
+            expect(importedOrder.wells).toEqual(order.wells);
+            expect(importedOrder.wells.map((well: any) => well.id)).toEqual(['well-1', 'well-2']);
+            expect(importedOrder.wells[0].config).toEqual(order.wells[0].config);
+            expect(importedOrder.wells[0].przejscia).toEqual(order.wells[0].przejscia);
+        }
+    }
+);

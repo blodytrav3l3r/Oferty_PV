@@ -130,9 +130,13 @@ describe('P1 HIGH — single-order save + optimistic concurrency', () => {
         mockedPrisma.orders_studnie_rel.findUnique.mockResolvedValue(null);
         const res = await request(createApp())
             .put('/api/orders-studnie')
-            .send({ data: [{ id: 'o-new', wells: [], updatedAt: 't1' }] });
+            .send({ data: [{ id: 'o-new', wells: [{ id: 'well-1' }], updatedAt: 't1' }] });
         expect(res.status).toBe(200);
         expect(res.body).toMatchObject({ ok: true, version: 1, updatedAt: 't1' });
+        expect(res.body.positionIdsByOrder).toEqual([
+            { id: 'o-new', positions: [{ key: 'well-1', ID_PZK: expect.any(Number) }] }
+        ]);
+        expect(Number.isSafeInteger(res.body.positionIdsByOrder[0].positions[0].ID_PZK)).toBe(true);
         expect(mockedPrisma.orders_studnie_rel.create).toHaveBeenCalledTimes(1);
     });
 

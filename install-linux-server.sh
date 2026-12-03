@@ -179,6 +179,8 @@ if [[ ! -e "$env_file" ]]; then
     replace_env_value MIGRATION_DATABASE_URL "postgresql://sok_migrator:${migrator_password}@postgres:5432/sok?schema=public"
     replace_env_value DATABASE_URL "postgresql://sok_app:${app_password}@postgres:5432/sok?schema=public"
     replace_env_value BACKUP_DATABASE_URL "postgresql://sok_backup:${backup_password}@postgres:5432/sok?schema=public"
+    replace_env_value ID_PZK_ALLOCATOR_DATABASE_URL "postgresql://sok_app:${app_password}@postgres:5432/sok_id_allocator?schema=public"
+    replace_env_value ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL "postgresql://sok_bootstrap:${bootstrap_password}@postgres:5432/postgres?schema=public"
     replace_env_value TRUST_PROXY 1
     replace_env_value COOKIE_SECURE true
     chown "$install_owner:$install_group" "$env_file"
@@ -203,7 +205,7 @@ else
     if [[ "$(grep -c '^RESET_ADMIN_PASSWORD_ON_BOOTSTRAP=' "$env_file" || true)" == '0' ]]; then
         replace_env_value RESET_ADMIN_PASSWORD_ON_BOOTSTRAP false
     fi
-    required_keys=(DEFAULT_ADMIN_PASSWORD RESET_ADMIN_PASSWORD_ON_BOOTSTRAP POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD SOK_MIGRATOR_PASSWORD SOK_APP_PASSWORD SOK_BACKUP_PASSWORD MIGRATION_DATABASE_URL DATABASE_URL BACKUP_DATABASE_URL)
+    required_keys=(DEFAULT_ADMIN_PASSWORD RESET_ADMIN_PASSWORD_ON_BOOTSTRAP POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD SOK_MIGRATOR_PASSWORD SOK_APP_PASSWORD SOK_BACKUP_PASSWORD MIGRATION_DATABASE_URL DATABASE_URL BACKUP_DATABASE_URL ID_PZK_ALLOCATOR_DATABASE_URL ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL)
     for key in "${required_keys[@]}"; do
         value="$(read_env_value "$key")"
         [[ -n "$value" && "$value" != *CHANGE_ME* && "$value" != *REPLACE_WITH* ]] || fail ".env zawiera pusty lub przykładowy $key; administrator powinien go skonfigurować."
@@ -221,6 +223,10 @@ else
         expected="postgresql://sok_${role}:$(read_env_value "$password_key")@postgres:5432/$(read_env_value POSTGRES_DB)?schema=public"
         [[ "$(read_env_value "$url_key")" == "$expected" ]] || fail ".env $url_key nie odpowiada roli lub hasłu $role; plik nie został zmieniony."
     done
+    expected_allocator="postgresql://sok_app:$(read_env_value SOK_APP_PASSWORD)@postgres:5432/sok_id_allocator?schema=public"
+    [[ "$(read_env_value ID_PZK_ALLOCATOR_DATABASE_URL)" == "$expected_allocator" ]] || fail '.env ID_PZK_ALLOCATOR_DATABASE_URL nie odpowiada lokalnej roli sok_app; konfigurację pozostawiono bez zmian.'
+    expected_allocator_admin="postgresql://sok_bootstrap:$(read_env_value POSTGRES_PASSWORD)@postgres:5432/postgres?schema=public"
+    [[ "$(read_env_value ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL)" == "$expected_allocator_admin" ]] || fail '.env ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL nie odpowiada roli bootstrap; konfigurację pozostawiono bez zmian.'
     if [[ -f "$password_file" ]]; then
         chmod 0600 "$password_file"
         chown "$install_owner:$install_group" "$password_file"
@@ -262,6 +268,13 @@ if [[ "$secret_check_output" == 'true' ]]; then
     log WARN 'Niebezpieczny sekret początkowy zostanie zastąpiony losowym; istniejące konto admin zostanie obrócone tylko podczas tego bootstrapu.'
 fi
 
+if [[ "$volume_exists" == false ]]; then
+    allocator_init_output="$(compose run --rm --no-deps db-bootstrap initialize-id-pzk 2>&1)" || {
+        printf '%s\n' "$allocator_init_output" >&2
+        fail 'Jednorazowa inicjalizacja alokatora ID_PZK nie powiodła się.'
+    }
+    printf '%s\n' "$allocator_init_output"
+fi
 bootstrap_output="$(compose run --rm --no-deps db-bootstrap 2>&1)" || {
     printf '%s\n' "$bootstrap_output" >&2
     fail 'Bootstrap PostgreSQL nie powiódł się.'

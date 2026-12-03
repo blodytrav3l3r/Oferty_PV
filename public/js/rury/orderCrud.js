@@ -76,6 +76,29 @@ async function saveOrdersDataRury(data) {
             }
             throw new Error(errBody.error || `HTTP ${res.status}`);
         }
+        const savedBody = await res.json().catch(() => ({}));
+        const savedByOrderId = new Map(
+            (Array.isArray(savedBody.positionIdsByOrder) ? savedBody.positionIdsByOrder : []).map(
+                (entry) => [
+                    entry.id,
+                    new Map(entry.positions.map((position) => [position.key, position.ID_PZK]))
+                ]
+            )
+        );
+        if (savedByOrderId.size > 0) {
+            ordersRury = ordersRury.map((order) => {
+                const idsByUid = savedByOrderId.get(order.id);
+                if (!idsByUid || !Array.isArray(order.items)) return order;
+                return {
+                    ...order,
+                    items: order.items.map((item) => {
+                        const id = idsByUid.get(String(item.uid ?? ''));
+                        const { ID_PZK: _oldId, ...rest } = item;
+                        return id === undefined ? rest : { ...rest, ID_PZK: id };
+                    })
+                };
+            });
+        }
         return res;
     } catch (err) {
         logger.error('orderCrud', 'Błąd zapisu zamówień rur:', err);
@@ -330,7 +353,7 @@ async function finalizeOrderFromOffer(offer, kartaBudowyData) {
             if (typeof goToPhase === 'function') {
                 goToPhase(5);
             }
-            updateRuryOrderSummary(orderData);
+            updateRuryOrderSummary(ordersRury.find((order) => order.id === orderId) || orderData);
         }
     } catch (err) {
         logger.error('orderCrud', 'Błąd tworzenia zamówienia:', err);
