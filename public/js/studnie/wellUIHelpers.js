@@ -507,6 +507,12 @@ function _wellBuildCardHtml(w, i, logicalRow, transportVal, stats) {
         logicalRow !== undefined && logicalRow !== null ? ` data-logical-row="${logicalRow}"` : '';
 
     const minH = hasElevations ? 104 : 76;
+    const orderPositionId =
+        typeof orderEditMode !== 'undefined' &&
+        orderEditMode?.order &&
+        Number.isSafeInteger(w.ID_PZK)
+            ? `<span class="well-list-position-id">ID_PZK: ${w.ID_PZK}</span>`
+            : '';
     let html = `<div class="well-list-item${isActive ? ' active' : ''}${isLocked ? ' is-locked' : ''}" data-widx="${i}" data-well-idx="${i}" data-well-id="${wellIdAttr}"${logRowAttr} style="min-height:${minH}px;box-sizing:border-box;${changeStyling}${errorStyling}" data-csp="selectWell" data-csp-args="${escapeHtmlAttr(JSON.stringify([i]))}">
       <div class="well-list-header" style="display:flex; align-items:center; gap:0.4rem; ${hasBadges ? 'margin-bottom:0.2rem;' : ''}">
         <div class="well-list-name" style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; ${errorNameStyle}" title="${escFn(w.name || '').replace(/"/g, '&quot;')}">${escFn(w.name || '')}</div>
@@ -517,6 +523,7 @@ function _wellBuildCardHtml(w, i, logicalRow, transportVal, stats) {
         </div>
       </div>
       ${badgesHtml}
+      ${orderPositionId}
       <div class="well-list-meta">
         <div style="display:flex; gap:0.6rem;">
           <span>Elementy: <strong>${(w.config || []).length}</strong></span>

@@ -88,6 +88,7 @@ window.RuryExternalExportTemplate = {
         let lp = 1;
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
+            const { ID_PZK: _idPzk, ...sourceItem } = item;
             const itemUid = String(item.uid || item.id || 'rury-' + (i + 1));
             const allocation = allocations.find((entry) => String(entry.itemUid) === itemUid);
             const segments =
@@ -120,6 +121,7 @@ window.RuryExternalExportTemplate = {
                     NR_STUDNI: item.pehdType || '',
                     GLEBOKOSC: '',
                     INDEKS_CZESCI: item.productId || '',
+                    ID_PZK: item.ID_PZK ?? '',
                     ILOSC: segment.quantity,
                     CENA_JEDNOSTKOWA: this._roundMoney(
                         this._netUnitPrice(item) + transportCents / 100
@@ -143,7 +145,7 @@ window.RuryExternalExportTemplate = {
                         SEGMENT_JSON: usableSegments ? JSON.stringify(segment) : '',
                         LINE_CENTS: 0,
                         ROW_JSON: JSON.stringify(exportedRow),
-                        SOURCE_ITEM_JSON: JSON.stringify(item)
+                        SOURCE_ITEM_JSON: JSON.stringify(sourceItem)
                     });
                 }
                 if (!usableSegments && allocation && Number(allocation.totalCents) > 0) {
@@ -153,6 +155,7 @@ window.RuryExternalExportTemplate = {
                         NR_STUDNI: 'Transport wliczony w cenę',
                         GLEBOKOSC: '',
                         INDEKS_CZESCI: 'TR-RURY',
+                        ID_PZK: item.ID_PZK ?? '',
                         ILOSC: 1,
                         CENA_JEDNOSTKOWA: Number(allocation.totalCents) / 100,
                         WERSJA: 1,
@@ -173,7 +176,7 @@ window.RuryExternalExportTemplate = {
                         SEGMENT_JSON: '',
                         LINE_CENTS: allocation.totalCents,
                         ROW_JSON: JSON.stringify(adjustmentRow),
-                        SOURCE_ITEM_JSON: JSON.stringify(item)
+                        SOURCE_ITEM_JSON: JSON.stringify(sourceItem)
                     });
                 }
             });
@@ -275,7 +278,12 @@ window.RuryExternalExportTemplate = {
         );
         const rows = exported.rows;
 
-        const wb = await XlsxImportShared.generateExternalXlsx('rury', rows, exported.metadataRows);
+        const wb = await XlsxImportShared.generateExternalXlsx(
+            'rury',
+            rows,
+            exported.metadataRows,
+            ['ID_PZK']
+        );
         const safeNumber =
             typeof window !== 'undefined' &&
             window.ExportFilenames &&

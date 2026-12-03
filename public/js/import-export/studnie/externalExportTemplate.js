@@ -146,6 +146,7 @@ window.StudnieExternalExportTemplate = {
             NR_STUDNI: well.name || '',
             GLEBOKOSC: depth,
             INDEKS_CZESCI: 'TR-STUDNIE',
+            ID_PZK: well.ID_PZK ?? '',
             ILOSC: 1,
             CENA_JEDNOSTKOWA: this._roundMoney(transport),
             WERSJA: 1,
@@ -229,6 +230,7 @@ window.StudnieExternalExportTemplate = {
                     NR_STUDNI: well.name || '',
                     GLEBOKOSC: glebokosc,
                     INDEKS_CZESCI: productId,
+                    ID_PZK: well.ID_PZK ?? '',
                     ILOSC: quantity,
                     // Cena końcowa po rabacie; RABAT pusty (import bierze cenę wprost).
                     CENA_JEDNOSTKOWA: this._roundMoney(cenaJednostkowa),
@@ -419,7 +421,7 @@ window.StudnieExternalExportTemplate = {
             return;
         }
 
-        const wb = await XlsxImportShared.generateExternalXlsx('studnie', rows);
+        const wb = await XlsxImportShared.generateExternalXlsx('studnie', rows, [], ['ID_PZK']);
         const safeNumber =
             typeof window !== 'undefined' &&
             window.ExportFilenames &&

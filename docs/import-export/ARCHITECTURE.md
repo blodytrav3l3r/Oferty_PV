@@ -97,6 +97,8 @@ Kolumny:
 
 Kolumny specyficzne dla studni (`GLEBOKOSC`, `SREDNICA`, `ZAKONCZENIE`, `MAGAZYN`) pozostają puste w eksporcie rur. Kolumna `NR_STUDNI` ma odmienne znaczenie w zależności od modułu: dla studni to nazwa studni (grupowanie komponentów), dla rur to typ PEHD (wkładka polietylenowa).
 
+Eksporty XLSX zamówień dodają opcjonalną kolumnę numeryczną `ID_PZK`. W eksporcie rur numer powtarza się przy wierszach tej samej pozycji, także przy podziale ceny na segmenty; w eksporcie studni powtarza się przy komponentach danej studni. Wiersze transportu globalnego pozostają bez numeru. Eksporty ofert i wymagane kolumny importu zachowują dotychczasowy schemat. `ID_PZK` z XLSX nie jest źródłem tożsamości przy imporcie — backend nadaje lub zachowuje lokalny numer na podstawie pozycji relacyjnej.
+
 ## Format JSON 1:1
 
 ```json

@@ -45,6 +45,19 @@ const writeOrdersLimiter = WRITE_LIMITER;
 const RURY_ORDER_KIND = 'ZK';
 const ORDER_NUMBER_DIGITS = 5;
 
+function serializeOrderDataWithoutPositionIds(data: Record<string, unknown>): string {
+    const items = data.items;
+    if (!Array.isArray(items)) return JSON.stringify(data);
+    return JSON.stringify({
+        ...data,
+        items: items.map((item) => {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+            const { ID_PZK: _idPzk, ...storedItem } = item as Record<string, unknown>;
+            return storedItem;
+        })
+    });
+}
+
 function formatRuryOrderNumber(seq: number, year: number): string {
     return `${RURY_ORDER_KIND}/${String(seq).padStart(ORDER_NUMBER_DIGITS, '0')}/${year}`;
 }
@@ -310,7 +323,7 @@ router.put(
                             newData['items'] = savedItems;
                             await tx.orders_rury_rel.update({
                                 where: { id: docId },
-                                data: { data: JSON.stringify(newData) }
+                                data: { data: serializeOrderDataWithoutPositionIds(newData) }
                             });
                         }
                     }
@@ -491,7 +504,7 @@ router.patch(
                     });
                     await tx.orders_rury_rel.update({
                         where: { id: docId },
-                        data: { data: JSON.stringify(updatedData) }
+                        data: { data: serializeOrderDataWithoutPositionIds(updatedData) }
                     });
                 }
             });

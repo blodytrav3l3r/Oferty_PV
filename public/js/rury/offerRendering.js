@@ -164,6 +164,10 @@ function renderOfferItems() {
             const isLocked = window.orderEditMode ? false : remaining <= 0;
             const isOrdered = remaining <= 0 && orderedUidSet.has(item.uid);
             const uidAttr = escapeHtmlAttr(item.uid);
+            const orderPositionId =
+                window.orderEditMode && Number.isSafeInteger(item.ID_PZK)
+                    ? `<small class="rury-order-position-id">ID_PZK: ${item.ID_PZK}</small>`
+                    : '';
 
             const isEditableLength =
                 cat === 'Rury Jajowe Betonowe' ||
@@ -227,7 +231,7 @@ function renderOfferItems() {
             html += `<tr class="${rowClass}" data-uid="${uidAttr}" ${orderedRowStyle ? `style="${orderedRowStyle}"` : ''}>
           ${checkboxCell}
           <td class="rury-col-num" style="text-align:left">${lp++}</td>
-          <td style="max-width:400px;text-align:left">${pName}${autoTag}${lengthEditor}</td>
+          <td style="max-width:400px;text-align:left">${pName}${autoTag}${lengthEditor}${orderPositionId}</td>
           <td class="rury-col-num text-right"><span class="text-center-block">${fmt(unitPriceWithPehd)}</span>${pehdLabel ? `<span class="text-center-block"><small class="text-warn">Rura ${fmt(baseUnitPrice)} + ${pehdLabel} ${fmt(pehdUnitPrice)}</small></span>` : ''}</td>
           <td class="text-right qty-cell"><span class="text-center-block">${
               hasLength

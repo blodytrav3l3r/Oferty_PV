@@ -227,6 +227,58 @@ test.each([
     expect(payload).not.toHaveProperty('userId');
 });
 
+test.each([
+    ['rury', 'RuryTransferJson', { items: [{ uid: 'pipe-1', ID_PZK: 501, productId: 'R1' }] }],
+    [
+        'studnie',
+        'StudnieTransferJson',
+        {
+            wells: [
+                {
+                    id: 'well-1',
+                    ID_PZK: 502,
+                    config: [{ productId: 'DEN-1', quantity: 1 }],
+                    przejscia: [{ productId: 'TR-1', dn: 200 }]
+                }
+            ]
+        }
+    ]
+])('%s JSON export zachowuje ID_PZK i dane pozycji', async (kind, name, positions) => {
+    const order = { id: 'order-1', orderNumber: 'ZK/1', createdAt: '2026-12-03', ...positions };
+    const downloadFile = jest.fn();
+    const fetch = jest.fn().mockResolvedValue({ ok: true });
+    const jsonOfferTransfer = loadJsonOfferTransfer({}, fetch);
+    const sandbox: any = {
+        window: {},
+        fetch,
+        JsonOfferTransfer: {
+            ...jsonOfferTransfer,
+            fetchOrder: jest.fn().mockResolvedValue(order),
+            downloadFile
+        }
+    };
+    const source = fs.readFileSync(
+        path.join(__dirname, '../../public/js/import-export', kind, 'transferJson.js'),
+        'utf8'
+    );
+    vm.runInNewContext(source, sandbox);
+
+    await sandbox.window[name].exportOrder('order-1');
+
+    expect(downloadFile.mock.calls[0][0].order).toEqual(order);
+    expect(JSON.stringify(downloadFile.mock.calls[0][0])).toContain(
+        `"ID_PZK":${kind === 'rury' ? 501 : 502}`
+    );
+    if (kind === 'studnie') {
+        expect(downloadFile.mock.calls[0][0].order.wells[0].config).toEqual([
+            { productId: 'DEN-1', quantity: 1 }
+        ]);
+        expect(downloadFile.mock.calls[0][0].order.wells[0].przejscia).toEqual([
+            { productId: 'TR-1', dn: 200 }
+        ]);
+    }
+});
+
 it('cloning an offer creates linked orders with new IDs and S.O.K. numbers', async () => {
     const offer = { id: 'source-offer', offer_number: 'OF/1', items: [] };
     const order = {

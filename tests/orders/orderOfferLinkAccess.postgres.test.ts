@@ -221,6 +221,12 @@ describe.each<Domain>(['rury', 'studnie'])('API link ofert — %s — PostgreSQL
             const firstId = created.body.data.items[0].ID_PZK;
             expect(Number.isSafeInteger(firstId)).toBe(true);
             expect(firstId).not.toBe(9001);
+            const createdStored = await prisma.orders_rury_rel.findUniqueOrThrow({
+                where: { id: linkedOrderId },
+                select: { data: true }
+            });
+            const createdStoredData = JSON.parse(String(createdStored.data));
+            expect(createdStoredData.items[0]).not.toHaveProperty('ID_PZK');
 
             const patched = await request(app)
                 .patch(`/api/orders-rury/${linkedOrderId}`)
@@ -231,6 +237,12 @@ describe.each<Domain>(['rury', 'studnie'])('API link ofert — %s — PostgreSQL
             expect(patched.status).toBe(200);
             const afterPatch = await request(app).get(`/api/orders-rury/${linkedOrderId}`);
             expect(afterPatch.body.data.items[0].ID_PZK).toBe(firstId);
+            const patchedStored = await prisma.orders_rury_rel.findUniqueOrThrow({
+                where: { id: linkedOrderId },
+                select: { data: true }
+            });
+            const patchedStoredData = JSON.parse(String(patchedStored.data));
+            expect(patchedStoredData.items[0]).not.toHaveProperty('ID_PZK');
 
             const updated = await request(app)
                 .put('/api/orders-rury')

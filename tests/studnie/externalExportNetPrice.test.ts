@@ -348,9 +348,11 @@ test('eksport zachowuje ułamkowy kurs, gdy cena jednostkowa daje dokładną sum
 test('eksport zamówienia rur zachowuje sumę transportu po podziale groszy', async () => {
     const sandbox = baseSandbox();
     let exportedRows;
+    let additionalColumns;
     sandbox.XlsxImportShared = {
-        generateExternalXlsx: async (_type, rows) => {
+        generateExternalXlsx: async (_type, rows, _metadataRows, columns) => {
             exportedRows = rows;
+            additionalColumns = columns;
             return {};
         }
     };
@@ -365,13 +367,53 @@ test('eksport zamówienia rur zachowuje sumę transportu po podziale groszy', as
         transportCount: 3,
         transportCost: 100,
         transportCostPerTrip: 100 / 3,
-        items: [{ productId: 'R1', quantity: 1, price: 50 }]
+        items: [{ uid: 'pipe-1', ID_PZK: 501, productId: 'R1', quantity: 1, price: 50 }]
     });
     const transport = exportedRows.filter((row) => row.INDEKS_CZESCI === 'TR-RURY');
     expect(transport.map((row) => [row.ILOSC, row.CENA_JEDNOSTKOWA])).toEqual([
         [2, 33.33],
         [1, 33.34]
     ]);
+    expect(exportedRows.find((row) => row.INDEKS_CZESCI === 'R1').ID_PZK).toBe(501);
+    expect(additionalColumns).toEqual(['ID_PZK']);
+});
+
+test('eksport zamówienia studni przypisuje ID_PZK do każdego wiersza jej komponentów', async () => {
+    const sandbox = baseSandbox();
+    let exportedRows;
+    let additionalColumns;
+    sandbox.XlsxImportShared = {
+        generateExternalXlsx: async (_type, rows, _metadataRows, columns) => {
+            exportedRows = rows;
+            additionalColumns = columns;
+            return {};
+        }
+    };
+    sandbox.XLSX = { writeFile: () => {} };
+    vm.runInContext(
+        fs.readFileSync(path.join(JS_IE, 'studnie/externalExportTemplate.js'), 'utf8'),
+        sandbox
+    );
+    await sandbox.window.StudnieExternalExportTemplate.generateAndDownloadOrder({
+        orderNumber: 'ZS1',
+        wells: [
+            {
+                id: 'well-1',
+                ID_PZK: 502,
+                name: 'S1',
+                dn: 1000,
+                rzednaWlazu: 3,
+                rzednaDna: 0,
+                config: [
+                    { productId: 'DEN-1', quantity: 1, frozenPrice: 100 },
+                    { productId: 'KR-1', quantity: 2, frozenPrice: 25 }
+                ]
+            }
+        ]
+    });
+
+    expect(exportedRows.map((row) => row.ID_PZK)).toEqual([502, 502]);
+    expect(additionalColumns).toEqual(['ID_PZK']);
 });
 
 test('eksport studni zaokrągla cenę pozycji handlowo do groszy', () => {

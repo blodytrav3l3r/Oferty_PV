@@ -18,7 +18,7 @@ function loadShared() {
     const sandbox = { window: {} };
     vm.createContext(sandbox);
     vm.runInContext(code, sandbox, { filename: 'xlsxImportShared.js' });
-    return { S: sandbox.window.XlsxImportShared, keys: Object.keys(sandbox.window) };
+    return { S: sandbox.window.XlsxImportShared, keys: Object.keys(sandbox.window), sandbox };
 }
 
 function makeRow(i, num = 'OF/1') {
@@ -68,6 +68,32 @@ describe('xlsxImportShared: naglowki', () => {
             'CENA_JEDNOSTKOWA'
         ]);
         expect(S.validateHeaders([])).toHaveLength(4);
+    });
+
+    test('generator może dodać kolumny operacyjne bez zmiany wspólnego schematu', async () => {
+        const { S, sandbox } = loadShared();
+        const headers = [];
+        const sheets = [];
+        sandbox.ensureXlsx = async () => {};
+        sandbox.XLSX = {
+            utils: {
+                json_to_sheet: (_rows, options) => {
+                    headers.push(options.header);
+                    return {};
+                },
+                book_new: () => ({ SheetNames: [], Workbook: { Sheets: [] } }),
+                book_append_sheet: (_book, sheet, name) => sheets.push(name)
+            }
+        };
+
+        await S.generateExternalXlsx('rury', [{ INDEKS_CZESCI: 'R1', ID_PZK: 27 }], [], [
+            'ID_PZK'
+        ]);
+
+        expect(headers[0]).toContain('ID_PZK');
+        expect(headers[0]).toHaveLength(13);
+        expect(S.REQUIRED_COLS).toHaveLength(12);
+        expect(sheets).toEqual(['Import']);
     });
 
     test('normalizeHeader: trim + UPPER, puste -> ""', () => {

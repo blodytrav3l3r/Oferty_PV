@@ -206,9 +206,10 @@ window.XlsxImportShared = {
             : [];
     },
 
-    async generateExternalXlsx(module, rows, metadataRows = []) {
+    async generateExternalXlsx(module, rows, metadataRows = [], additionalColumns = []) {
         await ensureXlsx();
-        const ws = XLSX.utils.json_to_sheet(rows, { header: this.REQUIRED_COLS });
+        const headers = [...new Set([...this.REQUIRED_COLS, ...additionalColumns])];
+        const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Import');
         if (metadataRows.length) {

@@ -24,6 +24,25 @@ function loadRuryXlsx() {
 }
 
 describe('Rury XLSX transport allocation', () => {
+    test('zewnętrzny XLSX import nie przenosi ID_PZK do nowych pozycji oferty', () => {
+        const sandbox = loadRuryXlsx();
+        const exported = sandbox.RuryExternalExportTemplate._offerRows(
+            {},
+            [{ uid: 'pipe-1', ID_PZK: 9001, productId: 'R1', quantity: 1, unitPrice: 10 }]
+        );
+
+        const imported = sandbox.RuryExternalImport._buildItems(
+            exported.rows.map((row) => ({ ...row, ID_PZK: 9001 })),
+            null
+        );
+
+        expect(imported.errors).toEqual([]);
+        expect(imported.items).toEqual([
+            { productId: 'R1', quantity: 1, discount: 0, unitPrice: 10, price: 10 }
+        ]);
+        expect(imported.items[0]).not.toHaveProperty('ID_PZK');
+    });
+
     test('dzieli widoczne wiersze w groszach i odtwarza logiczną pozycję z UID', () => {
         const sandbox = loadRuryXlsx();
         const offer = {
@@ -45,6 +64,7 @@ describe('Rury XLSX transport allocation', () => {
         };
         const source = {
             uid: 'item-1',
+            ID_PZK: 9001,
             productId: 'ABC-1',
             quantity: 3,
             unitPrice: 10,
@@ -80,7 +100,9 @@ describe('Rury XLSX transport allocation', () => {
                 }
             ]
         });
-        expect(built.items).toEqual([source]);
+        const { ID_PZK: _untrustedId, ...expectedSource } = source;
+        expect(exported.metadataRows[0].SOURCE_ITEM_JSON).not.toContain('ID_PZK');
+        expect(built.items).toEqual([expectedSource]);
         expect(built.transportAllocation).toEqual({
             version: 1,
             items: [

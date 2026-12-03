@@ -11,12 +11,12 @@ const ROOT = path.join(__dirname, '..', '..');
 const readPub = (rel) => fs.readFileSync(path.join(ROOT, 'public', rel), 'utf8');
 
 describe('frontend vm: rury renderOfferItems nie rusza unitPrice edycji', () => {
-    function loadRendering(items, transportCents = 0, transportSegments = []) {
+    function loadRendering(items, transportCents = 0, transportSegments = [], orderMode = false) {
         const ctxDir = path.join(ROOT, 'public/js/rury');
         const tbody = { innerHTML: '' };
         const colgroup = { innerHTML: '' };
         const sandbox = {
-            window: {},
+            window: { orderEditMode: orderMode ? {} : null },
             console,
             document: {
                 getElementById: (id) =>
@@ -94,6 +94,25 @@ describe('frontend vm: rury renderOfferItems nie rusza unitPrice edycji', () => 
         expect(tbody.innerHTML).toContain('9253.61');
         expect(tbody.innerHTML).not.toContain('42.68–42.69');
         expect(tbody.innerHTML).not.toContain('462.68–462.69');
+    });
+
+    test('pokazuje ID_PZK w tabeli zamówienia i ukrywa je w ofercie', () => {
+        const item = {
+            uid: 'pipe-order-id',
+            productId: 'P1',
+            name: 'Rura',
+            unitPrice: 100,
+            quantity: 1,
+            discount: 0,
+            ID_PZK: 501
+        };
+        const order = loadRendering([item], 0, [], true);
+        vm.runInContext('renderOfferItems()', order.sandbox);
+        expect(order.tbody.innerHTML).toContain('ID_PZK: 501');
+
+        const offer = loadRendering([item]);
+        vm.runInContext('renderOfferItems()', offer.sandbox);
+        expect(offer.tbody.innerHTML).not.toContain('ID_PZK: 501');
     });
 });
 

@@ -198,7 +198,17 @@ window.RuryExternalImport = {
             if (mappedItem && mappedItem.sourceItem && mappedItem.itemUid) {
                 if (invalidMetadataUids.has(mappedItem.itemUid)) return;
                 if (!addedMetadataUids.has(mappedItem.itemUid)) {
-                    const sourceItem = Object.assign({}, mappedItem.sourceItem, {
+                    const sourceFields =
+                        mappedItem.sourceItem &&
+                        typeof mappedItem.sourceItem === 'object' &&
+                        !Array.isArray(mappedItem.sourceItem)
+                            ? Object.fromEntries(
+                                  Object.entries(mappedItem.sourceItem).filter(
+                                      ([field]) => field !== 'ID_PZK'
+                                  )
+                              )
+                            : {};
+                    const sourceItem = Object.assign({}, sourceFields, {
                         uid: mappedItem.itemUid
                     });
                     items.push(sourceItem);
