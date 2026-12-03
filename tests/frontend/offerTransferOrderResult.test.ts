@@ -169,6 +169,64 @@ it('rury import preserves every field on offer items, including PEHD pricing', a
     expect(payload.data[0]).not.toHaveProperty('userId');
 });
 
+test.each([
+    ['rury', 'RuryTransferJson', '/api/orders-rury'],
+    ['studnie', 'StudnieTransferJson', '/api/orders-studnie']
+])('%s import wysyła istniejący nagłówek i zachowuje klucz pozycji', async (kind, name, url) => {
+    const order = {
+        id: 'existing-order',
+        type: 'order',
+        userId: 'source-user',
+        ...(kind === 'rury' ? { offerId: 'source-offer' } : { offerStudnieId: 'source-offer' }),
+        status: 'accepted',
+        createdAt: '2026-11-30T12:00:00.000Z',
+        ...(kind === 'rury'
+            ? { items: [{ uid: 'pipe-uid', ID_PZK: 9001, productId: 'pipe-1' }] }
+            : {
+                  wells: [{ id: 'well-id', ID_PZK: 9002, name: 'S1', config: [], przejscia: [] }]
+              })
+    };
+    const fetch = jest
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) });
+    const sandbox: any = {
+        window: {},
+        JsonOfferTransfer: {
+            ...loadJsonOfferTransfer({}, fetch),
+            readFile: async () => ({ order })
+        },
+        fetch
+    };
+    const source = fs.readFileSync(
+        path.join(__dirname, '../../public/js/import-export', kind, 'transferJson.js'),
+        'utf8'
+    );
+    vm.runInNewContext(source, sandbox);
+
+    const result = await sandbox.window[name].importOrder({});
+
+    expect(result).toEqual({ success: true });
+    expect(fetch.mock.calls[0][0]).toBe(url);
+    expect(fetch.mock.calls[0][1].method).toBe('PUT');
+    const payload = JSON.parse(fetch.mock.calls[0][1].body).data[0];
+    expect(payload.id).toBe('existing-order');
+    if (kind === 'rury') {
+        expect(payload.items).toEqual([{ uid: 'pipe-uid', ID_PZK: 9001, productId: 'pipe-1' }]);
+        expect(payload).not.toHaveProperty('wells');
+        expect(payload.offerId).toBe('source-offer');
+        expect(payload).not.toHaveProperty('offerStudnieId');
+    } else {
+        expect(payload.wells).toEqual([
+            { id: 'well-id', ID_PZK: 9002, name: 'S1', config: [], przejscia: [] }
+        ]);
+        expect(payload).not.toHaveProperty('items');
+        expect(payload.offerStudnieId).toBe('source-offer');
+        expect(payload).not.toHaveProperty('offerId');
+    }
+    expect(payload).not.toHaveProperty('userId');
+});
+
 it('cloning an offer creates linked orders with new IDs and S.O.K. numbers', async () => {
     const offer = { id: 'source-offer', offer_number: 'OF/1', items: [] };
     const order = {
@@ -179,7 +237,15 @@ it('cloning an offer creates linked orders with new IDs and S.O.K. numbers', asy
         status: 'accepted',
         createdAt: '2026-11-30T12:00:00.000Z',
         orderNumber: 'ZK/00001/2026',
-        items: [{ productId: 'pipe-1', pehdType: 'PEHD-4MM', pehdCostPerUnit: 200 }]
+        items: [
+            {
+                uid: 'source-item-uid',
+                ID_PZK: 9001,
+                productId: 'pipe-1',
+                pehdType: 'PEHD-4MM',
+                pehdCostPerUnit: 200
+            }
+        ]
     };
     const fetch = jest
         .fn()
@@ -230,7 +296,15 @@ it('cloning an offer creates linked orders with new IDs and S.O.K. numbers', asy
         orderNumber: 'ZK/00002/2026',
         status: 'new',
         offerId: 'cloned-offer',
-        items: [{ productId: 'pipe-1', pehdType: 'PEHD-4MM', pehdCostPerUnit: 200 }]
+        items: [
+            {
+                uid: 'source-item-uid',
+                ID_PZK: 9001,
+                productId: 'pipe-1',
+                pehdType: 'PEHD-4MM',
+                pehdCostPerUnit: 200
+            }
+        ]
     });
     expect(orderPayload.createdAt).not.toBe(order.createdAt);
 });
