@@ -448,6 +448,22 @@ describe('native Windows launcher contract', () => {
         assert.equal(nativeWaits?.length, 2);
     });
 
+    it('stores native PostgreSQL logs under the user profile', () => {
+        const startupScript = fs.readFileSync(startupScriptPath, 'utf8');
+
+        assert.match(
+            startupScript,
+            /Join-Path \$env:LOCALAPPDATA 'SOK\\native-postgres'/
+        );
+        assert.match(
+            startupScript,
+            /New-Item -ItemType Directory -Path \$postgresLogDirectory -Force \| Out-Null/
+        );
+        assert.match(startupScript, /\$postgresLogPath = Join-Path \$postgresLogDirectory/);
+        assert.match(startupScript, /"--log=\$postgresLogPath"/);
+        assert.doesNotMatch(startupScript, /--log=\$\(Join-Path \$nativeRoot 'postgres-host\.log'\)/);
+    });
+
     it('starts and verifies the isolated test database before the development server', () => {
         const startupScript = fs.readFileSync(startupScriptPath, 'utf8');
         const testDatabaseStart = startupScript.indexOf('function Start-TestDatabase');

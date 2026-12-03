@@ -213,10 +213,13 @@ try {
             Remove-Item -LiteralPath $pidFile
         }
 
+        $postgresLogDirectory = Join-Path $env:LOCALAPPDATA 'SOK\native-postgres'
+        New-Item -ItemType Directory -Path $postgresLogDirectory -Force | Out-Null
+        $postgresLogPath = Join-Path $postgresLogDirectory "$(Split-Path -Path $nativeRoot -Leaf)-host.log"
         $startArgs = @(
             'start',
             "--pgdata=$cluster",
-            "--log=$(Join-Path $nativeRoot 'postgres-host.log')",
+            "--log=$postgresLogPath",
             '--options=-h 127.0.0.1 -p 55432',
             '--wait',
             "--timeout=$postgresStartupTimeoutSeconds"
