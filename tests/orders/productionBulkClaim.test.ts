@@ -37,6 +37,7 @@ jest.mock('../../src/utils/searchCache', () => ({
 }));
 
 jest.mock('../../src/utils/productionSearchUtils', () => ({
+    ...jest.requireActual('../../src/utils/productionSearchUtils'),
     mapProductionOrderRow: (o: any) => o
 }));
 
@@ -668,8 +669,8 @@ describe('PUT /production atomowy (P0-C: całość albo nic)', () => {
         const res = await request(app).put('/api/orders-studnie/production').send({ data });
         expect(res.status).toBe(200);
         expect(res.body.saved).toEqual([
-            { id: 'a', version: 1 },
-            { id: 'b', version: 1 }
+            { id: 'a', version: 1, ID_PZK: null },
+            { id: 'b', version: 1, ID_PZK: null }
         ]);
     });
 

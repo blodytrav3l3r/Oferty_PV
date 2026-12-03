@@ -40,6 +40,7 @@ jest.mock('../../src/utils/searchCache', () => ({
 }));
 
 jest.mock('../../src/utils/productionSearchUtils', () => ({
+    ...jest.requireActual('../../src/utils/productionSearchUtils'),
     mapProductionOrderRow: (o: any) => o
 }));
 
@@ -55,6 +56,7 @@ jest.mock('../../src/prismaClient', () => ({
             updateMany: jest.fn(),
             deleteMany: jest.fn()
         },
+        order_positions: { findFirst: jest.fn(async () => ({ idPzk: 123n })) },
         idempotency_keys: {
             create: jest.fn(),
             findUnique: jest.fn(),
@@ -83,6 +85,7 @@ function createApp() {
 
 beforeEach(() => {
     jest.resetAllMocks();
+    (prisma.order_positions.findFirst as jest.Mock).mockResolvedValue({ idPzk: 123n });
     mockUser.id = 'user-id';
     mockUser.role = 'user';
     mockUser.subUsers = [];
@@ -324,6 +327,7 @@ describe('PUT preservePrintCounts (chude obiekty nie zerują liczników)', () =>
         expect(writtenBlob().printCountZlecenia).toBe(7);
 
         jest.resetAllMocks();
+        (prisma.order_positions.findFirst as jest.Mock).mockResolvedValue({ idPzk: 123n });
         (prisma.production_orders_rel.findMany as jest.Mock).mockResolvedValue([
             {
                 id: 'pz-1',
