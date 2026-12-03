@@ -6,25 +6,23 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ## [1.68.0](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.67.0...v1.68.0) (2026-12-03)
 
-
 ### Features
 
-* **orders:** relacyjna tozsamosc pozycji zamowien 6b0cd3c
-* **orders:** zapisz podpozycje studni relacyjnie bbade12
-* **prisma:** dodaj relacyjne powiązania użytkowników 43dd055
-
+- **orders:** relacyjna tozsamosc pozycji zamowien 6b0cd3c
+- **orders:** zapisz podpozycje studni relacyjnie bbade12
+- **prisma:** dodaj relacyjne powiązania użytkowników 43dd055
 
 ### Bug Fixes
 
-* **deploy:** odrzucaj stare markery sqlite 8c81ace
-* **offers:** utrzymaj poprawne wartości cen w eksporcie 8486a75
-* **offers:** zachowaj precyzję transportu w eksporcie 4e85a39
-* **offers:** zaokrąglaj kwoty przy zapisie i eksporcie 8aaa4d0
-* **orders:** zabezpiecz inwentarz backfillu f324bef
-* **studnie:** synchronizuj magazyn w konfiguratorze 7e8a7e1
-* **studnie:** zachowaj id pozycji zamowienia 6535f7c
-* **studnie:** zapewnij unikalne id studni fe449d5
-* **ui:** ujednolicić pola filtrów ai/ml e6bd76c
+- **deploy:** odrzucaj stare markery sqlite 8c81ace
+- **offers:** utrzymaj poprawne wartości cen w eksporcie 8486a75
+- **offers:** zachowaj precyzję transportu w eksporcie 4e85a39
+- **offers:** zaokrąglaj kwoty przy zapisie i eksporcie 8aaa4d0
+- **orders:** zabezpiecz inwentarz backfillu f324bef
+- **studnie:** synchronizuj magazyn w konfiguratorze 7e8a7e1
+- **studnie:** zachowaj id pozycji zamowienia 6535f7c
+- **studnie:** zapewnij unikalne id studni fe449d5
+- **ui:** ujednolicić pola filtrów ai/ml e6bd76c
 
 ## [1.67.0](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.66.1...v1.67.0) (2026-11-29)
 

@@ -107,8 +107,12 @@ beforeEach(() => {
     (prisma.studnie_order_positions.create as jest.Mock).mockResolvedValue({});
     (prisma.studnie_order_position_configs.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
     (prisma.studnie_order_position_configs.createMany as jest.Mock).mockResolvedValue({ count: 0 });
-    (prisma.studnie_order_position_transitions.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
-    (prisma.studnie_order_position_transitions.createMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (prisma.studnie_order_position_transitions.deleteMany as jest.Mock).mockResolvedValue({
+        count: 0
+    });
+    (prisma.studnie_order_position_transitions.createMany as jest.Mock).mockResolvedValue({
+        count: 0
+    });
     // P1.2: wierny domyśl Prisma po resecie (updateMany zawsze zwraca {count}).
     mockedPrisma.orders_studnie_rel.updateMany.mockResolvedValue({ count: 1 });
     (prisma.offers_studnie_rel.findUnique as jest.Mock).mockResolvedValue({

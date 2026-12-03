@@ -86,9 +86,7 @@ describe('xlsxImportShared: naglowki', () => {
             }
         };
 
-        await S.generateExternalXlsx('rury', [{ INDEKS_CZESCI: 'R1', ID_PZK: 27 }], [], [
-            'ID_PZK'
-        ]);
+        await S.generateExternalXlsx('rury', [{ INDEKS_CZESCI: 'R1', ID_PZK: 27 }], [], ['ID_PZK']);
 
         expect(headers[0]).toContain('ID_PZK');
         expect(headers[0]).toHaveLength(13);

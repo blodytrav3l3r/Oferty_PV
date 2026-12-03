@@ -26,10 +26,9 @@ function loadRuryXlsx() {
 describe('Rury XLSX transport allocation', () => {
     test('zewnętrzny XLSX import nie przenosi ID_PZK do nowych pozycji oferty', () => {
         const sandbox = loadRuryXlsx();
-        const exported = sandbox.RuryExternalExportTemplate._offerRows(
-            {},
-            [{ uid: 'pipe-1', ID_PZK: 9001, productId: 'R1', quantity: 1, unitPrice: 10 }]
-        );
+        const exported = sandbox.RuryExternalExportTemplate._offerRows({}, [
+            { uid: 'pipe-1', ID_PZK: 9001, productId: 'R1', quantity: 1, unitPrice: 10 }
+        ]);
 
         const imported = sandbox.RuryExternalImport._buildItems(
             exported.rows.map((row) => ({ ...row, ID_PZK: 9001 })),
