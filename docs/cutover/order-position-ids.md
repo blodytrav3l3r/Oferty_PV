@@ -114,4 +114,6 @@ Utworzono `sok_relational_canonical_test` w lokalnym PostgreSQL 18.7. Wszystkie 
 
 Osobny merge drill obu zestawów cenników spełnił FK i zachował 7 wersji oraz 2 736 pozycji, ale `sok_test` wnosi trzy nowsze `APPROVED` baseline’y. Te stają się ACTIVE po połączeniu i nie zgadzają się z seedami. Dlatego nie używać połączonego scratch DB jako aplikacyjnej bazy docelowej. Zestaw `sok_test` pozostaje zachowany w oryginalnej bazie, niezależnym archiwum i odtworzonej bazie scratch. Oba zestawy nie są scalane do aktywnego katalogu bez decyzji wyznaczonej na podstawie parytetu kalkulacji.
 
-Stan: czysta baza jest przygotowana do dalszych testów schematu i aplikacji, lecz bramka parytetu cenników pozostaje **NO-GO**. Źródła i archiwa pozostają nietknięte.
+Na czystej bazie wykonano `studnieOrderBlobRoundtrip` (2/2), a osobno testy API i migracji ID_PZK (3 suite’y, 31/31), JSON guard (42/42), `test:docs`, `version:check` i migracje Prisma. Po testach publiczne tabele zamówień i pozycji były puste; cztery wersje cenników pozostały. Nie zmieniano danych w bazach źródłowych.
+
+Stan: czysta baza jest przygotowana do dalszych testów schematu i aplikacji, lecz bramka parytetu kalkulacji pozostaje **NO-GO**. Źródła i archiwa pozostają nietknięte.
