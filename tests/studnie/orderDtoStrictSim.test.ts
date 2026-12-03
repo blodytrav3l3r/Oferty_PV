@@ -91,12 +91,13 @@ describe('orderDtoStrictSim — symulacja flipa do .strict()', () => {
         );
     });
 
-    test('type w kontrakcie i NIE flagowane jako leak (anomalia naprawiona)', () => {
+    test('type i ID_PZK są rozpoznane w kontrakcie, nie jako runtime leak', () => {
         const obs = observeStudnieOrderDto({
-            wells: [{ id: 'w1', type: 'standard', config: [], przejscia: [] }]
+            wells: [{ id: 'w1', type: 'standard', ID_PZK: 9001, config: [], przejscia: [] }]
         });
-        // Kontrakt zna 'type', denylist już nie — czysta studnia bez alarmów.
+        // type i ID_PZK są kontraktowe, a nie runtime — brak alarmu.
         expect(ORDER_WELL_DTO_FIELDS).toContain('type');
+        expect(ORDER_WELL_DTO_FIELDS).toContain('ID_PZK');
         expect(obs.unknownKeysTotal).toBe(0);
         expect(obs.runtimeLeaked).not.toContain('type');
     });

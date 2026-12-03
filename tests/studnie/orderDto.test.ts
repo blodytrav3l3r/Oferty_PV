@@ -288,6 +288,15 @@ describe('orderDto — allowlist transportowa (P0.1)', () => {
         );
     });
 
+    test('zachowuje ID_PZK w DTO bez zmiany hasha cenowego', () => {
+        const wellWithId = { ...fullUiWell(), ID_PZK: 7001 };
+        const dtoWithId = dto.toWellOrderDTO(wellWithId);
+        const dtoWithAnotherId = { ...dtoWithId, ID_PZK: 7002 };
+
+        expect(dtoWithId.ID_PZK).toBe(7001);
+        expect(dto.wellConfigHash(dtoWithId)).toBe(dto.wellConfigHash(dtoWithAnotherId));
+    });
+
     test('T7: hash widzi cenę/nazwę custom i nie zależy od kolejności przejść', () => {
         const a = fullUiWell();
         a.przejscia.push({

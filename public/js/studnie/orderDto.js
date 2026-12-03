@@ -87,6 +87,7 @@ const ORDER_PRZEJSCIE_FIELDS = [
  */
 const ORDER_WELL_FIELDS = [
     'id',
+    'ID_PZK',
     'name',
     'numer',
     'dn',

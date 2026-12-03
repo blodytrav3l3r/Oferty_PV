@@ -373,7 +373,13 @@ test('ID_PZK ma jedną pulę dla pozycji rur i studni', async () => {
                     id: ruryOrderId,
                     offerId: ruryOfferId,
                     status: 'new',
-                    items: [{ uid: 'cross-module-source', productId: 'p-1' }]
+                    items: [
+                        {
+                            uid: 'cross-module-source',
+                            ID_PZK: Number.MAX_SAFE_INTEGER,
+                            productId: 'p-1'
+                        }
+                    ]
                 }
             ]
         });
@@ -390,6 +396,7 @@ test('ID_PZK ma jedną pulę dla pozycji rur i studni', async () => {
                     wells: [
                         {
                             id: 'cross-module-source',
+                            ID_PZK: Number.MAX_SAFE_INTEGER - 1,
                             config: [{ productId: 'k-1', quantity: 1 }],
                             przejscia: []
                         }
@@ -409,5 +416,7 @@ test('ID_PZK ma jedną pulę dla pozycji rur i studni', async () => {
     const studniePositionId = studnieGet.body.data.wells[0].ID_PZK;
     expect(Number.isSafeInteger(ruryPositionId)).toBe(true);
     expect(Number.isSafeInteger(studniePositionId)).toBe(true);
+    expect(ruryPositionId).not.toBe(Number.MAX_SAFE_INTEGER);
+    expect(studniePositionId).not.toBe(Number.MAX_SAFE_INTEGER - 1);
     expect(ruryPositionId).not.toBe(studniePositionId);
 });

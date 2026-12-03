@@ -151,6 +151,7 @@ export const ORDER_PRZEJSCIE_DTO_FIELDS = [
 
 export const ORDER_WELL_DTO_FIELDS = [
     'id',
+    'ID_PZK',
     'name',
     'numer',
     'dn',
