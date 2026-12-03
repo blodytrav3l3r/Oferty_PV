@@ -97,7 +97,16 @@ export function verifyPrivateBackupArchive(filePath: string): void {
 export function readBackupMarker(dir: string = backupDir): BackupMarker | null {
     try {
         const parsed: unknown = JSON.parse(fs.readFileSync(getBackupMarkerPath(dir), 'utf8'));
-        if (!parsed || typeof (parsed as BackupMarker).at !== 'string') return null;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        const marker = parsed as Partial<BackupMarker>;
+        if (
+            typeof marker.at !== 'string' ||
+            typeof marker.file !== 'string' ||
+            !/^backup_\d{4}-\d{2}-\d{2}_\d+\.dump$/.test(marker.file) ||
+            marker.verification !== 'ok'
+        ) {
+            return null;
+        }
         return parsed as BackupMarker;
     } catch {
         return null;

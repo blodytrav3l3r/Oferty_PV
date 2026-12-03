@@ -65,4 +65,20 @@ describe('Monitoring świeżości backupu', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+
+    it('odrzuca historyczny marker SQLite jako potwierdzenie backupu PostgreSQL', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sok-backup-marker-'));
+        try {
+            const marker = {
+                ...markerAt('2026-10-24T11:30:00.000Z'),
+                file: 'backup_legacy.sqlite'
+            };
+            fs.writeFileSync(getBackupMarkerPath(dir), JSON.stringify(marker), 'utf8');
+
+            expect(readBackupMarker(dir)).toBeNull();
+            expect(isBackupStale(readBackupMarker(dir), now)).toBe(true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
 });
