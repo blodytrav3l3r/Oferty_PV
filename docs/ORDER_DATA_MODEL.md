@@ -152,6 +152,20 @@ Powyższe allowlisty są zdefiniowane w [`orderDto.js`](../public/js/studnie/ord
 
 Allowlista DTO opisuje aktualny transport, a nie kompletny inwentarz każdej historycznej wersji. Archiwum audit ujawniło dodatkowe pola wymienione powyżej. `przejscia[].tempCategory` jest aktywnym polem biznesowym: służy do określania i walidowania kategorii przejścia, także dla starszych wpisów bez `productId`; należy je zachować relacyjnie jako zapisaną wartość, bez zakładania niepotwierdzonego FK do katalogu. `well.wkladka` pozostaje semantycznie nierozstrzygnięte i nie jest utożsamiane z innymi polami `wkladka`; zachowujemy je jako wyjątek historyczny do dalszej klasyfikacji. Dostępna lokalna kopia PostgreSQL ma tylko jedno historyczne zamówienie studni i nie zawiera rur, więc nie dowodzi kompletności ani zgodności docelowego mapowania. Do czasu pełnego inwentarza nie wolno usuwać ani pomijać nieznanych pól przy migracji.
 
+### Klasyfikacja pól widocznych w lokalnym archiwum
+
+Manifest `docs/plans/2026-12-02-audit-archive-json-inventory.json` obejmuje 226 rekordów archiwum audit i 1 407 znormalizowanych ścieżek; nie zapisuje wartości ani literalnych dynamicznych kluczy. To historyczne źródło rozszerza bieżący testowy wycinek, ale nie jest pełną kopią PostgreSQL ani kompletną populacją zamówień.
+
+| Ścieżki                                                                                                                            | Klasyfikacja i działanie                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wells[*]` biznesowe wymiary, warianty, materiały i wykonanie; `uwagi`, `warehouse`, `wellHeight`                                  | Zachowywane przez DTO; pola biznesowe do relacji. `uwagi` jest widoczne dla użytkownika, a `warehouse`/`wellHeight` wpływają na wejście AI/ML.                                                 |
+| `config[*]` pola produktu, ilości, zamrożonych cen/nazw i `_elemId`; `przejscia[*]` dane wykonania, produktu, cen i `tempCategory` | Podpozycje biznesowe do relacyjnych tabel z ordinalem. `tempCategory` jest aktywną kategorią przejścia, także przy braku `productId`; nie zakładać FK do katalogu bez dalszego dowodu.         |
+| `config[*].isPlaceholder` oraz cache/diagnostyka solvera i UI                                                                      | Potwierdzony stan przejściowy lub wyliczany; nie migrować do biznesowych tabel pozycji. Zachować zachowanie edytora przez odtworzenie z pól domenowych; historię diagnostyczną oceniać osobno. |
+| `wellsExport[*]`, `_xp`, `_xd`, `_xskip`                                                                                           | Projekcja/artefakty eksportu, a nie drugie źródło pozycji. Zachować lub odtwarzać do czasu wykazania parytetu legacy eksportu i wyszukiwania.                                                  |
+| Starsze `_aiScore`, `_mlOnline`, `_modelVersion`, `well.wkladka` oraz zanonimizowane `<dynamic-key>`                               | Nierozstrzygnięte. Zachować jako uzasadnione wyjątki na etapie migracji; nie uznawać za zbędne ani nie mapować na podstawie podobnej nazwy.                                                    |
+
+Wyniki tej klasyfikacji nie zamykają GO: pełna historia wymaga zweryfikowanego dumpa PostgreSQL 18, inwentaryzacji wszystkich tabel/pól i zera ścieżek nierozstrzygniętych przed przełączeniem.
+
 ## Identyfikatory i ich ograniczenia
 
 | Element              | Pole / przykład                      | Co można zakładać                                                                                                                                |
