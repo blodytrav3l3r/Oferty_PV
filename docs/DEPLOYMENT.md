@@ -115,20 +115,32 @@ Na przygotowanym hoście Linux aktualizację wydania uruchamia jedna komenda z
 repozytorium i skonfigurowanym `.env`:
 
 ```bash
-npm run deploy -- docker v1.68.0
+npm run deploy -- docker v1.68.1
 ```
 
-Skrypt wymaga czystego checkoutu oraz taga wydania dostępnego na `origin`. Sam
-wykonuje kontrolę konfiguracji, uruchamia PostgreSQL, tworzy i sprawdza backup,
-pobiera tag, buduje obraz, zatrzymuje aplikację, uruchamia wyłącznie
-`db-migrate`, startuje aplikację i sprawdza readiness, aktywny cennik oraz PDF.
-Ścieżka aktualizacji nie uruchamia `db-bootstrap` i nie importuje pakietu
-cenników do istniejącej bazy.
+`v1.68.1` jest najnowszym opublikowanym wydaniem na 2026-12-03; przed
+wdrożeniem kolejnego sprawdź [GitHub Releases](https://github.com/blodytrav3l3r/Oferty_PV/releases).
+Skrypt wymaga czystego checkoutu, działającej usługi `app`, skonfigurowanego
+`.env` oraz taga wydania dostępnego na `origin`. `--dry-run` wyświetla kolejność
+kroków bez wykonania deployu. Właściwa komenda automatycznie sprawdza
+konfigurację, PostgreSQL, wykonuje i weryfikuje backup głównej bazy, pobiera tag,
+buduje obraz, zatrzymuje aplikację, uruchamia wyłącznie `db-migrate`, startuje
+aplikację i sprawdza readiness, aktywny cennik oraz PDF. Nie uruchamia
+`db-bootstrap` ani nie importuje pakietu cenników do istniejącej bazy.
+Lekki check PDF jest obowiązkowy; render testowy z logowaniem admina jest
+pomijany, jeżeli proces nie ma `SOK_ADMIN_PASSWORD` lub `DEFAULT_ADMIN_PASSWORD`.
+
+Standardowy backup deployu nie obejmuje oddzielnej bazy alokatora `ID_PZK`.
+Przed wdrożeniem na serwerze z pozycjami zamówień potwierdź niezależny backup,
+retencję i restore drill alokatora według
+[`docs/cutover/order-position-ids.md`](cutover/order-position-ids.md). Bez
+wiarygodnego high-water po odtworzeniu nie można zagwarantować, że usunięte lub
+wycofane numery `ID_PZK` nie zostaną użyte ponownie.
 
 Jeśli migracja nie powiedzie się, aplikacja pozostaje zatrzymana. Jeśli kontrola
-po starcie zawiedzie, skrypt ją zatrzyma; nie odtwarza automatycznie bazy, bo
-mogłoby to usunąć zapisy powstałe po wdrożeniu. Recovery wymaga sprawdzenia stanu
-migracji i zatwierdzonej procedury dla konkretnej bazy.
+po starcie zawiedzie, skrypt zatrzyma aplikację; nie odtworzy automatycznie
+backupu, bo mogłoby to usunąć zapisy wykonane po wdrożeniu. Recovery wymaga
+sprawdzenia stanu migracji oraz uzgodnionej procedury dla tej bazy.
 
 Ta komenda automatyzuje kroki na hoście po ręcznym uruchomieniu. Automatyczny
 trigger z CI wymaga skonfigurowania konkretnego hosta/runnera i sekretów dla tego

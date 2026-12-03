@@ -46,7 +46,7 @@ To wykonuje:
       `"version"`/`"dbVersion"` w `docs/API.md`; pomija `docs/AUDIT.md`
       oraz katalogi historii (`plans`, `audits`, `adr`, `baseline`, `examples`)
     - `scripts/auto-bat-version.mjs` — aktualizuje wersję w skryptach `.bat`
-      (lista w `scripts/bat-files.mjs`, 14 plików)
+      (lista w `scripts/bat-files.mjs`, 15 plików)
 
     Hook kończy się `git add -u`. Bez tego etapu commit `--commit-all` obejmował
     tylko `bumpFiles` + `CHANGELOG.md`, a pliki propagacji zostawały w worktree już
@@ -61,7 +61,7 @@ To wykonuje:
 2. `package.json` / `package-lock.json` → `version`
 3. `CHANGELOG.md` (nagłówki)
 4. `public/*.html` + `public/templates/*.html` → `?v=X.Y.Z`
-5. `*.bat` (lista w `scripts/bat-files.mjs`, 14 plików) → `APP_VERSION`
+5. `*.bat` (lista w `scripts/bat-files.mjs`, 15 plików) → `APP_VERSION`
 6. `README.md` + aktywne `docs/*.md` → `**Wersja:**` / `**Wersja projektu:**` / `**Wersja dokumentacji:**` / `**Wersja aplikacji:**` / `> Wersja:`; `docs/AUDIT.md` i katalogi audytów zachowują checkpointy
 7. `docs/API.md` przykłady JSON → `"version"` / `"dbVersion"`
 

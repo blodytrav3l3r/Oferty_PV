@@ -1,35 +1,50 @@
 # Aktualizacja wdrożenia S.O.K.
 
 **Wersja:** 1.68.1<br>
-**Status:** PostgreSQL 18 jest jedynym backendem S.O.K. **Historyczny wynik:**
-wydanie 1.56.4 przeszło lokalne bramki i testy PG18; rollout produkcyjny wymaga zatwierdzonego GO,
-backup/restore planu dla konkretnego środowiska oraz odrębnej walidacji instalacji
-Linux.
+**Status:** PostgreSQL 18 jest jedynym backendem S.O.K. Najnowsze opublikowane
+wydanie na 2026-12-03 to `v1.68.1`. Historyczny wynik walidacji wydania 1.56.4
+nie jest dowodem dla bieżącego release ani dla konkretnego hosta. Wdrożenie
+produkcyjne wymaga zatwierdzenia, planu backup/restore dla środowiska oraz
+walidacji serwera Linux.
 
 Ten dokument zastępuje dawną procedurę opartą o lokalny plik bazy. Kanoniczna
 instrukcja wdrożeń i bramek migracji znajduje się w
 [docs/DEPLOYMENT.md](DEPLOYMENT.md). Nie stosuj zachowanych historycznych
 komend deployu i rollbacku opartych o kopiowanie lokalnego pliku ani `db push`.
 
-## Docelowa ścieżka aktualizacji
+## Aktualizacja istniejącego hosta Linux + Docker
 
-Po zatwierdzeniu konkretnego wdrożenia:
+Do zwykłej aktualizacji używaj kanonicznego skryptu wdrożeniowego, nie ręcznego
+zestawu poleceń migracyjnych:
 
-1. Zweryfikuj branch, commit i status repozytorium. Uruchom bramki wymagane dla
-   zmiany zgodnie z `AGENTS.md` oraz sprawdź zielone CI na dokładnym commicie.
-   `npm run validate` jest wymagane dla zmiany wysokiego ryzyka/wydania i przed
-   bezpośrednim pushem na `main`; pełny formatter nie jest krokiem każdej aktualizacji.
-2. Wykonaj PostgreSQL backup (`npm run backup`), sprawdź checksum i przeprowadź
-   restore drill na izolowanym celu.
-3. Wdróż aplikację, zastosuj wyłącznie wersjonowane migracje przez
-   `npx prisma migrate deploy`, wykonaj smoke test i sprawdź monitoring backupu.
-4. Wykonaj produkcyjny cutover wyłącznie po osobnym GO. Przy przejściu ze starej
-   bazy zachowuj tylko aktywne cenniki według
-   [docs/cutover/active-pricelists.md](cutover/active-pricelists.md).
+```bash
+cd /ścieżka/do/Oferty_PV
+git status --short --branch   # musi być czysto
+docker compose ps              # sprawdź działające app i postgres
+npm run deploy -- docker v1.68.1 --dry-run
+npm run deploy -- docker v1.68.1
+```
 
-Nie odtwarzaj pełnej starej bazy i nie importuj historii ofert, użytkowników,
-sesji, zamówień ani cenników archiwalnych. Nie uruchamiaj migracji/seedu na
-produkcyjnej bazie bez odrębnego upoważnienia.
+Wersja `v1.68.1` jest bieżącym przykładem na 2026-12-03; przed aktualizacją
+sprawdź najnowszy zatwierdzony tag w
+[GitHub Releases](https://github.com/blodytrav3l3r/Oferty_PV/releases). Wymagane
+są `.env`, Git, Node.js 22.13+, npm, Docker Engine/Compose i czysty checkout.
+Skrypt sam zapisuje i weryfikuje backup głównej bazy, pobiera wskazany tag,
+buduje obraz, stosuje oczekujące migracje Prisma i uruchamia kontener z kontrolą
+gotowości, cenników i PDF. Nie importuje ponownie cenników do istniejącej bazy.
+
+Backup automatyczny nie obejmuje oddzielnego alokatora `ID_PZK`. Przed
+produkcyjnym wdrożeniem zweryfikuj jego niezależny backup i restore drill zgodnie
+z [runbookiem ID_PZK](cutover/order-position-ids.md). Szczegóły kolejności,
+warunków przerwania i ograniczeń rollbacku opisuje
+[kanoniczny runbook](DEPLOYMENT.md).
+
+Nie używaj instalatora wznowieniowego jako zwykłego aktualizatora. Nie
+przywracaj starego backupu nad nowszymi zapisami; po nieudanym smoke skrypt
+zatrzymuje aplikację, a decyzja o restore wymaga sprawdzenia danych i osobnej
+procedury odzyskiwania. Aktualizacja wydania nie wykonuje cutoveru ze starej
+bazy, importu historii ani ponownego importu aktywnych cenników; zmiana
+środowiska lub źródła danych wymaga osobnego planu i zgody.
 
 ## Diagnostyka
 

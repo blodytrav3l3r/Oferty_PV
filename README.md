@@ -259,7 +259,7 @@ Procedury produkcyjnej nie uruchamiaj bez odrębnego GO na cutover. Lokalna wali
 
 ### Aktualizacja istniejącej instalacji
 
-Aplikacja używa jednej kanonicznej historii migracji PostgreSQL. Aktualizację wykonuj przez zweryfikowany backup PostgreSQL, `npm ci`, kontrolowany bootstrap/migracje i smoke test. Nie używaj `prisma db push`, nie kopiuj plików bazy i nie stosuj narzędzi legacy do istniejącej bazy. Szczegóły opisuje [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Aplikacja używa wersjonowanych migracji PostgreSQL. Dla istniejącego hosta Linux + Docker używaj opisanej poniżej komendy `npm run deploy`; nie uruchamiaj w tym celu instalatora ani ręcznego `prisma db push`. Pozostałe targety i warunki wdrożenia opisuje [kanoniczny runbook](docs/DEPLOYMENT.md).
 
 ## Konfiguracja (.env)
 
@@ -359,11 +359,11 @@ npm run deploy:check                                               # smoke check
 
 ### Linux + Docker — aktualizacja serwera
 
-Wdrożenie wykonuj w oknie serwisowym z zatwierdzonego tagu release, np.
-`v1.64.23`. Na serwerze musi być checkout repozytorium z zachowanym `.env`,
-Git, Docker Engine/Compose oraz Node.js 22.13+ i npm. Hostowy skrypt deploy
-wykonuje backup, `npm ci`, build i kontrole; instalator Linux nie instaluje
-Node.js.
+Wdrożenie wykonuj w oknie serwisowym z zatwierdzonego tagu release. Najnowsze
+opublikowane wydanie na 2026-12-03 to [`v1.68.1`](https://github.com/blodytrav3l3r/Oferty_PV/releases/tag/v1.68.1); przed kolejną aktualizacją sprawdź stronę GitHub Releases. Serwer musi mieć
+checkout repozytorium z zachowanym `.env`, Git, Docker Engine/Compose, Node.js
+22.13+ i npm. Usługi aplikacji oraz PostgreSQL powinny działać przed startem
+procedury, ponieważ backup jest wykonywany z działającego kontenera `app`.
 
 Samo `git pull` aktualizuje wyłącznie pliki w checkoutcie. Nie przebudowuje
 obrazu ani nie odtwarza kontenera, więc aplikacja może nadal serwować starą
@@ -375,16 +375,16 @@ przebudowuje obraz z metadanymi wersji i commita, a następnie odtwarza usługę
 # Połącz się przez SSH i przejdź do katalogu repozytorium na serwerze.
 cd /ścieżka/do/Oferty_PV
 
-# Sprawdź wymagane narzędzia, działające usługi i lokalne zmiany.
+# Sprawdź wymagane narzędzia, działające usługi i czystość checkoutu.
 node --version
 npm --version
 docker compose version
 docker compose ps
-git status --short
+git status --short --branch
 
-# Najpierw obejrzyj plan, potem wdrażaj dokładny, zatwierdzony tag release.
-node scripts/deploy.mjs docker vX.Y.Z --dry-run
-node scripts/deploy.mjs docker vX.Y.Z
+# Najpierw obejrzyj plan, potem podstaw dokładny, zatwierdzony tag release.
+npm run deploy -- docker v1.68.1 --dry-run
+npm run deploy -- docker v1.68.1
 
 # Potwierdź gotowość i numer wdrożonej wersji.
 docker compose ps
@@ -393,19 +393,25 @@ curl -fsS http://127.0.0.1:3000/api/version
 git rev-parse --short HEAD
 ```
 
-Zastąp `vX.Y.Z` numerem wydania faktycznie opublikowanym w GitHub Releases.
-W katalogu repozytorium nie może być niezacommitowanych zmian — skrypt przerwie
-wdrożenie, jeśli checkout jest brudny. Automatycznie wykonuje backup, pobiera i
-przełącza repozytorium na wskazany tag, instaluje zależności, buduje aplikację i
-obraz `app`, uruchamia bootstrap bazy, odtwarza kontener oraz sprawdza readiness,
-wersję i dostępność PDF. Pełny render testowy PDF uruchomi się, jeśli ustawisz
-`SOK_ADMIN_PASSWORD` w środowisku wdrożenia. Podczas budowy skrypt zapisuje SHA
-commita w metadanych obrazu, dzięki czemu numer commita jest dostępny w nagłówku
-aplikacji; zalogowany administrator sprawdzi pełne dane w `/api/admin/system-info`.
+Przed wykonaniem zastąp tag w obu komendach wersją zatwierdzoną do wdrożenia.
+Checkout musi być czysty; aktualizator przerwie pracę, jeśli znajdzie lokalne
+zmiany. Dla Docker wykonuje kontrolę konfiguracji, backup i kontrolę checksum
+głównej bazy, pobiera tag, buduje obraz aplikacji z metadanymi wersji i commita,
+zatrzymuje aplikację, uruchamia wyłącznie `db-migrate`, startuje aplikację i
+sprawdza readiness, aktywny cennik oraz PDF. Nie uruchamia `db-bootstrap`, nie
+wykonuje `npm ci` na hoście ani nie importuje pakietu cenników do istniejącej
+bazy. Lekki check PDF jest zawsze wykonywany; render testowy z autoryzacją jest
+jawnie pomijany, jeżeli proces nie ma hasła administratora.
+
+Backup wbudowany w deploy obejmuje główną bazę S.O.K., ale nie oddzielną bazę
+sekwencji `ID_PZK`. Przed wdrożeniem produkcyjnym potwierdź jej niezależny backup,
+retencję i sprawdzoną procedurę odtworzenia zgodnie z
+[runbookiem ID_PZK](docs/cutover/order-position-ids.md). Bez tego nie ma
+potwierdzonej ochrony najwyższego wydanego numeru.
 
 Jeśli host nie używa adresu `http://127.0.0.1:3000`, ustaw `APP_URL` na lokalny
 adres i port opublikowany przez Compose przed uruchomieniem wdrożenia, np.
-`APP_URL=http://127.0.0.1:3100 node scripts/deploy.mjs docker vX.Y.Z`.
+`APP_URL=http://127.0.0.1:3100 npm run deploy -- docker v1.68.1`.
 Nie wykonuj `docker compose down -v` ani nie usuwaj wolumenów — wolumen
 `sok_postgres-data` zawiera bazę. Czysta instalacja Linux na Ubuntu/Debian nie
 została jeszcze potwierdzona end-to-end; przed produkcją sprawdź proces na
