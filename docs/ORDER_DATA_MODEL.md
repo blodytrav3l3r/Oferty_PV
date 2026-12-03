@@ -44,6 +44,43 @@ Trasy wymagają uwierzytelnienia. Listy pobiera `GET /api/orders-rury` lub `GET 
 
 PostgreSQL przydziela `ID_PZK` z sekwencji `BIGINT NO CYCLE`, ograniczonej do `9007199254740991` (`Number.MAX_SAFE_INTEGER`). API zwraca bezpieczną liczbę JavaScript. Wartość dostarczona przez klienta lub import jest ignorowana. Pełny historyczny backfill, biznesowe kolumny szczegółów i tabele dla `config[]`/`przejscia[]` nie są jeszcze wdrożone.
 
+### ERD bieżącego pilotażu
+
+```mermaid
+erDiagram
+  orders_rury_rel ||--o{ order_positions : zawiera
+  orders_studnie_rel ||--o{ order_positions : zawiera
+  order_positions ||--o| rury_order_positions : szczegol_rur
+  order_positions ||--o| studnie_order_positions : szczegol_studni
+
+  orders_rury_rel {
+    TEXT id PK
+    TEXT data
+  }
+  orders_studnie_rel {
+    TEXT id PK
+    TEXT data
+  }
+  order_positions {
+    BIGINT ID_PZK PK
+    TEXT kind
+    TEXT ruryOrderId FK
+    TEXT studnieOrderId FK
+    TEXT sourceKey
+    INTEGER ordinal
+  }
+  rury_order_positions {
+    BIGINT ID_PZK PK
+    TEXT kind
+  }
+  studnie_order_positions {
+    BIGINT ID_PZK PK
+    TEXT kind
+  }
+```
+
+Diagram przedstawia schemat wdrożony w lokalnym kodzie. CHECK, złożone FK i odroczony constraint trigger wymagają jednego szczegółu odpowiadającego `kind`; dokładnie jeden z dwóch szczegółów musi istnieć po `COMMIT`. Diagram nie przedstawia jeszcze przyszłych kolumn szczegółów biznesowych ani relacyjnych tabel potomnych `config[]`/`przejscia[]`, których mapowanie czeka na kompletny inwentarz.
+
 Tabela [`production_orders_rel`](../prisma/schema.prisma#L548) jest odrębnym typem dokumentu produkcyjnego. Ma własny `id` oraz pola łączące `orderId`, `wellId`, `elementIndex` i `elementKey`; nie przechowuje podpozycji zamówienia w miejsce `items[]` lub `wells[].config[]`.
 
 ## Zamówienie rur
@@ -104,13 +141,16 @@ Główne pola obiektu tworzonego przy złożeniu zamówienia:
 | Elementy i materiały studni     | `wkladkaDennica`, `wkladkaNadbudowa`, `wkladkaZwienczenie`, `wkladkaOsadnikPreco`, `wkladkaOsadnikH`, `kineta`, `spocznik`, `spocznikH`, `dennicaMaterial`, `material`, `nadbudowa`, `uszczelka`                                                                                 |
 | Wykonanie i parametry           | `klasaBetonu`, `klasaNosnosci_korpus`, `klasaNosnosci_zwienczenie`, `stopnie`, `doplata`, `malowanieW`, `malowanieWewCena`, `malowanieZ`, `malowanieZewCena`, `powlokaNameW`, `powlokaNameZ`, `agresjaChemiczna`, `agresjaMrozowa`                                               |
 | Ceny i zachowanie konfiguratora | `frozenPrecoSuma`, `frozenTransportCost`, `precoFullHeight`, `pehdDiscount`, `autoSelect`, `autoLocked`, `configSource`                                                                                                                                                          |
+| Pola historyczne                | `uwagi`, `warehouse`, `wellHeight`, `wkladka`                                                                                                                                                                                                                                    |
 | Zagnieżdżone podpozycje         | `config[]`, `przejscia[]`                                                                                                                                                                                                                                                        |
 
-Każdy zachowany element `config[]` opisuje komponent/produkt konfiguracji i ma pola z allowlisty: `productId`, `quantity`, `frozenPrice`, `frozenPriceBase`, `frozenStandalonePrice`, `frozenName`, `disablePehd`, `disablePreco`, `isPsiaBuda`, `_elemId`. Puste elementy bez `productId` są pomijane; brak `quantity` jest zamieniany na `1`.
+Każdy zachowany element `config[]` opisuje komponent/produkt konfiguracji i ma pola z allowlisty: `productId`, `quantity`, `frozenPrice`, `frozenPriceBase`, `frozenStandalonePrice`, `frozenName`, `disablePehd`, `disablePreco`, `isPsiaBuda`, `autoAdded`, `height`, `_addedAt`, `_elemId`. Puste elementy bez `productId` są pomijane; brak `quantity` jest zamieniany na `1`. `isPlaceholder` (chwilowy stan przeciągania) i `_xp` (cache) pozostają poza transportem.
 
-Każdy zachowany element `przejscia[]` opisuje przejście rurowe albo własne i może mieć pola: `productId`, `dn`, `rzednaWlaczenia`, `angle`, `angleExecution`, `angleGony`, `flowType`, `doplata`, `frozenPrice`, `frozenPriceBase`, `frozenName`, `katWlaczenia`, `isCustom`, `customName`, `customPrice`, `customWeight`, `customTypeId`, `zapasDol`, `zapasGora`, `zapasDolMin`, `zapasGoraMin`. DTO zachowuje przejście, jeżeli ma `productId` albo `isCustom: true` i `customName`.
+Każdy zachowany element `przejscia[]` opisuje przejście rurowe albo własne i może mieć pola: `productId`, `dn`, `rzednaWlaczenia`, `angle`, `angleExecution`, `angleGony`, `flowType`, `doplata`, `frozenPrice`, `frozenPriceBase`, `frozenName`, `frozenDrillingPrice`, `frozenDrillingName`, `frozenDrillingDn`, `frozenTransitionPrice`, `katWlaczenia`, `isCustom`, `customName`, `customPrice`, `customWeight`, `customTypeId`, `zapasDol`, `zapasGora`, `zapasDolMin`, `zapasGoraMin`, `id`, `displayIndex`, `tempCategory`, `spadekKineta`, `spadekMufa`. DTO zachowuje przejście, jeżeli ma `productId` albo `isCustom: true` i `customName`; sam `tempCategory` nie tworzy pozycji zamówienia.
 
 Powyższe allowlisty są zdefiniowane w [`orderDto.js`](../public/js/studnie/orderDto.js#L25). Między innymi `config[]` i `przejscia[]` są **podpozycjami wewnątrz studni**, a nie pozycjami z własnymi wierszami tabeli zamówień. `wellsExport[]` to projekcja pomocnicza; do odtworzenia produktu trzeba czytać `wells[]`.
+
+Allowlista DTO opisuje aktualny transport, a nie kompletny inwentarz każdej historycznej wersji. Archiwum audit ujawniło dodatkowe pola wymienione powyżej; `well.wkladka` pozostaje semantycznie nierozstrzygnięte i nie jest utożsamiane z innymi polami `wkladka`. Dostępna lokalna kopia PostgreSQL ma tylko jedno historyczne zamówienie studni i nie zawiera rur, więc nie dowodzi kompletności ani zgodności docelowego mapowania. Do czasu pełnego inwentarza nie wolno usuwać ani pomijać nieznanych pól przy migracji.
 
 ## Identyfikatory i ich ograniczenia
 
