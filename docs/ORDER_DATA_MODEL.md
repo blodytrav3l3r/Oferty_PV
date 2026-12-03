@@ -4,10 +4,10 @@ Dokument opisuje strukturę zamówień zapisywaną obecnie przez S.O.K. — zar�
 
 ## Najważniejsze odpowiedzi
 
-- Zamówienie jest jednym rekordem w tabeli odpowiedniego modułu. Większość jego treści jest przechowywana jako JSON w kolumnie `data`.
-- **Rury:** pozycje są w `items[]`. Każdy element odpowiada pozycji skopiowanej z oferty i otrzymuje `orderedQuantity`; nie ma osobnej tabeli ani gwarantowanego klucza głównego pozycji zamówienia.
-- **Studnie:** pozycje zamówienia są w `wells[]`. Każda studnia ma konfiguracyjne podpozycje `config[]` oraz przejścia `przejscia[]`. Te zagnieżdżone elementy także nie są osobnymi rekordami w tabeli zamówień.
-- Zamówienie ma własne `id`. Studnia ma pole `id`; element `config[]` może mieć `_elemId`. Przejścia mają identyfikatory w modelu interfejsu, ale bieżący DTO zamówienia ich nie zapisuje. Nie należy traktować tych identyfikatorów jako kluczy obcych do osobnych tabel.
+- Nagłówki zamówień nadal przechowują pełny dokument w tekstowej kolumnie `data` jako JSON. Bieżący etap relacyjny dodaje trwałą tożsamość wierszy pozycji; nie przenosi jeszcze pełnego payloadu biznesowego z `data`.
+- **Rury:** pozycje API są w `items[]`. Każdy element odpowiada pozycji skopiowanej z oferty, otrzymuje `orderedQuantity` i numeryczne `ID_PZK`; wspólna tabela nadrzędna oraz szczegół rur przechowują `ID_PZK`, klucz źródłowy i kolejność.
+- **Studnie:** pozycje API są w `wells[]`. Każda studnia ma numeryczne `ID_PZK` oraz konfiguracyjne podpozycje `config[]` i przejścia `przejscia[]`. Wiersze relacyjne tożsamości studni już istnieją, ale jej pola biznesowe i zagnieżdżone podpozycje nadal są w JSON.
+- `ID_PZK` jest wspólną, niezmienną pulą PostgreSQL dla rur i studni. Edycja i zmiana kolejności zachowują numer; usunięcie i ponowne dodanie nadaje nowy. `config[]`, `przejscia[]`, `well.id`, `uid`, `_elemId`, ID dokumentu i numer handlowy nie są zamienne z `ID_PZK`.
 
 ## Zapis i odczyt
 
@@ -21,6 +21,9 @@ flowchart LR
   E --> G[kolumny indeksowane: id, właściciel, oferta, status, data, wersja]
   G --> H[GET zwraca scalony obiekt zamówienia]
   F --> H
+  D --> I[(order_positions: ID_PZK, typ, nagłówek, klucz źródłowy, kolejność)]
+  I --> J[(rury_order_positions lub studnie_order_positions)]
+  J --> H
 ```
 
 Trasy wymagają uwierzytelnienia. Listy pobiera `GET /api/orders-rury` lub `GET /api/orders-studnie`; pojedynczy dokument `GET /:id`. Zapis zbiorczy używa `PUT /` z ciałem `{ "data": [ ...zamówienia ] }`; dostępny jest też `PATCH /:id`. Przy zapisie serwer wyjmuje wybrane pola do kolumn, a pozostałe serializuje do `data`. Gdy brak `id`, serwer może nadać `crypto.randomUUID()`. Przy odczycie kolumny `id`, właściciela, powiązania z ofertą, statusu, daty, wersji i wersji cennika są źródłem prawdy względem ewentualnych kopii w JSON.
@@ -29,12 +32,17 @@ Trasy wymagają uwierzytelnienia. Listy pobiera `GET /api/orders-rury` lub `GET 
 
 ## Schemat relacyjny bazy
 
-| Tabela               | Kolumny                                                                                                             | Znaczenie                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `orders_rury_rel`    | `id` (PK), `userId`, `offerId`, `createdAt`, `status`, `data`, `version` (domyślnie 1), `pricelistVersionId`        | Nagłówek zamówienia rur i JSON całego dokumentu. Indeksy: właściciel, oferta i wersja cennika.    |
-| `orders_studnie_rel` | `id` (PK), `userId`, `offerStudnieId`, `createdAt`, `status`, `data`, `version` (domyślnie 1), `pricelistVersionId` | Nagłówek zamówienia studni i JSON całego dokumentu. Indeksy: właściciel, oferta i wersja cennika. |
+| Tabela                    | Kolumny                                                                                               | Znaczenie                                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `orders_rury_rel`         | `id` (PK), `userId`, `offerId`, `createdAt`, `status`, `data`, `version`, `pricelistVersionId`        | Nagłówek i pełny JSON zamówienia rur; dotychczasowe źródło prawdy dla pól biznesowych.                                         |
+| `orders_studnie_rel`      | `id` (PK), `userId`, `offerStudnieId`, `createdAt`, `status`, `data`, `version`, `pricelistVersionId` | Nagłówek i pełny JSON zamówienia studni; dotychczasowe źródło prawdy dla pól biznesowych.                                      |
+| `order_positions`         | `ID_PZK` (`BIGINT`, PK), `kind`, jedno FK nagłówka, `sourceKey`, `ordinal`                            | Wspólna tożsamość wiersza pozycji, klucz źródłowy w obrębie nagłówka i kolejność. Złożone ograniczenia wymuszają właściwy typ. |
+| `rury_order_positions`    | `ID_PZK` (PK/FK), `kind='rury'`                                                                       | Szczegół typu rur; obecnie zawiera tylko tożsamość, bez pól payloadu.                                                          |
+| `studnie_order_positions` | `ID_PZK` (PK/FK), `kind='studnie'`                                                                    | Szczegół typu studni; obecnie zawiera tylko tożsamość, bez pól payloadu.                                                       |
 
-`data` jest opcjonalną kolumną tekstową zawierającą serializowany JSON, a nie relacyjną tabelą pozycji. Schemat nie deklaruje relacji/kluczy obcych między tymi tabelami a ofertami. `offerId` i `offerStudnieId` są kolumnami indeksowanymi, używanymi do powiązania dokumentu z ofertą.
+`data` jest opcjonalną kolumną tekstową zawierającą serializowany JSON i nadal przechowuje pełny payload pozycji. Tabele tożsamości są jego relacyjnym indeksem, a nie ukończoną migracją danych biznesowych. Szczegóły wymuszają zgodny discriminator i dokładnie jeden właściwy wiersz szczegółu na koniec transakcji; powiązanie z nagłówkiem znajduje się wyłącznie w `order_positions`. Schemat nie deklaruje relacji/kluczy obcych między zamówieniami a ofertami. `offerId` i `offerStudnieId` są kolumnami indeksowanymi, używanymi do powiązania dokumentu z ofertą.
+
+PostgreSQL przydziela `ID_PZK` z sekwencji `BIGINT NO CYCLE`, ograniczonej do `9007199254740991` (`Number.MAX_SAFE_INTEGER`). API zwraca bezpieczną liczbę JavaScript. Wartość dostarczona przez klienta lub import jest ignorowana. Pełny historyczny backfill, biznesowe kolumny szczegółów i tabele dla `config[]`/`przejscia[]` nie są jeszcze wdrożone.
 
 Tabela [`production_orders_rel`](../prisma/schema.prisma#L548) jest odrębnym typem dokumentu produkcyjnego. Ma własny `id` oraz pola łączące `orderId`, `wellId`, `elementIndex` i `elementKey`; nie przechowuje podpozycji zamówienia w miejsce `items[]` lub `wells[].config[]`.
 
@@ -106,16 +114,16 @@ Powyższe allowlisty są zdefiniowane w [`orderDto.js`](../public/js/studnie/ord
 
 ## Identyfikatory i ich ograniczenia
 
-| Element              | Pole / przykład                         | Co można zakładać                                                                                                                        |
-| -------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Zamówienie rur       | `id`, zwykle `order_rury_<czas>`        | Klucz główny `orders_rury_rel.id`. Jeśli brakuje ID przy zapisie, backend może wygenerować UUID.                                         |
-| Zamówienie studni    | `id`, zwykle `order_studnie_<czas>`     | Klucz główny `orders_studnie_rel.id`. Unikalność egzekwuje baza tylko w tabeli danego modułu.                                            |
-| Pozycja rur          | czasem `uid`, np. `rur_<czas>_<losowe>` | UID elementu oferty, jeśli występuje; brak osobnego klucza głównego pozycji zamówienia i ograniczenia unikalności.                       |
-| Studnia w zamówieniu | `wells[i].id`                           | Identyfikator obiektu studni w JSON. Nie jest osobnym rekordem tabeli zamówienia. Dane historyczne mogą mieć braki.                      |
-| Komponent studni     | `wells[i].config[j]._elemId`            | Stabilny identyfikator elementu konfiguracji nadawany przez UI, gdy go brakuje; pole jest opcjonalne w danych historycznych.             |
-| Przejście studni     | w UI `przejscia[j].id`                  | Interfejs generuje takie ID, lecz `toWellPrzejscieDTO()` go nie kopiuje. Bieżące zapisane zamówienie nie gwarantuje tego identyfikatora. |
+| Element              | Pole / przykład                      | Co można zakładać                                                                                                                                |
+| -------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Zamówienie rur       | `id`, zwykle `order_rury_<czas>`     | Klucz główny nagłówka `orders_rury_rel.id`; niezależny od numeru handlowego i `ID_PZK`.                                                          |
+| Zamówienie studni    | `id`, zwykle `order_studnie_<czas>`  | Klucz główny nagłówka `orders_studnie_rel.id`; niezależny od numeru handlowego i `ID_PZK`.                                                       |
+| Pozycja rur          | `ID_PZK` oraz źródłowe `uid`         | `ID_PZK` jest globalnie unikalną tożsamością wiersza. `uid` jest kluczem dopasowania w obrębie nagłówka; nowy brakujący `uid` otrzymuje UUID.    |
+| Studnia w zamówieniu | `ID_PZK` oraz źródłowe `wells[i].id` | `ID_PZK` jest globalnie unikalną tożsamością wiersza. `well.id` jest kluczem dopasowania w obrębie nagłówka; dla nowej pozycji może dostać UUID. |
+| Komponent studni     | `wells[i].config[j]._elemId`         | Identyfikator elementu konfiguracji wykorzystywany m.in. przez produkcję; nie jest `ID_PZK` i nie tworzy osobnego biznesowego wiersza pozycji.   |
+| Przejście studni     | pozycja w `przejscia[]`              | Podpozycja bez własnego `ID_PZK`; jej relacyjny model i klucz techniczny pozostają do migracji.                                                  |
 
-ID zamówienia służy do aktualizacji całego dokumentu. Pozycję należy rozpoznawać przez zachowany identyfikator źródłowy, jeśli istnieje, albo przez własny klucz złożony/techniczny systemu odbiorcy. Nie opieraj trwałego mapowania na indeksie tablicy: kolejność i zawartość JSON mogą się zmienić. Baza nie egzekwuje unikalności `uid`, `wells[].id` ani `_elemId`.
+Backend dopasowuje edytowane pozycje po `uid`/`well.id` w obrębie tego samego nagłówka i nie pozwala nadpisać `ID_PZK` wartością klienta. Zmiana kolejności zachowuje ID, a brak pewnego dopasowania lub duplikat klucza odrzuca zapis; usunięcie pozycji i późniejsze dodanie tworzy nowy numer. Nowy nagłówek (np. kopia/import jako nowe zamówienie) dostaje nowe `ID_PZK`, nawet jeśli zachowuje ten sam klucz źródłowy. Pozycja zlecenia produkcyjnego pozostaje odrębnym rekordem i nie dziedziczy `ID_PZK` bez osobnej decyzji biznesowej.
 
 Źródła identyfikatorów studni i konfiguracji: [`wellElemId.js`](../public/js/studnie/wellElemId.js#L5); selekcja pól przejść i studni: [`orderDto.js`](../public/js/studnie/orderDto.js#L42), [`orderDto.js`](../public/js/studnie/orderDto.js#L75), [`orderDto.js`](../public/js/studnie/orderDto.js#L179).
 
