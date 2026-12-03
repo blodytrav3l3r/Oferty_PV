@@ -305,8 +305,8 @@
         {
             "model": "users",
             "field": "subUsers",
-            "classification": "inventory-pending",
-            "reason": "Observed nullable JSON-like user field; establish current consumers and historical meaning before deciding."
+            "classification": "business-migration-pending-inventory",
+            "reason": "This stores the ordered pro-to-subordinate user relationship used for authorization. Migrate to a relational link while preserving order and duplicates; a complete PostgreSQL 18 inventory and a policy for dangling user IDs are required before backfill or cutover."
         }
     ],
     "sqlEntries": []
