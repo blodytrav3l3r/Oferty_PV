@@ -4,6 +4,21 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.68.1](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.0...v1.68.1) (2026-12-03)
+
+
+### Features
+
+* **orders:** dodaj identyfikatory pozycji do eksportów zamówień 42f981a
+* **orders:** domknij integracje id_pzk fa9809a
+
+
+### Bug Fixes
+
+* **ci:** initialize id_pzk allocator in postgres smoke 6693262
+* **deploy:** przenies log postgres do katalogu uzytkownika b027e9d
+* **orders:** napraw testy id_pzk i job migracyjny 106a36b
+
 ## [1.68.0](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.67.0...v1.68.0) (2026-12-03)
 
 ### Features

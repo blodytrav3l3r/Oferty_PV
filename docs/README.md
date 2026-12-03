@@ -1,6 +1,6 @@
 # Dokumentacja S.O.K.
 
-**Wersja:** 1.68.0
+**Wersja:** 1.68.1
 
 **Nawigację i wybrane kontrakty zweryfikowano:** 2026-11-29 · **Kod funkcjonalny:** `4f35a2b4` · **Zakres:** aktualne linki indeksu, API grup AI/ML, instalacja Compose/migratora, sesje i proces wydania. Nie jest to potwierdzenie każdego historycznego raportu ani stanu produkcji; szczegóły są w [`documentation-audit.md`](documentation-audit.md).
 

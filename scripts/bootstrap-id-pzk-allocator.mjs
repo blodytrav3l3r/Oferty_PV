@@ -26,7 +26,9 @@ function connection(parsed) {
 }
 
 async function sequenceState(client) {
-    const exists = await client.query('SELECT to_regclass($1) IS NOT NULL AS exists', [SEQUENCE]);
+    const exists = await client.query('SELECT to_regclass($1) IS NOT NULL AS exists', [
+        `"${SEQUENCE}"`
+    ]);
     if (!exists.rows[0].exists) return null;
     const state = await client.query(
         `SELECT last_value::text AS value, is_called FROM "${SEQUENCE}"`
