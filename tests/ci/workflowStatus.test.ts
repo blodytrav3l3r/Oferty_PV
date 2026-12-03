@@ -190,7 +190,10 @@ describe('PostgreSQL test toolchain', () => {
     });
 
     it('main CI bootstrap provides and initializes the isolated ID_PZK allocator', () => {
-        const dockerBuild = CI.slice(CI.indexOf('    docker-build:'), CI.indexOf('\n    e2e-appname:'));
+        const dockerBuild = CI.slice(
+            CI.indexOf('    docker-build:'),
+            CI.indexOf('\n    e2e-appname:')
+        );
         expect(dockerBuild).toMatch(/initialize-id-pzk/);
         expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=/);
         expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL=/);
