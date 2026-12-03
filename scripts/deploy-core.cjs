@@ -49,7 +49,7 @@ function startCmd(target) {
         case 'linux':
             return linuxStartCmd();
         case 'docker':
-            // The one-shot db-bootstrap step has already migrated PostgreSQL.
+            // The migration-only Compose job has completed before app start.
             return 'docker compose up -d --no-deps app';
         default:
             throw new Error(`Brak komendy start dla targetu: ${target}`);
@@ -59,16 +59,40 @@ function startCmd(target) {
 function resolveSteps(target, tag) {
     validateTag(tag);
     resolveTarget(target);
+    const isDocker = target === 'docker';
     const steps = [
-        { name: 'Backup bazy danych', cmd: 'npm run backup' },
+        ...(isDocker
+            ? [
+                  {
+                      name: 'Sprawdzenie PostgreSQL Compose',
+                      cmd: 'docker compose up -d --wait postgres'
+                  }
+              ]
+            : []),
+        {
+            name: 'Backup bazy danych',
+            cmd: isDocker ? 'docker compose exec -T app npm run backup' : 'npm run backup'
+        },
+        ...(isDocker
+            ? [
+                  {
+                      name: 'Weryfikacja backupu',
+                      cmd: 'docker compose exec -T app npm run backup:check'
+                  }
+              ]
+            : []),
         { name: `Pobranie wydania ${tag}`, cmd: `git fetch origin tag ${tag} --no-tags` },
         { name: `Przejscie na ${tag}`, cmd: `git checkout ${tag}` },
-        { name: 'Instalacja zaleznosci', cmd: 'npm ci' },
-        { name: 'Generacja klienta Prisma', cmd: 'npx prisma generate' },
-        ...(target === 'docker'
+        ...(isDocker
             ? []
-            : [{ name: 'Migracja schematu (addytywna)', cmd: 'npx prisma migrate deploy' }]),
-        { name: 'Budowa projektu', cmd: 'npm run build' }
+            : [
+                  { name: 'Instalacja zaleznosci', cmd: 'npm ci' },
+                  { name: 'Generacja klienta Prisma', cmd: 'npx prisma generate' },
+                  { name: 'Budowa projektu', cmd: 'npm run build' }
+              ]),
+        ...(isDocker
+            ? []
+            : [{ name: 'Migracja schematu (addytywna)', cmd: 'npx prisma migrate deploy' }])
     ];
     if (target === 'linux') {
         steps.push({
@@ -76,8 +100,11 @@ function resolveSteps(target, tag) {
             cmd: 'mkdir -p dist/generated && cp -r generated/prisma-postgres dist/generated/'
         });
     }
-    steps.push({ name: 'Kontrola spojnosci wersji', cmd: 'npm run version:check' });
-    if (target === 'docker') {
+    steps.push({
+        name: 'Kontrola spojnosci wersji',
+        cmd: isDocker ? 'node scripts/check-version.mjs' : 'npm run version:check'
+    });
+    if (isDocker) {
         steps.push({
             name: 'Walidacja konfiguracji Docker PostgreSQL',
             cmd: 'bash scripts/docker-preflight.sh'
@@ -88,19 +115,32 @@ function resolveSteps(target, tag) {
             captureGitMetadata: true
         });
         steps.push({
-            name: 'Bootstrap PostgreSQL (jednorazowy)',
-            cmd: 'docker compose run --rm db-bootstrap'
+            name: 'Zatrzymanie aplikacji przed migracjami',
+            cmd: 'docker compose stop app'
+        });
+        steps.push({
+            name: 'Migracja schematu (addytywna)',
+            cmd: 'docker compose run --rm db-migrate'
         });
     }
     steps.push(
         { name: 'Uruchomienie aplikacji', cmd: startCmd(target) },
-        { name: 'Weryfikacja po starcie (health)', cmd: 'npm run deploy:check' }
+        {
+            name: 'Weryfikacja po starcie (health)',
+            cmd: isDocker
+                ? 'docker compose exec -T -e APP_URL=http://127.0.0.1:10000 app npm run deploy:check'
+                : 'npm run deploy:check'
+        }
     );
-    if (target === 'docker') {
+    if (isDocker) {
+        steps.push({
+            name: 'Weryfikacja aktywnego cennika',
+            cmd: 'docker compose exec -T app npm run prices:verify'
+        });
         // Chromium w kontenerze (cache USER node, /dev/shm) — regresja = wszystkie PDF 500.
         steps.push({
             name: 'Weryfikacja PDF (chromium+shm+smoke)',
-            cmd: 'npm run deploy:check:pdf'
+            cmd: 'docker compose exec -T -e APP_URL=http://127.0.0.1:10000 app npm run deploy:check:pdf'
         });
     }
     return steps;
@@ -155,11 +195,16 @@ function rollbackSteps(target, previousTag, backupPath) {
     return steps;
 }
 
-async function runSequential(steps, runFn) {
+async function runSequential(steps, runFn, onFailure) {
+    let appStartAttempted = false;
     for (const step of steps) {
-        const ok = await runFn(step);
-        if (ok === false) {
-            throw new Error(`Krok nieudany: ${step.name}`);
+        if (step.name === 'Uruchomienie aplikacji') appStartAttempted = true;
+        try {
+            const ok = await runFn(step);
+            if (ok === false) throw new Error(`Krok nieudany: ${step.name}`);
+        } catch (error) {
+            if (onFailure) await onFailure({ step, appStartAttempted, error });
+            throw error;
         }
     }
 }

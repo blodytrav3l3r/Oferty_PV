@@ -37,10 +37,14 @@ function runStep(step) {
             throw new Error('Nie można ustalić poprawnego SHA commita dla obrazu Docker.');
         }
         env.APP_COMMIT_SHA = commitSha;
+        env.APP_VERSION = JSON.parse(
+            fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')
+        ).version;
         env.APP_GIT_BRANCH = execSync('git rev-parse --abbrev-ref HEAD', {
             cwd: ROOT,
             encoding: 'utf8'
         }).trim();
+        env.APP_WORKTREE_DIRTY = 'false';
     }
     execSync(step.cmd, { cwd: ROOT, stdio: 'inherit', shell: true, env });
 }
@@ -55,6 +59,16 @@ function checkCleanTree() {
         throw new Error(
             'Katalog roboczy NIE jest czysty. Na produkcji nie powinno byc lokalnych zmian. Usun lub commituj zmiany przed deploy.'
         );
+    }
+}
+
+function stopDockerAppAfterFailedSmoke() {
+    try {
+        execSync('docker compose stop app', { cwd: ROOT, stdio: 'inherit', shell: true });
+        log('Aplikacja Docker zatrzymana po nieudanej weryfikacji; baza nie została odtworzona.');
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        log(`[WARN] Nie udało się zatrzymać aplikacji Docker po błędzie: ${message}`);
     }
 }
 
@@ -80,14 +94,16 @@ try {
 
     checkCleanTree();
     log(`=== DEPLOY ${target} ${tag} START ===`);
-    await core.runSequential(steps, runStep);
+    await core.runSequential(steps, runStep, ({ appStartAttempted }) => {
+        if (target === 'docker' && appStartAttempted) stopDockerAppAfterFailedSmoke();
+    });
     log('=== DEPLOY ZAKONCZONY SUKCESEM ===');
     process.exit(0);
 } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     log(`[BLAD] ${msg}`);
     log(
-        '=== DEPLOY PRZERWANY - wykonaj rollback: node scripts/rollback.mjs <target> <poprzedni_tag> ==='
+        '=== DEPLOY PRZERWANY — sprawdź stan migracji i wykonaj zatwierdzoną procedurę odzyskiwania ==='
     );
     process.exit(1);
 }

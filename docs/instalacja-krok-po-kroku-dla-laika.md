@@ -1,6 +1,6 @@
 # Instalacja S.O.K. na nowym komputerze Windows
 
-**Wersja dokumentacji:** 1.67.0
+**Wersja dokumentacji:** 1.68.0
 
 **Aktualizacja:** 2026-11-05
 

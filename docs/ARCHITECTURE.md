@@ -1,6 +1,6 @@
 # Architektura — S.O.K. — System Ofert i Kalkulacji
 
-**Wersja:** 1.67.0  
+**Wersja:** 1.68.0  
 **Ostatnia weryfikacja kodu:** 2026-11-29 · HEAD `4f35a2b4`<br>
 **Stack:** Express + Prisma 7 + PostgreSQL 18 + VanillaJS SPA + ML Pipeline
 

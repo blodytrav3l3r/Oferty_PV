@@ -94,16 +94,21 @@ describe('deploy-core', () => {
             expect(startOf('docker')).toBe('docker compose up -d --no-deps app');
         });
 
-        it('docker applies migrations through a one-shot Compose bootstrap before app start', () => {
+        it('docker uses the migration-only service without seeding the existing database', () => {
             const steps = core.resolveSteps('docker', 'v1.16.0');
             const names = steps.map((s: any) => s.name);
-            const bootstrap = names.findIndex((name: string) => /Bootstrap PostgreSQL/.test(name));
+            const migration = names.findIndex((name: string) => /Migracja schematu/.test(name));
             const start = names.findIndex((name: string) => /Uruchomienie/.test(name));
+            const stop = names.findIndex((name: string) => /Zatrzymanie aplikacji/.test(name));
 
             expect(steps.some((step: any) => step.cmd === 'npx prisma migrate deploy')).toBe(false);
             expect(steps.some((step: any) => step.cmd === 'docker compose build app')).toBe(true);
-            expect(steps[bootstrap].cmd).toBe('docker compose run --rm db-bootstrap');
-            expect(bootstrap).toBeLessThan(start);
+            expect(
+                steps.some((step: any) => step.cmd === 'docker compose run --rm db-bootstrap')
+            ).toBe(false);
+            expect(steps[migration].cmd).toBe('docker compose run --rm db-migrate');
+            expect(stop).toBeLessThan(migration);
+            expect(migration).toBeLessThan(start);
         });
 
         it('docker image build passes metadata from the checked out release tag', () => {
@@ -143,8 +148,15 @@ describe('deploy-core', () => {
 
         it('docker po health weryfikuje jeszcze PDF (chromium+shm+smoke)', () => {
             const steps = core.resolveSteps('docker', 'v1.16.0');
-            expect(steps.some((s: any) => s.cmd === 'npm run deploy:check')).toBe(true);
-            expect(steps[steps.length - 1].cmd).toBe('npm run deploy:check:pdf');
+            expect(
+                steps.some((s: any) =>
+                    s.cmd.includes('APP_URL=http://127.0.0.1:10000 app npm run deploy:check')
+                )
+            ).toBe(true);
+            expect(
+                steps.some((s: any) => s.cmd === 'docker compose exec -T app npm run prices:verify')
+            ).toBe(true);
+            expect(steps[steps.length - 1].cmd).toContain('npm run deploy:check:pdf');
         });
     });
 
@@ -338,6 +350,33 @@ describe('deploy-core', () => {
             };
             await expect(core.runSequential(steps, runFn)).rejects.toThrow('Krok nieudany: b');
             expect(called).toEqual(['a', 'b']);
+        });
+
+        it('przekazuje do obslugi bledu informacje, czy start aplikacji zostal podjety', async () => {
+            const beforeStart = [{ name: 'Migracja schematu' }];
+            const afterStart = [
+                { name: 'Uruchomienie aplikacji' },
+                { name: 'Weryfikacja po starcie (health)' }
+            ];
+            const onFailure = jest.fn();
+
+            await expect(
+                core.runSequential(beforeStart, async () => false, onFailure)
+            ).rejects.toThrow('Krok nieudany: Migracja schematu');
+            expect(onFailure).toHaveBeenLastCalledWith(
+                expect.objectContaining({ step: beforeStart[0], appStartAttempted: false })
+            );
+
+            await expect(
+                core.runSequential(
+                    afterStart,
+                    async (step: any) => step.name !== 'Weryfikacja po starcie (health)',
+                    onFailure
+                )
+            ).rejects.toThrow('Krok nieudany: Weryfikacja po starcie (health)');
+            expect(onFailure).toHaveBeenLastCalledWith(
+                expect.objectContaining({ step: afterStart[1], appStartAttempted: true })
+            );
         });
     });
 
