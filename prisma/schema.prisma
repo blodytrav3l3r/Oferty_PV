@@ -883,8 +883,19 @@ model users {
   productionRangeFrom        Int?
   productionRangeTo          Int?
   totalReward                Float?  @default(0)
+  subordinateLinks           user_sub_users[]
 
   @@index([role], map: "idx_users_role")
+}
+
+model user_sub_users {
+  parentUserId String // Plain text: relation key to the owning user, enforced by PostgreSQL foreign key.
+  ordinal      Int
+  subUserId    String // Plain text: legacy subordinate identifier; target foreign key waits for full history inventory.
+  parent       users  @relation(fields: [parentUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([parentUserId, ordinal])
+  @@index([subUserId], map: "idx_user_sub_users_sub_user_id")
 }
 
 // Preferencje użytkownika (motyw light/dark i przyszłe) — klucz per user,

@@ -303,6 +303,18 @@
             "reason": "Current API reads and writes arbitrary strings directly without a JSON codec; keep the existing relational preference value."
         },
         {
+            "model": "user_sub_users",
+            "field": "parentUserId",
+            "classification": "current-plain-text",
+            "reason": "Relational parent identifier for the subordinate link; PostgreSQL enforces the user foreign key and cascades parent deletion."
+        },
+        {
+            "model": "user_sub_users",
+            "field": "subUserId",
+            "classification": "current-plain-text",
+            "reason": "Plain subordinate identifier preserving legacy dangling references; target foreign key waits for complete history inventory."
+        },
+        {
             "model": "users",
             "field": "subUsers",
             "classification": "business-migration-pending-inventory",

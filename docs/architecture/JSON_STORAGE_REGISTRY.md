@@ -18,7 +18,7 @@ Przed dodaniem JSON do schematu ustal, czy struktura jest właściwą konfigurac
 
 `business-migration-pending-inventory` i `inventory-pending` oznaczają tymczasowy, jawny wyjątek od guarda, a nie zgodę na pominięcie P1. Te pola pozostają poza migracją, dopóki zweryfikowana kopia historii nie pozwoli sklasyfikować wszystkich wartości, wersji, NULL i nieznanych kluczy. Dane cenników w istniejących tabelach relacyjnych mają klasyfikację `existing-relational-keep` i nie należy ich przenosić ponownie bez potwierdzonej potrzeby.
 
-`users.subUsers` jest sklasyfikowane jako `business-migration-pending-inventory`: to lista podwładnych używana przy autoryzacji. Migracja relacyjna musi zachować kolejność i duplikaty; nie może po cichu usuwać odwołań do skasowanych lub nieistniejących użytkowników, które UI pokazuje jako „Nieznany”. Pełna kopia PostgreSQL 18 i ustalona reguła dla takich odwołań są wymagane przed utworzeniem FK do kont podrzędnych i przełączeniem odczytu.
+`users.subUsers` jest sklasyfikowane jako `business-migration-pending-inventory`: to lista podwładnych używana przy autoryzacji. Dodano pustą tabelę `user_sub_users` z kolejnością i bez unikalności `subUserId`, aby model dopuszczał duplikaty. `subUserId` celowo nie ma FK, więc można zachować odwołania do skasowanych lub nieistniejących użytkowników, które UI pokazuje jako „Nieznany”. Tabela nie jest jeszcze zasilana ani używana przez runtime; pełna kopia PostgreSQL 18 i zatwierdzenie reguły dla takich odwołań są wymagane przed backfillem, utworzeniem FK do kont podrzędnych i przełączeniem odczytu.
 
 ## Zakres guarda
 
