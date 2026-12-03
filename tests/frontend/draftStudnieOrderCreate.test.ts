@@ -157,4 +157,21 @@ describe('draft studnie zamowienie — swiezo utworzone bez modala', () => {
         sandbox.window.draftAutosave.checkRecovery('order_studnie');
         expect(calls.showModal.length).toBe(1);
     });
+
+    it('odzyskuje well.id z draftu, aby zapis mógł dopasować istniejące ID_PZK', () => {
+        const { sandbox, calls, click } = orderCtx();
+        sandbox.wells[0].config[0].quantity = 7;
+        expect(sandbox._draftWriteKind('order_studnie', true)).toBe(true);
+
+        sandbox.wells = JSON.parse(JSON.stringify(ORDER_DOC.wells));
+        sandbox.window.draftAutosave.checkRecovery('order_studnie');
+        expect(calls.showModal.length).toBe(1);
+
+        click()({ target: { closest: () => ({ getAttribute: () => 'restore' }) } });
+
+        expect(sandbox.wells[0]).toMatchObject({
+            id: 'w1',
+            config: [{ productId: 'p-krag', quantity: 7 }]
+        });
+    });
 });
