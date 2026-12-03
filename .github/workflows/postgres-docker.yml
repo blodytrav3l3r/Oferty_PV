@@ -82,6 +82,17 @@ jobs:
                     --entrypoint /bin/sh \
                     -e DATABASE_URL='postgresql://sok_app:ci-only-p03-app@localhost:5432/sok_test?schema=public' \
                     -e MIGRATION_DATABASE_URL='postgresql://sok_migrator:ci-only-p03-migrator@localhost:5432/sok_test?schema=public' \
+                    -e ID_PZK_ALLOCATOR_DATABASE_URL='postgresql://sok_app:ci-only-p03-app@localhost:5432/sok_id_allocator?schema=public' \
+                    -e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL='postgresql://sok_test:ci-only-p03-test@localhost:5432/postgres?schema=public' \
+                    sok-postgres-smoke:ci /app/scripts/docker-db-bootstrap.sh initialize-id-pzk
+
+                  docker run --rm \
+                    --network host \
+                    --entrypoint /bin/sh \
+                    -e DATABASE_URL='postgresql://sok_app:ci-only-p03-app@localhost:5432/sok_test?schema=public' \
+                    -e MIGRATION_DATABASE_URL='postgresql://sok_migrator:ci-only-p03-migrator@localhost:5432/sok_test?schema=public' \
+                    -e ID_PZK_ALLOCATOR_DATABASE_URL='postgresql://sok_app:ci-only-p03-app@localhost:5432/sok_id_allocator?schema=public' \
+                    -e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL='postgresql://sok_test:ci-only-p03-test@localhost:5432/postgres?schema=public' \
                     -e DEFAULT_ADMIN_PASSWORD="$DEFAULT_ADMIN_PASSWORD" \
                     sok-postgres-smoke:ci /app/scripts/docker-db-bootstrap.sh
 
@@ -91,6 +102,7 @@ jobs:
                     --network host \
                     -e PORT=10000 \
                     -e DATABASE_URL='postgresql://sok_app:ci-only-p03-app@localhost:5432/sok_test?schema=public' \
+                    -e ID_PZK_ALLOCATOR_DATABASE_URL='postgresql://sok_app:ci-only-p03-app@localhost:5432/sok_id_allocator?schema=public' \
                     -e BACKUP_DATABASE_URL='postgresql://sok_backup:ci-only-p03-backup@localhost:5432/sok_test?schema=public' \
                     sok-postgres-smoke:ci
 

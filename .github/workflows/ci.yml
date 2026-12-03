@@ -291,11 +291,22 @@ jobs:
                   }).catch(error => { console.error(error.message); process.exitCode = 1; }).finally(() => client.end());
                   NODE
 
+            - name: Initialize isolated ID_PZK allocator
+              run: |
+                  docker run --rm --network host \
+                    -e DATABASE_URL='postgresql://sok_app:ci-only-app@localhost:5432/sok_test?schema=public' \
+                    -e MIGRATION_DATABASE_URL='postgresql://sok_migrator:ci-only-migrator@localhost:5432/sok_test?schema=public' \
+                    -e ID_PZK_ALLOCATOR_DATABASE_URL='postgresql://sok_app:ci-only-app@localhost:5432/sok_id_allocator?schema=public' \
+                    -e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL='postgresql://sok_test:ci-only-sok-test@localhost:5432/postgres?schema=public' \
+                    --entrypoint /bin/sh sok-oferty:${{ github.sha }} /app/scripts/docker-db-bootstrap.sh initialize-id-pzk
+
             - name: Apply PostgreSQL migrations and bootstrap
               run: |
                   docker run --rm --network host \
                     -e DATABASE_URL='postgresql://sok_app:ci-only-app@localhost:5432/sok_test?schema=public' \
                     -e MIGRATION_DATABASE_URL='postgresql://sok_migrator:ci-only-migrator@localhost:5432/sok_test?schema=public' \
+                    -e ID_PZK_ALLOCATOR_DATABASE_URL='postgresql://sok_app:ci-only-app@localhost:5432/sok_id_allocator?schema=public' \
+                    -e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL='postgresql://sok_test:ci-only-sok-test@localhost:5432/postgres?schema=public' \
                     -e DEFAULT_ADMIN_PASSWORD='test-admin-pass' \
                     --entrypoint /bin/sh sok-oferty:${{ github.sha }} /app/scripts/docker-db-bootstrap.sh
 
@@ -303,6 +314,7 @@ jobs:
               run: |
                   docker run --network host -d --name test-container \
                     -e DATABASE_URL='postgresql://sok_app:ci-only-app@localhost:5432/sok_test?schema=public' \
+                    -e ID_PZK_ALLOCATOR_DATABASE_URL='postgresql://sok_app:ci-only-app@localhost:5432/sok_id_allocator?schema=public' \
                     -e BACKUP_DATABASE_URL='postgresql://sok_backup:ci-only-backup@localhost:5432/sok_test?schema=public' \
                     sok-oferty:${{ github.sha }}
                   echo "Sprawdzanie stanu kontenera..."

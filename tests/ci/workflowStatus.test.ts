@@ -181,6 +181,22 @@ describe('PostgreSQL test toolchain', () => {
         expect(POSTGRES_DOCKER).not.toMatch(/require\(['"]pg['"]\)/);
     });
 
+    it('PostgreSQL Docker smoke initializes and injects the isolated ID_PZK allocator', () => {
+        expect(POSTGRES_DOCKER).toMatch(/initialize-id-pzk/);
+        expect(POSTGRES_DOCKER).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=/);
+        expect(POSTGRES_DOCKER).toMatch(/-e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL=/);
+        const appStart = POSTGRES_DOCKER.slice(POSTGRES_DOCKER.indexOf('Start application'));
+        expect(appStart).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=/);
+    });
+
+    it('main CI bootstrap provides and initializes the isolated ID_PZK allocator', () => {
+        const dockerBuild = CI.slice(CI.indexOf('    docker-build:'), CI.indexOf('\n    e2e-appname:'));
+        expect(dockerBuild).toMatch(/initialize-id-pzk/);
+        expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=/);
+        expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL=/);
+        expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=[^\n]*sok_id_allocator/);
+    });
+
     it('docker-build provisions PostgreSQL roles without nested shell quoting', () => {
         const start = CI.indexOf('    docker-build:');
         const end = CI.indexOf('\n    e2e-appname:', start);
