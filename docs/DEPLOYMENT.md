@@ -94,7 +94,32 @@ aktywnego zestawu i backup/restore smoke zostały sprawdzone. To nie zastępuje
 produkcyjnej zgody, testu czystej instalacji Linux ani restore drillu
 dopasowanego do wymaganego RPO/RTO.
 
-## 4. Backup, restore i rollback
+## 4. Aktualizacja istniejącego hosta Docker
+
+Na przygotowanym hoście Linux aktualizację wydania uruchamia jedna komenda z
+repozytorium i skonfigurowanym `.env`:
+
+```bash
+npm run deploy -- docker v1.68.0
+```
+
+Skrypt wymaga czystego checkoutu oraz taga wydania dostępnego na `origin`. Sam
+wykonuje kontrolę konfiguracji, uruchamia PostgreSQL, tworzy i sprawdza backup,
+pobiera tag, buduje obraz, zatrzymuje aplikację, uruchamia wyłącznie
+`db-migrate`, startuje aplikację i sprawdza readiness, aktywny cennik oraz PDF.
+Ścieżka aktualizacji nie uruchamia `db-bootstrap` i nie importuje pakietu
+cenników do istniejącej bazy.
+
+Jeśli migracja nie powiedzie się, aplikacja pozostaje zatrzymana. Jeśli kontrola
+po starcie zawiedzie, skrypt ją zatrzyma; nie odtwarza automatycznie bazy, bo
+mogłoby to usunąć zapisy powstałe po wdrożeniu. Recovery wymaga sprawdzenia stanu
+migracji i zatwierdzonej procedury dla konkretnej bazy.
+
+Ta komenda automatyzuje kroki na hoście po ręcznym uruchomieniu. Automatyczny
+trigger z CI wymaga skonfigurowania konkretnego hosta/runnera i sekretów dla tego
+środowiska; ten checkout nie konfiguruje jeszcze docelowego runnera.
+
+## 5. Backup, restore i rollback
 
 - Backup używa `pg_dump` custom archive i dedykowanej roli backupu; checksum i
   archiwum są weryfikowane przed restore. Lokalny round-trip smoke przeszedł;
