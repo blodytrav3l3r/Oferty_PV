@@ -60,19 +60,28 @@ function getWizardGlobalParams() {
     return params;
 }
 
+function generateUniqueWellId() {
+    let id;
+    do {
+        wellCounter++;
+        id = 'well-' + Date.now() + '-' + wellCounter;
+    } while (wells.some((well) => well && well.id === id));
+    return id;
+}
+
 /**
  * @param {string} name
  * @param {string|number} [dn=1000]
  */
 function createNewWell(name, dn = 1000) {
-    wellCounter++;
+    const id = generateUniqueWellId();
     const gp = getWizardGlobalParams();
     const defaultName =
         dn === 'styczna'
             ? 'Studnia Styczna (#' + wellCounter + ')'
             : 'Studnia DN' + dn + ' (#' + wellCounter + ')';
     const well = {
-        id: 'well-' + Date.now() + '-' + wellCounter,
+        id,
         name: name || defaultName,
         dn: dn,
         config: [],
@@ -244,9 +253,8 @@ function duplicateWell(index) {
     }
     const src = wells[index];
     if (!src) return;
-    wellCounter++;
     const copy = structuredClone(src);
-    copy.id = 'well-' + Date.now() + '-' + wellCounter;
+    copy.id = generateUniqueWellId();
     copy.name = src.name + ' (kopia)';
     // Kopia dostaje nową tożsamość przejść — inaczej dzieliłaby pr.id
     // z oryginałem i hover SVG podświetlałby oba wiersze.

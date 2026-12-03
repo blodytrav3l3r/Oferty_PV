@@ -33,6 +33,7 @@ interface TestContext {
         clearExcelRowSelection: () => void;
         _excelInvalidateFilteredIndexes: () => void;
         draftAutosave: { scheduleSave: () => number };
+        duplicateWell: (index: number) => void;
         pzGuard?: { hasPzForWell: () => boolean };
     };
     document: { querySelectorAll: () => unknown[]; getElementById: () => null };
@@ -41,6 +42,8 @@ interface TestContext {
     orderEditMode: unknown;
     productionOrders: unknown[];
     wellCounter: number;
+    Date: { now: () => number };
+    structuredClone: <T>(value: T) => T;
     offerDefaultZakonczenie: string | null;
     offerDefaultRedukcja: boolean;
     offerDefaultRedukcjaMinH: number;
@@ -132,6 +135,25 @@ function addCurrentDraft(context: TestContext) {
 }
 
 describe('addNewWell removes a pristine abandoned draft', () => {
+    test.each(['add', 'duplicate'] as const)(
+        'generates a distinct well.id when the timestamp/counter candidate already exists (%s)',
+        (action) => {
+            const { context } = loadActions();
+            context.Date = { now: () => 12345 };
+            context.structuredClone = (value) => JSON.parse(JSON.stringify(value));
+            const existing = context.createNewWell('S1', 1000);
+            context.wells.push(existing);
+            context.wellCounter = 0;
+
+            if (action === 'add') context.addNewWell(1500);
+            else context.window.duplicateWell(0);
+
+            expect(context.wells.map((well) => well.id)).toHaveLength(2);
+            expect(new Set(context.wells.map((well) => well.id)).size).toBe(2);
+            expect(context.wells[0].id).toBe(existing.id);
+        }
+    );
+
     test('removes the previous untouched, unnamed, empty draft when another well is added', () => {
         const { context, toastMessages, calls, wellIndexes, excelIndexes } = loadActions();
         const keptWell = context.createNewWell('K1', 1000);
