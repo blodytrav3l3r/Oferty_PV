@@ -31,6 +31,11 @@ jest.mock('../../src/utils/searchCache', () => ({
     searchCache: { invalidateAll: jest.fn(), invalidateNamespace: jest.fn() }
 }));
 
+jest.mock('../../src/utils/docLocks', () => ({
+    assertDocLockForWrite: jest.fn().mockResolvedValue(undefined),
+    mapDocLockConflict: jest.fn().mockReturnValue(false)
+}));
+
 jest.mock('../../src/prismaClient', () => ({
     __esModule: true,
     default: {
@@ -41,6 +46,17 @@ jest.mock('../../src/prismaClient', () => ({
             create: jest.fn(),
             updateMany: jest.fn()
         },
+        pricelistVersion: { findFirst: jest.fn() },
+        settings: { findUnique: jest.fn() },
+        order_positions: {
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            deleteMany: jest.fn()
+        },
+        studnie_order_positions: { create: jest.fn(), update: jest.fn() },
+        studnie_order_position_configs: { deleteMany: jest.fn(), createMany: jest.fn() },
+        studnie_order_position_transitions: { deleteMany: jest.fn(), createMany: jest.fn() },
         offers_studnie_rel: {
             findUnique: jest.fn(),
             findMany: jest.fn()
@@ -51,6 +67,7 @@ jest.mock('../../src/prismaClient', () => ({
         $transaction: jest.fn()
     },
     Prisma: {
+        ...jest.requireActual('../../generated/prisma-postgres/client').Prisma,
         empty: '',
         sql: (strings: any, ...values: any[]): string => String.raw({ raw: strings }, ...values),
         join: (values: any[]): string => values.join(', ')
@@ -77,6 +94,21 @@ function createApp() {
 
 beforeEach(() => {
     jest.resetAllMocks();
+    let nextIdPzk = 1n;
+    (prisma.pricelistVersion.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.settings.findUnique as jest.Mock).mockResolvedValue(null);
+    (prisma.order_positions.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.order_positions.create as jest.Mock).mockImplementation(async () => ({
+        idPzk: nextIdPzk++
+    }));
+    (prisma.order_positions.update as jest.Mock).mockResolvedValue({});
+    (prisma.order_positions.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (prisma.studnie_order_positions.update as jest.Mock).mockResolvedValue({});
+    (prisma.studnie_order_positions.create as jest.Mock).mockResolvedValue({});
+    (prisma.studnie_order_position_configs.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (prisma.studnie_order_position_configs.createMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (prisma.studnie_order_position_transitions.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (prisma.studnie_order_position_transitions.createMany as jest.Mock).mockResolvedValue({ count: 0 });
     // P1.2: wierny domyśl Prisma po resecie (updateMany zawsze zwraca {count}).
     mockedPrisma.orders_studnie_rel.updateMany.mockResolvedValue({ count: 1 });
     (prisma.offers_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
@@ -349,7 +381,7 @@ describe('P1 HIGH — single-order save + optimistic concurrency', () => {
         const written = mockedPrisma.orders_studnie_rel.updateMany.mock.calls;
         expect(written).toHaveLength(2);
         expect(JSON.parse(written[0][0].data.data).wells).toEqual([{ id: 'w1' }]);
-        expect(mockedPrisma.orders_studnie_rel.update).not.toHaveBeenCalled();
+        expect(mockedPrisma.orders_studnie_rel.update).toHaveBeenCalledTimes(1);
     });
 
     test('PUT create loguje SLIM audit (bez wells) a upsert zapisuje pełne dane', async () => {

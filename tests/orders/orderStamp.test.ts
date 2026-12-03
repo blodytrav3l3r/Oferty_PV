@@ -26,6 +26,11 @@ jest.mock('../../src/utils/logger', () => ({
     logger: { info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() }
 }));
 
+jest.mock('../../src/utils/docLocks', () => ({
+    assertDocLockForWrite: jest.fn().mockResolvedValue(undefined),
+    mapDocLockConflict: jest.fn().mockReturnValue(false)
+}));
+
 jest.mock('../../src/prismaClient', () => ({
     __esModule: true,
     default: {
@@ -55,6 +60,7 @@ jest.mock('../../src/prismaClient', () => ({
         // resolveActive (pin + data) dla zamówień bez powiązanej oferty.
         pricelistVersion: { findFirst: jest.fn(async () => null) },
         settings: { findUnique: jest.fn(async () => null) },
+        order_positions: { findMany: jest.fn(async () => []) },
         $queryRaw: jest.fn(),
         $transaction: jest.fn()
     },
@@ -75,6 +81,7 @@ function createApp() {
 
 beforeEach(() => {
     jest.resetAllMocks();
+    (prisma.order_positions.findMany as jest.Mock).mockResolvedValue([]);
     mockUser.id = 'user-id';
     mockUser.role = 'user';
     mockUser.subUsers = [];
@@ -110,7 +117,8 @@ function txDelegating(model: 'orders_rury_rel' | 'orders_studnie_rel') {
             },
             offers_rel: (prisma as any).offers_rel,
             offers_studnie_rel: (prisma as any).offers_studnie_rel,
-            document_shares: (prisma as any).document_shares
+            document_shares: (prisma as any).document_shares,
+            order_positions: (prisma as any).order_positions
         });
 }
 
@@ -168,7 +176,8 @@ describe('order stamp (rury)', () => {
                 orders_rury_rel: {
                     findUnique: prisma.orders_rury_rel.findUnique,
                     updateMany
-                }
+                },
+                order_positions: prisma.order_positions
             })
         );
         const res = await request(createApp())
@@ -235,7 +244,8 @@ describe('order stamp (zapis — dziedziczenie z oferty)', () => {
                 orders_rury_rel: {
                     findUnique: prisma.orders_rury_rel.findUnique,
                     updateMany
-                }
+                },
+                order_positions: prisma.order_positions
             })
         );
         const res = await request(createApp())

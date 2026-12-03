@@ -1,6 +1,6 @@
 import request from 'supertest';
 import express from 'express';
-import orderRoutes from '../src/routes/orders/studnieOrders';
+import orderRoutes from '../src/routes/orders/studnieOrders.crud';
 import prisma from '../src/prismaClient';
 
 // Mock auth middleware
@@ -16,50 +16,71 @@ jest.mock('../src/db', () => ({
     logAudit: jest.fn()
 }));
 
-jest.mock('../src/prismaClient', () => ({
-    __esModule: true,
-    Prisma: jest.requireActual('../generated/prisma-postgres/client').Prisma,
-    default: {
-        orders_studnie_rel: {
-            findMany: jest.fn(),
-            findUnique: jest.fn(),
-            upsert: jest.fn(),
-            delete: jest.fn(),
-            update: jest.fn(),
-            create: jest.fn(),
-            updateMany: jest.fn()
-        },
-        offers_studnie_rel: {
-            findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
-                id: where.id,
-                userId: 'test-user',
-                pricelistVersionId: null
-            })),
-            findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
-                where.id.in.map((id) => ({ id, pricelistVersionId: null }))
-            )
-        },
-        pricelistVersion: { findFirst: jest.fn(async () => null) },
-        settings: { findUnique: jest.fn(async () => null) },
-        document_shares: {
-            findFirst: jest.fn(async () => null),
-            deleteMany: jest.fn(async () => ({ count: 0 }))
-        },
-        production_orders_rel: {
-            findMany: jest.fn()
-        },
-        // Raw SQL methods used in studnieOrders.ts
-        $queryRaw: jest.fn(),
-        $queryRawUnsafe: jest.fn(),
-        $executeRawUnsafe: jest.fn(),
-        $executeRaw: jest.fn(),
-        // P0-C/D2: PUT/DELETE w $transaction — tx deleguje do mocków.
-        $transaction: jest.fn(async (fn: any) => {
-            const prismaMock = jest.requireMock('../src/prismaClient').default;
-            return fn(prismaMock);
-        })
-    }
-}));
+jest.mock('../src/prismaClient', () => {
+    let nextIdPzk = 1n;
+    return {
+        __esModule: true,
+        Prisma: jest.requireActual('../generated/prisma-postgres/client').Prisma,
+        default: {
+            orders_studnie_rel: {
+                findMany: jest.fn(),
+                findUnique: jest.fn(),
+                upsert: jest.fn(),
+                delete: jest.fn(),
+                update: jest.fn(),
+                create: jest.fn(),
+                updateMany: jest.fn()
+            },
+            order_positions: {
+                findMany: jest.fn(async () => []),
+                create: jest.fn(async () => ({ idPzk: nextIdPzk++ })),
+                update: jest.fn(async () => ({})),
+                deleteMany: jest.fn(async () => ({ count: 0 }))
+            },
+            studnie_order_positions: {
+                create: jest.fn(async () => ({})),
+                update: jest.fn(async () => ({}))
+            },
+            studnie_order_position_configs: {
+                deleteMany: jest.fn(async () => ({ count: 0 })),
+                createMany: jest.fn(async () => ({ count: 0 }))
+            },
+            studnie_order_position_transitions: {
+                deleteMany: jest.fn(async () => ({ count: 0 })),
+                createMany: jest.fn(async () => ({ count: 0 }))
+            },
+            offers_studnie_rel: {
+                findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
+                    id: where.id,
+                    userId: 'test-user',
+                    pricelistVersionId: null
+                })),
+                findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+                    where.id.in.map((id) => ({ id, pricelistVersionId: null }))
+                )
+            },
+            pricelistVersion: { findFirst: jest.fn(async () => null) },
+            settings: { findUnique: jest.fn(async () => null) },
+            document_shares: {
+                findFirst: jest.fn(async () => null),
+                deleteMany: jest.fn(async () => ({ count: 0 }))
+            },
+            production_orders_rel: {
+                findMany: jest.fn()
+            },
+            // Raw SQL methods used in studnieOrders.ts
+            $queryRaw: jest.fn(),
+            $queryRawUnsafe: jest.fn(),
+            $executeRawUnsafe: jest.fn(),
+            $executeRaw: jest.fn(),
+            // P0-C/D2: PUT/DELETE w $transaction — tx deleguje do mocków.
+            $transaction: jest.fn(async (fn: any) => {
+                const prismaMock = jest.requireMock('../src/prismaClient').default;
+                return fn(prismaMock);
+            })
+        }
+    };
+});
 
 describe('Partial Orders Backend Logic', () => {
     let app: express.Application;

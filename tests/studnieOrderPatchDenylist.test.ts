@@ -43,7 +43,15 @@ jest.mock('../src/prismaClient', () => ({
             findUnique: jest.fn(),
             update: (...args: unknown[]) => updateMock(...args),
             updateMany: (...args: unknown[]) => updateManyMock(...args)
-        }
+        },
+        $transaction: jest.fn(async (fn: (tx: unknown) => unknown) =>
+            fn({
+                orders_studnie_rel: {
+                    update: (...args: unknown[]) => updateMock(...args),
+                    updateMany: (...args: unknown[]) => updateManyMock(...args)
+                }
+            })
+        )
     }
 }));
 

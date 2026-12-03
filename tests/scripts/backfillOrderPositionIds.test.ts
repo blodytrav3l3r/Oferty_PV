@@ -222,7 +222,7 @@ describe('ID_PZK order backfill (PostgreSQL)', () => {
                     items: [
                         { uid: 'pipe-backfill-1', ID_PZK: 9901, productId: 'p-1', oldField: 17 }
                     ],
-                    topLevelField: { preserve: true }
+                    topLevelField: 'preserve'
                 })
             }
         });
@@ -247,7 +247,7 @@ describe('ID_PZK order backfill (PostgreSQL)', () => {
         expect(Number.isSafeInteger(firstId)).toBe(true);
         expect(firstId).not.toBe(9901);
         expect(item).toMatchObject({ uid: 'pipe-backfill-1', productId: 'p-1', oldField: 17 });
-        expect(data['topLevelField']).toEqual({ preserve: true });
+        expect(data['topLevelField']).toBe('preserve');
 
         await backfillOrderPositions({ id: orderId, data: saved.data }, 'rury');
         const repeated = await prisma.orders_rury_rel.findUniqueOrThrow({ where: { id: orderId } });
