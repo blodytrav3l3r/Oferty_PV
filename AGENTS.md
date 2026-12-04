@@ -96,6 +96,7 @@ Dyscyplina kontekstu:
 
 ### Bezpieczeństwo Git — Git Safety (obowiązkowe, SSoT `docs/development/GIT_SAFETY.md`)
 
+- Dla tego użytkownika kanonicznym checkoutem jest `I:\GitHub\Oferty_PV` na lokalnym `main`; stosuj workflow z `docs/AUTONOMY_CONTRACT.md#commit-i-push`. Nie commituj rutynowych zmian w worktree Codexa ani nie wypychaj jego `HEAD` bezpośrednio na `main`.
 - Zakaz destrukcyjnego Gita do naprawy build/test/lint/typecheck (`FAIL → diagnose → fix → rerun`).
 - Zakaz odrzucania worktree bez wyraźnego żądania. Przed destrukcją Tier A (`checkout --`, `restore`, `reset --hard`, `clean -f*`): snapshot → verify → `--force`; `verify FAIL` → STOP.
 - Bez omijania safety layer (`spawnSync('git')` bez shella omija wrapper na Windows).

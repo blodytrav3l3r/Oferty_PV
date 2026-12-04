@@ -21,6 +21,10 @@
 
 ## Commit i push
 
+- **Kanoniczny checkout tego użytkownika:** `I:\GitHub\Oferty_PV`, branch `main`. Do zwykłej pracy używaj tego checkoutu; nie twórz ani nie wybieraj zarządzanego worktree Codexa, chyba że użytkownik wyraźnie poprosi o izolację. Jeśli sesja została otwarta w worktree, kieruj odczyt/zapis do kanonicznego checkoutu zamiast commitować na `codex/*`.
+- Na początku sprawdź branch i `git status -sb` kanonicznego checkoutu. Jeżeli `main` jest za `origin/main`, a nie ma zmian śledzonych ani konfliktu ścieżek z plikami nieśledzonymi, zaktualizuj go wyłącznie przez `git pull --ff-only origin main`. Przy zmianach lokalnych lub rozbieżnej historii zachowaj je i zatrzymaj synchronizację do czasu ustalenia bezpiecznego rozwiązania.
+- Commituj na lokalnym `main` przez `node scripts/commit.mjs`; wtedy lokalny branch przesuwa się razem z commitem. Push wykonuj na jawne `origin/main` po wymaganym GO. Nie używaj `git push HEAD:main` z osobnego worktree jako zamiennika pracy na lokalnym `main`.
+- Po pushu potwierdź zgodność lokalnego `main` z `origin/main`. Jeżeli wyjątkowo użyto zatwierdzonego worktree, fast-forwarduj kanoniczny checkout tylko wtedy, gdy jest czysty w śledzonych plikach i `--ff-only` jest możliwe; nigdy nie używaj `reset` do synchronizacji.
 - Przed commitem sprawdź branch, status, staged diff i zakres zmian. Nie dołączaj niepowiązanej pracy.
 - Commit dokumentacji lub testów może wykonać agent autonomicznie po przejściu wymaganych bram.
 - Commit zawierający kod wymaga zgody na opisaną paczkę zmian. Zgoda na implementację obejmuje commit tej samej paczki, ale nie obejmuje pushu.
