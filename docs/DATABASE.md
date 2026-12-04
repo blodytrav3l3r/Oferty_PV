@@ -112,6 +112,18 @@ kontrola TOC nie odtwarza danych i nie jest restore drill. Lokalny smoke
 wymagany jest osobny restore drill do izolowanego celu, z oceną RPO/RTO.
 Wymagania bezpieczeństwa i kontrakty komend są w [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
+### Tożsamość pozycji zamówień `ID_PZK`
+
+Pozycje rur i studni mają wspólny rekord w `order_positions`; szczegóły typu
+zamówienia i podpozycje konfiguracji studni są relacyjne. Numer przydziela
+osobna baza alokatora PostgreSQL, a niezależny zewnętrzny high-water chroni go
+przed ponownym użyciem po odtworzeniu starszej kopii. Backup głównej bazy nie
+obejmuje alokatora ani zewnętrznego rejestru. Ich konfiguracja, osobna retencja,
+restore drill i warunki produkcyjnego GO są opisane w
+[`cutover/order-position-ids.md`](cutover/order-position-ids.md). Nie uruchamiaj
+produkcji, jeśli alokator lub high-water jest niedostępny albo nie można
+potwierdzić jego najwyższego wydanego numeru.
+
 ## 5. Dane i historia migracji
 
 Kanoniczny model Prisma znajduje się w `prisma/schema.prisma`, a źródłem zmian

@@ -115,6 +115,17 @@ Eksporty XLSX zamówień dodają opcjonalną kolumnę numeryczną `ID_PZK`. W ek
 
 Import przyjmuje też pliki z historycznym `kind` sprzed rebrandingu (stary prefiks nazwy, format `offer`/`order`); eksport zawsze zapisuje aktualny `kind`.
 
+JSON 1:1 zamówienia przenosi cały obiekt zwrócony przez API, w tym bieżące
+numery `ID_PZK` pozycji. Są one informacją o tożsamości w źródłowym systemie,
+nie poleceniem ustawienia numeru w systemie docelowym. Backend ignoruje wartość
+z pliku: przy imporcie do istniejącego lokalnego nagłówka zachowuje `ID_PZK`
+pozycji pewnie dopasowanych po `uid`/`well.id`; pozycjom nowym nadaje świeże
+numery. Jeśli import tworzy nowy nagłówek (np. import kopii), wszystkie jego
+pozycje otrzymują lokalne numery, nawet gdy JSON zawiera numery z innej bazy.
+Niepewne dopasowanie blokuje zapis. Importowana oferta nie otrzymuje `ID_PZK`;
+numery są tożsamością pozycji zamówienia. Szczegóły kontraktu i ograniczenia
+zakresu liczb opisuje [model zamówień](../ORDER_DATA_MODEL.md).
+
 ## Obsługa konfliktów
 
 Przy imporcie oferty o numerze który już istnieje w systemie:

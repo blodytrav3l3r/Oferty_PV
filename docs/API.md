@@ -1,6 +1,6 @@
 # API — dokumentacja endpointów
 
-**Wersja:** 1.68.1  
+**Wersja:** 1.68.2  
 **Ostatnia aktualizacja:** 2026-11-07
 
 **Swagger/OpenAPI:** `/api/docs` (po uruchomieniu serwera), surowy JSON: `GET /api/docs.json`. Specyfikacja jest generowana z adnotacji `@openapi` w wybranych plikach; jej pokrycie jest częściowe i nie stanowi kompletnego źródła kontraktów.
@@ -34,7 +34,7 @@ Publiczny numer wersji aplikacji.
 **Odpowiedź:**
 
 ```json
-{ "version": "1.68.1" }
+{ "version": "1.68.2" }
 ```
 
 ### `GET /health/live`
@@ -70,12 +70,12 @@ Diagnostyka systemowa (tylko admin). Zwraca `version`, `commitHash`, `branch`, `
 
 ```json
 {
-    "version": "1.68.1",
+    "version": "1.68.2",
     "commitHash": "389dd6e",
     "branch": "main",
     "buildDate": "2026-08-09T00:00:00.000Z",
     "environment": "development",
-    "dbVersion": "1.68.1",
+    "dbVersion": "1.68.2",
     "uptime": 123.45,
     "memory": { ... }
 }
@@ -351,6 +351,22 @@ Wymaga autoryzacji.
 | GET    | `/api/orders-studnie/:id/export-karta-pdf`  | Eksport karty budowy do PDF        |
 | GET    | `/api/orders-studnie/:id/export-karta-docx` | Eksport karty budowy do DOCX       |
 
+### Tożsamość pozycji zamówień — `ID_PZK`
+
+Odpowiedzi API zamówień zawierają numeryczne `ID_PZK` w `items[]` (rury) i
+`wells[]` (studnie). Numer pochodzi z relacyjnej tabeli `order_positions`, a
+nie z JSON nagłówka. Backend ignoruje `ID_PZK` przesłany przez klienta lub plik
+importu. Przy aktualizacji istniejącego nagłówka zachowuje numery pozycji
+dopasowanych po `uid` albo `well.id`; nowym pozycjom nadaje nowe numery.
+Niepewne lub niejednoznaczne dopasowanie przerywa zapis błędem. Nowy nagłówek,
+w tym importowany jako nowy dokument, otrzymuje lokalne numery dla swoich
+pozycji.
+
+`ID_PZK` jest wspólne dla rur i studni, unikalne w całej tabeli pozycji i
+ograniczone do `Number.MAX_SAFE_INTEGER` dla bezpiecznej serializacji JSON.
+Nowe numery wymagają osobnej bazy alokatora oraz zewnętrznego high-water; ich
+brak blokuje zapis nowych pozycji i może zwrócić `503`.
+
 ## Zlecenia produkcyjne (`/api/orders-studnie/production`)
 
 Wymaga autoryzacji.
@@ -367,6 +383,12 @@ Wymaga autoryzacji.
 | POST   | `/api/orders-studnie/production/recycle-numbers`   | Zwrot numerów do puli                    |
 | POST   | `/api/orders-studnie/production/print-count-batch` | Hurtowe liczniki wydruków                |
 | POST   | `/api/orders-studnie/production/:id/print-count`   | Inkrementacja licznika wydruków          |
+
+Zlecenie produkcyjne ma własne `id` i własny numer `productionNumber`.
+Opcjonalne `ID_PZK` w odpowiedzi jest referencją do pozycji studni zamówienia,
+z którego utworzono PZ; nie jest nowym numerem zlecenia. Przy zapisie serwer
+ustala tę referencję na podstawie powiązania zamówienia i studni i ignoruje
+wartość `ID_PZK` z payloadu.
 
 > **Uwaga (P2 audytu 2026-10-19):** `GET /api/orders-studnie/production` ciągnie pełną kolumnę
 > `data` (blob na wiersz) — przy dużych tabelach to MB zamiast KB. Do list/scrolla używaj
@@ -910,20 +932,20 @@ Odpowiedź po przekroczeniu: `429` + nagłówek `Retry-After`.
 
 ## Statusy HTTP
 
-| Status | Znaczenie w API                                                                                                                                                 |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 200    | Sukces (GET/PUT/PATCH/DELETE zwracają JSON, eksporty — plik)                                                                                                    |
-| 201    | Utworzono wersję cennika: `POST /api/pricelist-versions/:type/drafts` oraz `clone-draft` (approve/publish/activate/backdate = 200)                              |
-| 204    | Raport CSP przyjęty (`POST /api/csp-report`, bez body)                                                                                                          |
-| 400    | Błąd walidacji (Zod przez `validateData`, zły format, invalid numeric input — patrz niżej)                                                                      |
-| 401    | Brak/nieprawidłowa sesja (brak cookie `authToken`, wygasła lub unieważniona; kody `SESSION_IDLE_EXPIRED` po 1h bezczynności / `SESSION_EXPIRED` po 7d absolute) |
-| 403    | Brak uprawnień (rola, ownership, full-wipe klientów dla nie-admina, revoke share)                                                                               |
-| 404    | Brak zasobu (404 zamiast 403 także przy odmowie dostępu do eksportu — anti-oracle)                                                                              |
-| 409    | Konflikt (zajęty login, `VERSION_CONFLICT` przy ślepym zapisie, `USED_BY_STUDNIE` przy DELETE PRECO, duplikat transferu)                                        |
-| 422    | Błąd semantyczny: nieznany typ wersji, `NON_FINITE_SCORE` w AI batch                                                                                            |
-| 429    | Rate limit (`Retry-After`); także zapis w toku (lock)                                                                                                           |
-| 500    | Wewnętrzny błąd serwera (generyczny, bez wycieku szczegółów)                                                                                                    |
-| 503    | Niedostępne: chwilowa awaria weryfikacji sesji (`AUTH_UNAVAILABLE`), DB niegotowa (`/health/ready`), Chromium (`/health/pdf`), AI OFF, flagi                    |
+| Status | Znaczenie w API                                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 200    | Sukces (GET/PUT/PATCH/DELETE zwracają JSON, eksporty — plik)                                                                                                       |
+| 201    | Utworzono wersję cennika: `POST /api/pricelist-versions/:type/drafts` oraz `clone-draft` (approve/publish/activate/backdate = 200)                                 |
+| 204    | Raport CSP przyjęty (`POST /api/csp-report`, bez body)                                                                                                             |
+| 400    | Błąd walidacji (Zod przez `validateData`, zły format, invalid numeric input — patrz niżej)                                                                         |
+| 401    | Brak/nieprawidłowa sesja (brak cookie `authToken`, wygasła lub unieważniona; kody `SESSION_IDLE_EXPIRED` po 1h bezczynności / `SESSION_EXPIRED` po 7d absolute)    |
+| 403    | Brak uprawnień (rola, ownership, full-wipe klientów dla nie-admina, revoke share)                                                                                  |
+| 404    | Brak zasobu (404 zamiast 403 także przy odmowie dostępu do eksportu — anti-oracle)                                                                                 |
+| 409    | Konflikt (zajęty login, `VERSION_CONFLICT` przy ślepym zapisie, `USED_BY_STUDNIE` przy DELETE PRECO, duplikat transferu)                                           |
+| 422    | Błąd semantyczny: nieznany typ wersji, `NON_FINITE_SCORE` w AI batch                                                                                               |
+| 429    | Rate limit (`Retry-After`); także zapis w toku (lock)                                                                                                              |
+| 500    | Wewnętrzny błąd serwera (generyczny, bez wycieku szczegółów)                                                                                                       |
+| 503    | Niedostępne: chwilowa awaria weryfikacji sesji (`AUTH_UNAVAILABLE`), DB niegotowa (`/health/ready`), Chromium (`/health/pdf`), AI OFF, flagi lub alokator `ID_PZK` |
 
 `requireAuth` zwraca `401` dla braku, wygaśnięcia lub unieważnienia sesji. Jeśli PostgreSQL chwilowo nie pozwala potwierdzić sesji albo użytkownika, zwraca generyczne `503 { error: "Uwierzytelnienie chwilowo niedostępne", code: "AUTH_UNAVAILABLE" }`. Szczegóły bazy pozostają wyłącznie w logach. Klient powinien zachować stan logowania i umożliwić ponowienie; nie może traktować `503` jak `401`.
 

@@ -4,6 +4,15 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.68.2](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.1...v1.68.2) (2026-12-04)
+
+### Bug Fixes
+
+- **ci:** configure id pzk allocator in e2e d0537cf
+- **orders:** guard position ids with durable high-water 4c88f12
+- **orders:** zabezpiecz identyfikatory pozycji 02b1fa1
+- **orders:** zabezpiecz powiazania i eksport id-pzk 86a0d75
+
 ### [1.68.1](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.0...v1.68.1) (2026-12-03)
 
 ### Features

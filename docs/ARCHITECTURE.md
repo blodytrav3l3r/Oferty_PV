@@ -1,6 +1,11 @@
 # Architektura — S.O.K. — System Ofert i Kalkulacji
 
-**Wersja:** 1.68.1  
+**Wersja:** 1.68.2
+
+Aktualny kontrakt pozycji zamówień, w tym relacyjny zapis `ID_PZK`, podpozycji
+studni i powiązania zleceń produkcyjnych, opisuje
+[`ORDER_DATA_MODEL.md`](ORDER_DATA_MODEL.md). Bieżące diagramy przepływu dla
+tego modelu są w [`architecture/data-flows.md`](architecture/data-flows.md).
 **Ostatnia weryfikacja kodu:** 2026-11-29 · HEAD `4f35a2b4`<br>
 **Stack:** Express + Prisma 7 + PostgreSQL 18 + VanillaJS SPA + ML Pipeline
 

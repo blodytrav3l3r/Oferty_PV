@@ -6,10 +6,10 @@ Zakres przebudowy testowej obejmuje czystą bazę PostgreSQL 18. Wszystkie dost�
 
 ## Najważniejsze odpowiedzi
 
-- Nagłówki zamówień nadal przechowują pełny dokument w tekstowej kolumnie `data` jako JSON. Bieżący etap relacyjny dodaje trwałą tożsamość wierszy pozycji; nie przenosi jeszcze pełnego payloadu biznesowego z `data`.
-- **Rury:** pozycje API są w `items[]`. Każdy element odpowiada pozycji skopiowanej z oferty, otrzymuje `orderedQuantity` i numeryczne `ID_PZK`; wspólna tabela nadrzędna oraz szczegół rur przechowują `ID_PZK`, klucz źródłowy i kolejność.
-- **Studnie:** pozycje API są w `wells[]`. Każda studnia ma numeryczne `ID_PZK` oraz konfiguracyjne podpozycje `config[]` i przejścia `przejscia[]`. Wiersze relacyjne tożsamości studni już istnieją, ale jej pola biznesowe i zagnieżdżone podpozycje nadal są w JSON.
-- `ID_PZK` jest wspólną, niezmienną pulą PostgreSQL dla rur i studni. Edycja i zmiana kolejności zachowują numer; usunięcie i ponowne dodanie nadaje nowy. `config[]`, `przejscia[]`, `well.id`, `uid`, `_elemId`, ID dokumentu i numer handlowy nie są zamienne z `ID_PZK`.
+- Nagłówki zamówień nadal przechowują w kolumnie tekstowej `data` JSON z polami, które nie zostały przeniesione do relacji. `ID_PZK` pozycji jest przechowywany w relacyjnej tabeli `order_positions`; dane podpozycji `config[]` i `przejscia[]` studni są przechowywane w relacyjnych tabelach potomnych.
+- **Rury:** pozycje API są w `items[]`. Każda pozycja otrzymuje numeryczne `ID_PZK`; payload pozostałych pól `items[]` pozostaje w `data`, a `order_positions` i `rury_order_positions` utrwalają tożsamość, typ, nagłówek, klucz źródłowy i kolejność.
+- **Studnie:** pozycje API są w `wells[]`. Pola studni poza `ID_PZK`, `config[]` i `przejscia[]` pozostają w JSON nagłówka. Tożsamość studni jest relacyjna, a `config[]` i `przejscia[]` mają własne tabele z numerem porządkowym oraz metadanymi obecności pól, dzięki czemu odczyt odtwarza kolejność i rozróżnia brak pola od `null`.
+- `ID_PZK` jest wspólną pulą dla pozycji rur i studni. Edycja i zmiana kolejności zachowują numer; usunięcie i ponowne dodanie nadaje nowy. Zlecenie produkcyjne ma własne `id` i może wskazywać `ID_PZK` pozycji studni jako referencję źródła. `config[]`, `przejscia[]`, `well.id`, `uid`, `_elemId`, ID dokumentu i numer handlowy nie są zamienne z `ID_PZK`.
 
 ## Zapis i odczyt
 
@@ -25,7 +25,10 @@ flowchart LR
   F --> H
   D --> I[(order_positions: ID_PZK, typ, nagłówek, klucz źródłowy, kolejność)]
   I --> J[(rury_order_positions lub studnie_order_positions)]
-  J --> H
+  J --> K[(studnie_order_position_configs)]
+  J --> L[(studnie_order_position_transitions)]
+  K --> H
+  L --> H
 ```
 
 Trasy wymagają uwierzytelnienia. Listy pobiera `GET /api/orders-rury` lub `GET /api/orders-studnie`; pojedynczy dokument `GET /:id`. Zapis zbiorczy używa `PUT /` z ciałem `{ "data": [ ...zamówienia ] }`; dostępny jest też `PATCH /:id`. Przy zapisie serwer wyjmuje wybrane pola do kolumn, a pozostałe serializuje do `data`. Gdy brak `id`, serwer może nadać `crypto.randomUUID()`. Przy odczycie kolumny `id`, właściciela, powiązania z ofertą, statusu, daty, wersji i wersji cennika są źródłem prawdy względem ewentualnych kopii w JSON.
@@ -34,19 +37,21 @@ Trasy wymagają uwierzytelnienia. Listy pobiera `GET /api/orders-rury` lub `GET 
 
 ## Schemat relacyjny bazy
 
-| Tabela                    | Kolumny                                                                                               | Znaczenie                                                                                                                      |
-| ------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `orders_rury_rel`         | `id` (PK), `userId`, `offerId`, `createdAt`, `status`, `data`, `version`, `pricelistVersionId`        | Nagłówek i pełny JSON zamówienia rur; dotychczasowe źródło prawdy dla pól biznesowych.                                         |
-| `orders_studnie_rel`      | `id` (PK), `userId`, `offerStudnieId`, `createdAt`, `status`, `data`, `version`, `pricelistVersionId` | Nagłówek i pełny JSON zamówienia studni; dotychczasowe źródło prawdy dla pól biznesowych.                                      |
-| `order_positions`         | `ID_PZK` (`BIGINT`, PK), `kind`, jedno FK nagłówka, `sourceKey`, `ordinal`                            | Wspólna tożsamość wiersza pozycji, klucz źródłowy w obrębie nagłówka i kolejność. Złożone ograniczenia wymuszają właściwy typ. |
-| `rury_order_positions`    | `ID_PZK` (PK/FK), `kind='rury'`                                                                       | Szczegół typu rur; obecnie zawiera tylko tożsamość, bez pól payloadu.                                                          |
-| `studnie_order_positions` | `ID_PZK` (PK/FK), `kind='studnie'`                                                                    | Szczegół typu studni; obecnie zawiera tylko tożsamość, bez pól payloadu.                                                       |
+| Tabela                               | Kolumny                                                                                               | Znaczenie                                                                                                                            |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `orders_rury_rel`                    | `id` (PK), `userId`, `offerId`, `createdAt`, `status`, `data`, `version`, `pricelistVersionId`        | Nagłówek i JSON zamówienia rur; zawiera payload `items[]` poza relacyjnym `ID_PZK`.                                                  |
+| `orders_studnie_rel`                 | `id` (PK), `userId`, `offerStudnieId`, `createdAt`, `status`, `data`, `version`, `pricelistVersionId` | Nagłówek i JSON zamówienia studni; `ID_PZK`, `config[]` i `przejscia[]` są dołączane z relacji.                                      |
+| `order_positions`                    | `ID_PZK` (`BIGINT`, PK), `kind`, FK do jednego nagłówka, `sourceKey`, `ordinal`                       | Wspólna tożsamość pozycji, klucz źródłowy w obrębie nagłówka i kolejność. Ograniczenia PostgreSQL wymuszają właściwy typ i szczegół. |
+| `rury_order_positions`               | `ID_PZK` (PK/FK), `kind='rury'`                                                                       | Szczegół typu rur; payload pól pozycji rur pozostaje w JSON nagłówka.                                                                |
+| `studnie_order_positions`            | `ID_PZK` (PK/FK), `kind='studnie'`, `configState`, `transitionsState`                                 | Szczegół studni oraz stan tablic podpozycji (`missing`, `null` albo `array`).                                                        |
+| `studnie_order_position_configs`     | `ID_PZK`, `ordinal`, kolumny allowlisty komponentu, `fieldPresence`                                   | Relacyjne elementy `config[]`, w kolejności; zachowują obecność pól i wartości skalarne.                                             |
+| `studnie_order_position_transitions` | `ID_PZK`, `ordinal`, kolumny allowlisty przejścia, `fieldPresence`                                    | Relacyjne elementy `przejscia[]`, w kolejności; zachowują typy wybranych wartości mieszanych.                                        |
 
-`data` jest opcjonalną kolumną tekstową zawierającą serializowany JSON i nadal przechowuje pełny payload pozycji. Tabele tożsamości są jego relacyjnym indeksem, a nie ukończoną migracją danych biznesowych. Szczegóły wymuszają zgodny discriminator i dokładnie jeden właściwy wiersz szczegółu na koniec transakcji; powiązanie z nagłówkiem znajduje się wyłącznie w `order_positions`. Schemat nie deklaruje relacji/kluczy obcych między zamówieniami a ofertami. `offerId` i `offerStudnieId` są kolumnami indeksowanymi, używanymi do powiązania dokumentu z ofertą.
+`data` jest kolumną tekstową z serializowanym JSON. Pozostaje tam payload nagłówka, payload pozycji rur oraz pola studni inne niż relacyjnie przechowywane `ID_PZK`, `config[]` i `przejscia[]`. Odczyt API łączy JSON nagłówka z tożsamością pozycji i podpozycjami relacyjnymi w kolejności `ordinal`. `fieldPresence` i stan tablic zachowują różnicę między brakiem właściwości, `null` i tablicą. Złożone klucze obce, discriminator i odroczony constraint trigger wymagają właściwego szczegółu rur albo studni na końcu transakcji; powiązanie nagłówka znajduje się tylko w `order_positions`. Schemat nie deklaruje relacji/kluczy obcych między zamówieniami a ofertami. `offerId` i `offerStudnieId` są kolumnami indeksowanymi, używanymi do powiązania dokumentu z ofertą.
 
-PostgreSQL przydziela `ID_PZK` z sekwencji `BIGINT NO CYCLE`, ograniczonej do `9007199254740991` (`Number.MAX_SAFE_INTEGER`). API zwraca bezpieczną liczbę JavaScript. Wartość dostarczona przez klienta lub import jest ignorowana. Pełny historyczny backfill, biznesowe kolumny szczegółów i tabele dla `config[]`/`przejscia[]` nie są jeszcze wdrożone.
+Runtime rezerwuje `ID_PZK` przez sekwencję `BIGINT NO CYCLE` w osobnej bazie alokatora; trwały high-water jest też warunkowo zapisywany do skonfigurowanego zewnętrznego magazynu S3-compatible. Zwracany zakres kończy się na `9007199254740991` (`Number.MAX_SAFE_INTEGER`), aby API mogło bezpiecznie zwrócić liczbę JavaScript. Wartość przesłana przez klienta lub plik importu nie jest źródłem prawdy. Brak lub błąd alokatora/high-water blokuje nadanie nowego ID. Szczegóły provisioningu, backupu, odtwarzania i nierozstrzygnięte bramki produkcyjne opisuje [runbook ID_PZK](cutover/order-position-ids.md) oraz [wdrożenie](DEPLOYMENT.md).
 
-### ERD bieżącego pilotażu
+### ERD bieżącego modelu pozycji
 
 ```mermaid
 erDiagram
@@ -54,6 +59,9 @@ erDiagram
   orders_studnie_rel ||--o{ order_positions : zawiera
   order_positions ||--o| rury_order_positions : szczegol_rur
   order_positions ||--o| studnie_order_positions : szczegol_studni
+  studnie_order_positions ||--o{ studnie_order_position_configs : config
+  studnie_order_positions ||--o{ studnie_order_position_transitions : przejscia
+  order_positions ||--o{ production_orders_rel : wskazuje_zrodlo
 
   orders_rury_rel {
     TEXT id PK
@@ -78,12 +86,33 @@ erDiagram
   studnie_order_positions {
     BIGINT ID_PZK PK
     TEXT kind
+    TEXT configState
+    TEXT transitionsState
+  }
+  studnie_order_position_configs {
+    BIGINT ID_PZK FK
+    INTEGER ordinal PK
+    TEXT productId
+    TEXT[] fieldPresence
+  }
+  studnie_order_position_transitions {
+    BIGINT ID_PZK FK
+    INTEGER ordinal PK
+    TEXT productId
+    TEXT tempCategory
+    TEXT[] fieldPresence
+  }
+  production_orders_rel {
+    TEXT id PK
+    BIGINT ID_PZK FK
+    TEXT orderId
+    TEXT wellId
   }
 ```
 
-Diagram przedstawia schemat wdrożony w lokalnym kodzie. CHECK, złożone FK i odroczony constraint trigger wymagają jednego szczegółu odpowiadającego `kind`; dokładnie jeden z dwóch szczegółów musi istnieć po `COMMIT`. Diagram nie przedstawia jeszcze przyszłych kolumn szczegółów biznesowych ani relacyjnych tabel potomnych `config[]`/`przejscia[]`, których mapowanie czeka na kompletny inwentarz.
+CHECK, złożone FK i odroczony constraint trigger wymagają jednego szczegółu odpowiadającego `kind`; dokładnie jeden właściwy szczegół musi istnieć po `COMMIT`. Klucze główne tabel potomnych to `(ID_PZK, ordinal)`, a rekordy odczytuje się w kolejności `ordinal`. Wiersz `production_orders_rel` zachowuje własne `id`; jego `ID_PZK` jest opcjonalną referencją do pozycji studni, złożoną z `orderId` i `wellId`, a nie nowym numerem pozycji.
 
-Tabela [`production_orders_rel`](../prisma/schema.prisma#L548) jest odrębnym typem dokumentu produkcyjnego. Ma własny `id` oraz pola łączące `orderId`, `wellId`, `elementIndex` i `elementKey`; nie przechowuje podpozycji zamówienia w miejsce `items[]` lub `wells[].config[]`.
+Tabela [`production_orders_rel`](../prisma/schema.prisma#L662) jest odrębnym typem dokumentu produkcyjnego. Ma własne `id` oraz pola łączące `orderId`, `wellId`, `elementIndex` i `elementKey`. Dla PZ tworzonego z pozycji zamówienia studni zapisuje referencję `ID_PZK`; nie nadaje nowego `ID_PZK` zleceniu ani komponentowi.
 
 ## Zamówienie rur
 
@@ -150,9 +179,9 @@ Każdy zachowany element `config[]` opisuje komponent/produkt konfiguracji i ma 
 
 Każdy zachowany element `przejscia[]` opisuje przejście rurowe albo własne i może mieć pola: `productId`, `dn`, `rzednaWlaczenia`, `angle`, `angleExecution`, `angleGony`, `flowType`, `doplata`, `frozenPrice`, `frozenPriceBase`, `frozenName`, `frozenDrillingPrice`, `frozenDrillingName`, `frozenDrillingDn`, `frozenTransitionPrice`, `katWlaczenia`, `isCustom`, `customName`, `customPrice`, `customWeight`, `customTypeId`, `zapasDol`, `zapasGora`, `zapasDolMin`, `zapasGoraMin`, `id`, `displayIndex`, `tempCategory`, `spadekKineta`, `spadekMufa`. DTO zachowuje przejście, jeżeli ma `productId` albo `isCustom: true` i `customName`; sam `tempCategory` nie tworzy pozycji zamówienia.
 
-Powyższe allowlisty są zdefiniowane w [`orderDto.js`](../public/js/studnie/orderDto.js#L25). Między innymi `config[]` i `przejscia[]` są **podpozycjami wewnątrz studni**, a nie pozycjami z własnymi wierszami tabeli zamówień. `wellsExport[]` to projekcja pomocnicza; do odtworzenia produktu trzeba czytać `wells[]`.
+Powyższe allowlisty są zdefiniowane w [`orderDto.js`](../public/js/studnie/orderDto.js#L25), a relacyjne mapowanie pól `config[]` i `przejscia[]` w [`orderPositionSubitems.ts`](../src/services/orderPositionSubitems.ts#L10). Są to **podpozycje wewnątrz studni**: mają własne wiersze relacyjne i kolejność, ale nie dostają osobnego `ID_PZK`. `wellsExport[]` to projekcja pomocnicza; do odtworzenia produktu trzeba czytać `wells[]` wraz z projekcją relacyjną podpozycji.
 
-Allowlista DTO opisuje aktualny transport, a nie wszystkie struktury historyczne. Archiwum audit ujawniło dodatkowe pola wymienione powyżej. `przejscia[].tempCategory` jest aktywnym polem biznesowym: służy do określania i walidowania kategorii przejścia, także dla wpisów bez `productId`; należy zachować je relacyjnie jako zapisaną wartość, bez niepotwierdzonego FK do katalogu. `well.wkladka` pozostaje semantycznie nierozstrzygnięte i nie jest utożsamiane z innymi polami `wkladka`; przed mapowaniem trzeba potwierdzić jego producenta lub konsumenta. Wymagany jest inwentarz struktur używanych przez aktualny kod, niezależnie od dostępności dawnych rekordów. Dane testowe przeznaczone do wyczyszczenia nie wymagają backfillu; obsługiwane pola i zachowanie muszą przejść testy na reprezentatywnych danych.
+Allowlista DTO opisuje aktualny transport, a nie wszystkie struktury historyczne. Archiwum audit ujawniło dodatkowe pola wymienione powyżej. `przejscia[].tempCategory` jest aktywnym polem biznesowym: służy do określania i walidowania kategorii przejścia, także dla wpisów bez `productId`; jest zachowywane w relacyjnej kolumnie tekstowej, bez niepotwierdzonego FK do katalogu. `well.wkladka` pozostaje nierozstrzygnięte w historycznym archiwum i nie jest utożsamiane z innymi polami `wkladka`. Implementacja relacyjnych podpozycji odwzorowuje pola dopuszczone przez aktualny serwis/DTO, ich kolejność oraz obecność; nie dowodzi kompletności względem nieudostępnionych historycznych baz.
 
 ### Klasyfikacja pól widocznych w lokalnym archiwum
 
@@ -160,13 +189,13 @@ Manifest `docs/plans/2026-12-02-audit-archive-json-inventory.json` obejmuje 226 
 
 | Ścieżki                                                                                                                            | Klasyfikacja i działanie                                                                                                                                                                       |
 | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wells[*]` biznesowe wymiary, warianty, materiały i wykonanie; `uwagi`, `warehouse`, `wellHeight`                                  | Zachowywane przez DTO; pola biznesowe do relacji. `uwagi` jest widoczne dla użytkownika, a `warehouse`/`wellHeight` wpływają na wejście AI/ML.                                                 |
-| `config[*]` pola produktu, ilości, zamrożonych cen/nazw i `_elemId`; `przejscia[*]` dane wykonania, produktu, cen i `tempCategory` | Podpozycje biznesowe do relacyjnych tabel z ordinalem. `tempCategory` jest aktywną kategorią przejścia, także przy braku `productId`; nie zakładać FK do katalogu bez dalszego dowodu.         |
+| `wells[*]` biznesowe wymiary, warianty, materiały i wykonanie; `uwagi`, `warehouse`, `wellHeight`                                  | Pozostają w payloadzie JSON zamówienia i są zachowywane przez DTO. `uwagi` jest widoczne dla użytkownika, a `warehouse`/`wellHeight` wpływają na wejście AI/ML.                                |
+| `config[*]` pola produktu, ilości, zamrożonych cen/nazw i `_elemId`; `przejscia[*]` dane wykonania, produktu, cen i `tempCategory` | Przechowywane relacyjnie z `ID_PZK` rodzica i `ordinal`; mapa zachowuje obecność dozwolonych pól. `tempCategory` pozostaje zwykłym tekstem, bez niepotwierdzonego FK do katalogu.              |
 | `config[*].isPlaceholder` oraz cache/diagnostyka solvera i UI                                                                      | Potwierdzony stan przejściowy lub wyliczany; nie migrować do biznesowych tabel pozycji. Zachować zachowanie edytora przez odtworzenie z pól domenowych; historię diagnostyczną oceniać osobno. |
 | `wellsExport[*]`, `_xp`, `_xd`, `_xskip`                                                                                           | Projekcja/artefakty eksportu, a nie drugie źródło pozycji. Zachować lub odtwarzać do czasu wykazania parytetu legacy eksportu i wyszukiwania.                                                  |
 | Starsze `_aiScore`, `_mlOnline`, `_modelVersion`, `well.wkladka` oraz zanonimizowane `<dynamic-key>`                               | Nierozstrzygnięte. Zachować jako uzasadnione wyjątki na etapie migracji; nie uznawać za zbędne ani nie mapować na podstawie podobnej nazwy.                                                    |
 
-Wyniki tej klasyfikacji nie zamykają GO dla relacyjnego pilotażu: wymagane są dalsza analiza aktualnych producentów i konsumentów oraz testy parytetu funkcji. Pełny historyczny dump nie jest warunkiem implementacji czystej bazy testowej. Produkcyjne przełączenie pozostaje poza tym etapem i wymaga osobnego GO.
+Aktualny kod implementuje relacyjne `config[]` i `przejscia[]`, ale sama implementacja i testy kontraktowe nie dowodzą parytetu na pełnej, historycznej bazie. Dostępne archiwum audit jest wycinkiem, a nie pełnym dumpem. Produkcyjny cutover ma osobne bramki: rzeczywisty trwały high-water dla `ID_PZK`, odtworzenie i rollback zapisów po przełączeniu opisane w [runbooku](cutover/order-position-ids.md).
 
 ## Identyfikatory i ich ograniczenia
 
@@ -177,9 +206,9 @@ Wyniki tej klasyfikacji nie zamykają GO dla relacyjnego pilotażu: wymagane są
 | Pozycja rur          | `ID_PZK` oraz źródłowe `uid`         | `ID_PZK` jest globalnie unikalną tożsamością wiersza. `uid` jest kluczem dopasowania w obrębie nagłówka; nowy brakujący `uid` otrzymuje UUID.    |
 | Studnia w zamówieniu | `ID_PZK` oraz źródłowe `wells[i].id` | `ID_PZK` jest globalnie unikalną tożsamością wiersza. `well.id` jest kluczem dopasowania w obrębie nagłówka; dla nowej pozycji może dostać UUID. |
 | Komponent studni     | `wells[i].config[j]._elemId`         | Identyfikator elementu konfiguracji wykorzystywany m.in. przez produkcję; nie jest `ID_PZK` i nie tworzy osobnego biznesowego wiersza pozycji.   |
-| Przejście studni     | pozycja w `przejscia[]`              | Podpozycja bez własnego `ID_PZK`; jej relacyjny model i klucz techniczny pozostają do migracji.                                                  |
+| Przejście studni     | pozycja w `przejscia[]`              | Relacyjna podpozycja z kluczem `(ID_PZK rodzica, ordinal)`; bez własnego `ID_PZK`.                                                               |
 
-Backend dopasowuje edytowane pozycje po `uid`/`well.id` w obrębie tego samego nagłówka i nie pozwala nadpisać `ID_PZK` wartością klienta. Zmiana kolejności zachowuje ID, a brak pewnego dopasowania lub duplikat klucza odrzuca zapis; usunięcie pozycji i późniejsze dodanie tworzy nowy numer. Nowy nagłówek (np. kopia/import jako nowe zamówienie) dostaje nowe `ID_PZK`, nawet jeśli zachowuje ten sam klucz źródłowy. Pozycja zlecenia produkcyjnego pozostaje odrębnym rekordem i nie dziedziczy `ID_PZK` bez osobnej decyzji biznesowej.
+Backend dopasowuje edytowane pozycje po `uid`/`well.id` w obrębie tego samego nagłówka i nie pozwala nadpisać `ID_PZK` wartością klienta. Zmiana kolejności zachowuje ID, a brak pewnego dopasowania lub duplikat klucza odrzuca zapis; usunięcie pozycji i późniejsze dodanie tworzy nowy numer. Przy nowym nagłówku pozycje otrzymują nowe lokalne `ID_PZK`, nawet gdy plik transferowy zawiera obce numery. Zlecenie produkcyjne pozostaje osobnym rekordem z własnym `id`; gdy powstaje z pozycji zamówienia studni, jego `ID_PZK` wskazuje tę pozycję razem z `orderId` i `wellId`. Nie jest to nowa tożsamość ani nowy numer pozycji.
 
 Źródła identyfikatorów studni i konfiguracji: [`wellElemId.js`](../public/js/studnie/wellElemId.js#L5); selekcja pól przejść i studni: [`orderDto.js`](../public/js/studnie/orderDto.js#L42), [`orderDto.js`](../public/js/studnie/orderDto.js#L75), [`orderDto.js`](../public/js/studnie/orderDto.js#L179).
 

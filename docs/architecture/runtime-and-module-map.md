@@ -9,6 +9,7 @@
 - **Zakres:** rejestracja modułów SPA, montowanie API Express, granice uwierzytelniania i przepływ do bazy. Wskazane numery linii dotyczą powyższego HEAD.
 - **Ograniczenie:** mapa API potwierdza prefiksy i przypisane routery na wskazanym SHA, nie specyfikuje kontraktów payloadów ani pełnej macierzy uprawnień. Zweryfikuj ją ponownie przed użyciem jako bieżącej instrukcji.
 - **Uzupełnienie 2026-11-29:** nowy wpis o statystykach treningu według grup technologicznych zweryfikowano na `4f35a2b4838e6c0e2323966a12651399448d2a7a`; pozostałe mapy i numery linii w tym snapshotcie nadal odnoszą się do HEAD z 2026-11-06.
+- **Uzupełnienie 2026-12-04:** bieżący przepływ zamówień i `ID_PZK` zweryfikowano na `afc4a83f71215e8c887dcf293fc70374ad748da1`; zob. [model danych](../ORDER_DATA_MODEL.md) i [aktualny diagram zapisu/odczytu](data-flows.md#9-zapis-i-odczyt-pozycji-zamowien). Poniższa tabela rejestracji routerów pozostaje historycznym snapshotem z 2026-11-06 i nie aktualizuje numerów linii.
 
 ## Przepływ runtime
 
@@ -113,6 +114,7 @@ Poniższa tabela odwzorowuje wyłącznie rejestrację w `mountRoutes.ts` i impor
 - Zasady frontendowe, UI/UX i chronione obszary: [frontend.md](../agents/frontend.md), [UI_GUIDELINES.md](../UI_GUIDELINES.md).
 - Warstwy backendu i API: [backend.md](../agents/backend.md).
 - Kontrakt granicy iframe: [ADR-014](../adr/ADR-014-iframe-boundary.md).
+- Aktualny kontrakt `ID_PZK`, relacyjne podpozycje i referencje PZ: [ORDER_DATA_MODEL.md](../ORDER_DATA_MODEL.md) oraz [runbook ID_PZK](../cutover/order-position-ids.md).
 - Express jako pojedynczy serwer: [ADR-005](../adr/ADR-005-express-jedyny-serwer.md).
 - Uwierzytelnienie, CSRF, nagłówki i sesje: [security.md](../agents/security.md), źródłowo [middleware/auth.ts](../../src/middleware/auth.ts), [middleware/csrf.ts](../../src/middleware/csrf.ts), [middleware/security.ts](../../src/middleware/security.ts).
 

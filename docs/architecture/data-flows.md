@@ -1,7 +1,7 @@
 # S.O.K. — architektura i przepływy danych
 
-- **Snapshot zweryfikowany:** 2026-11-29
-- **Kod funkcjonalny:** `4f35a2b4838e6c0e2323966a12651399448d2a7a`
+- **Snapshot zweryfikowany:** 2026-12-04
+- **Kod funkcjonalny:** `afc4a83f71215e8c887dcf293fc70374ad748da1`
 - **Aktualność:** przepływy i wskazane źródła sprawdzono na tym kodzie. Wersja z markera release nie jest znacznikiem weryfikacji.
 - **Zakres:** diagramy na poziomie warstw i potwierdzonych przepływów. Nie są specyfikacją payloadów ani zamiennikiem implementacji.
 - **Legenda:** stan przepływu potwierdzony przez podane źródła; rozgałęzienia i szczegóły per feature należy czytać w kodzie.
@@ -181,3 +181,36 @@ flowchart LR
 Okres filtruje oba źródła; `modelVersion` filtruje wyłącznie runy, ponieważ logi
 telemetrii nie mają przypisanej wersji modelu. Metryki grupowe pochodzą z testowego
 holduotu konkretnego runu i nie są baseline’em driftu. Źródła: [route](../../src/routes/telemetryAiMl.ts), [agregacja telemetrii](../../src/services/ml/technologyGroupTelemetry.ts), [diagnostyka runu](../../src/services/ml/technologyGroupDiagnostics.ts), [dashboard](../../public/js/admin/mlPanels.js), [kontrakt API](../API.md#statystyki-grup-technologicznych--get-apitelemetryaitechnology-groupstraining-stats).
+
+## 9. Zapis i odczyt pozycji zamówień
+
+```mermaid
+sequenceDiagram
+    participant UI as Moduł Rury/Studnie
+    participant API as PUT /api/orders-rury lub /api/orders-studnie
+    participant Id as orderPositionIds
+    participant Allocator as Osobna baza alokatora PostgreSQL
+    participant HighWater as Zewnętrzny magazyn S3-compatible
+    participant DB as PostgreSQL aplikacji
+
+    UI->>API: Zamówienie z items[] albo wells[]
+    API->>Id: Dopasuj pozycje do istniejącego nagłówka
+    Id->>DB: Zachowaj ID_PZK dopasowanych pozycji
+    Id->>Allocator: Zarezerwuj numer dla nowej pozycji
+    Allocator->>HighWater: Zapisz monotoniczny high-water warunkowo
+    Id->>DB: Zapisz wspólną tożsamość i właściwy szczegół
+    DB->>DB: Zapisz config[]/przejscia[] studni z ordinalem
+    DB-->>API: Scal JSON z relacyjną projekcją pozycji
+    API-->>UI: Zamówienie z ID_PZK
+```
+
+`ID_PZK` jest przydzielany tylko po stronie serwera. Edycja zachowuje numer
+pozycji dopasowanej po `uid`/`well.id`; dodanie nowej pozycji rezerwuje nowy
+numer. `config[]` i `przejscia[]` są podpozycjami studni bez własnych `ID_PZK`.
+Jeśli allocator lub zewnętrzny high-water jest niedostępny, nadanie nowego
+numeru i zapis pozycji kończą się błędem. Rzeczywista konfiguracja S3, pełny
+produkcyjny restore drill i rollback zapisów po cutoverze nie zostały
+potwierdzone tym snapshotem. Źródła: [model danych](../ORDER_DATA_MODEL.md),
+[usługa tożsamości](../../src/services/orderPositionIds.ts),
+[alokator i high-water](../../src/services/idPzkAllocator.ts),
+[runbook](../cutover/order-position-ids.md).

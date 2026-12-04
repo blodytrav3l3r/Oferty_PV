@@ -1,6 +1,6 @@
 # Proces wydawniczy (Release Process)
 
-**Wersja:** 1.68.1  
+**Wersja:** 1.68.2  
 **Ostatnia aktualizacja:** 2026-11-29 — ponownie sprawdzono komendy release i zakres propagacji.
 
 Marker `Wersja` jest automatycznie synchronizowany z bieżącą wersją projektu i

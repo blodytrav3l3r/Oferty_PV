@@ -1,8 +1,8 @@
 # Dokumentacja S.O.K.
 
-**Wersja:** 1.68.1
+**Wersja:** 1.68.2
 
-**Nawigację i wybrane kontrakty zweryfikowano:** 2026-11-29 · **Kod funkcjonalny:** `4f35a2b4` · **Zakres:** aktualne linki indeksu, API grup AI/ML, instalacja Compose/migratora, sesje i proces wydania. Nie jest to potwierdzenie każdego historycznego raportu ani stanu produkcji; szczegóły są w [`documentation-audit.md`](documentation-audit.md).
+**Przegląd aktualnej dokumentacji:** 2026-12-04 · **Kod funkcjonalny:** `afc4a83f` · **Zakres:** model pozycji zamówień i `ID_PZK`, relacyjne podpozycje studni, referencje zleceń produkcyjnych, API, transfer JSON/XLSX, alokator/backup oraz świeże wyniki CI. Nie jest to potwierdzenie migracji danych produkcyjnych ani wdrożenia na serwerze; zakres i nierozstrzygnięte wyniki opisuje [`documentation-audit.md`](documentation-audit.md).
 
 Wyniki bieżącego uzgodnienia i zachowane checkpointy historyczne są w [`documentation-audit.md`](documentation-audit.md). Modułowe indeksy: [przewodniki agentów](agents/README.md) i [ADR](adr/README.md).
 
@@ -32,6 +32,7 @@ Wyniki bieżącego uzgodnienia i zachowane checkpointy historyczne są w [`docum
 - [Oferty, cenniki, drafty i przepływy cen](business-logic/offer-pricelist-draft-flows.md)
 - [Cenniki — instrukcja administratora](CENNIKI-INSTRUKCJA-ADMINA.md)
 - [Import/eksport ofert](import-export/ARCHITECTURE.md)
+- [Relacyjny model zamówień i `ID_PZK`](ORDER_DATA_MODEL.md)
 - [Zaokrąglanie pieniędzy](MONEY_ROUNDING.md)
 - [Opieka nad ofertą i SLA](OPIEKA.md)
 

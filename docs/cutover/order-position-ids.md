@@ -60,7 +60,7 @@ GO wymaga przejścia każdej bramki dla obu modułów. Wyników jednego modułu 
 ### Granice sąsiednich modułów
 
 - **Oferty:** liczba i wartości już relacyjnych pozycji ofert pozostają identyczne; pilot zamówień nie tworzy ani nie usuwa rekordów ofert. Nowe zamówienie otrzymuje własne ID, a klucz źródłowej pozycji oferty pozostaje bez zmian. NO-GO: dowolna różnica danych oferty albo użycie jej klucza jako `ID_PZK`.
-- **Zlecenia produkcyjne:** wartości referencji `orderId`, `offerId`, `wellId`, `elementIndex` i `elementKey` pozostają identyczne. NO-GO: zmiana istniejącego linku albo propagowanie `ID_PZK` do produkcji bez potwierdzonej reguły biznesowej.
+- **Zlecenia produkcyjne:** wartości referencji `orderId`, `offerId`, `wellId`, `elementIndex` i `elementKey` pozostają identyczne. Dla PZ pochodzącego z pozycji zamówienia studni `production_orders_rel.ID_PZK` ma wskazywać tę samą pozycję przez złożony klucz `ID_PZK + orderId + wellId`; dla PZ bez takiej pozycji pozostaje `NULL`. To referencja do zamówienia, a nie odrębny numer nadany zleceniu. NO-GO: zmiana istniejącego linku albo niezgodność klucza referencyjnego.
 - **Pozostałe relacyjne moduły:** jeżeli nie są objęte zaakceptowanym pilotem, ich liczby rekordów i wartości nie zmieniają się; migracji nie uruchamia się bez potwierdzonej potrzeby. NO-GO: jakakolwiek zmiana poza zakresem.
 
 ### Transfer importowy i cykl życia ID

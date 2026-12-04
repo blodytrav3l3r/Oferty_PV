@@ -1,5 +1,39 @@
 # Audyt dokumentacji i konfiguracji PostgreSQL
 
+## Uzupełnienie dokumentacji — 2026-12-04
+
+**FACT:** przegląd aktywnej dokumentacji wykonano względem funkcjonalnego
+`origin/main` `afc4a83f71215e8c887dcf293fc70374ad748da1` (wersja aplikacji przed
+zmianą dokumentacji: `1.68.1`). Wcześniejszy checkpoint z 2026-11-29 obejmował
+wybrane kontrakty i nie uwzględniał ostatnich zmian modelu pozycji zamówień.
+
+**FACT:** poprawiono rozbieżności dotyczące zapisu `ID_PZK`, relacyjnych tabel
+`config[]`/`przejscia[]`, referencji `ID_PZK` w zleceniach produkcyjnych,
+kontraktu API oraz eksportu/importu JSON 1:1 i XLSX. Zaktualizowano też indeks
+dokumentacji, przepływ danych, odnośnik w architekturze, opis backupu alokatora
+i rozdział wiarygodności mapy runtime. Pola biznesowe zamówień poza relacyjną
+tożsamością i podpozycjami nadal mogą pozostać w JSON nagłówka; ta zmiana nie
+deklaruje pełnej normalizacji ani wykonania produkcyjnego backfillu.
+
+**FACT:** w runie GitHub Actions `47356432289` użytkownik zgłosił 14 kontroli
+udanych, 2 nieudane i 1 pominiętą. Log joba `145137963715` potwierdza przejście
+scenariuszy draft recovery T1–T5, po których harness zakończył się timeoutem
+`frame.waitForFunction` po 25 sekundach. Job `145137963012` zalogował `seed-PUT`
+z HTTP 503 i późniejszy timeout interfejsu. Logi nie ustalają przyczyny 503 ani
+timeoutów; nie opisujemy tych harnessów jako potwierdzonych i nie diagnozujemy
+ich root cause w ramach zmian dokumentacyjnych.
+
+**Weryfikacja dokumentacji — PASS:** `npm run test:docs` (17 testów),
+`npm run version:check` (1.68.2) oraz Prettier `--check` na zmienionych plikach
+Markdown zakończyły się powodzeniem. `git diff --check` zgłasza tylko dwie
+końcowe spacje w wygenerowanych znacznikach wersji Markdown w pięciu plikach;
+to celowe łamanie linii wymagane przez propagator wersji. Nie potwierdzono
+zewnętrznego wdrożenia, produkcyjnego backfillu, konfiguracji docelowego
+magazynu S3 ani pomyślnego rollbacku po nowych zapisach. CI dla bazowego SHA
+`afc4a83f` ma dwa nieudane joby E2E opisane wyżej; przyczyny nie zostały
+ustalone. Aktualne bramki operacyjne pozostają w
+[`cutover/order-position-ids.md`](cutover/order-position-ids.md).
+
 ## Uzupełnienie dokumentacji — 2026-11-29
 
 **FACT:** stan kodu i konfiguracji porównano z aktywnymi instrukcjami UI, API,
