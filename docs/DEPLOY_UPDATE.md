@@ -1,6 +1,6 @@
 # Aktualizacja wdrożenia S.O.K.
 
-**Wersja:** 1.68.2<br>
+**Wersja:** 1.68.3<br>
 **Status:** PostgreSQL 18 jest jedynym backendem S.O.K. Najnowsze opublikowane
 wydanie na 2026-12-03 to `v1.68.1`. Historyczny wynik walidacji wydania 1.56.4
 nie jest dowodem dla bieżącego release ani dla konkretnego hosta. Wdrożenie
