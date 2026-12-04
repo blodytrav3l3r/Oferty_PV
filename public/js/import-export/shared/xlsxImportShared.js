@@ -209,7 +209,17 @@ window.XlsxImportShared = {
     async generateExternalXlsx(module, rows, metadataRows = [], additionalColumns = []) {
         await ensureXlsx();
         const headers = [...new Set([...this.REQUIRED_COLS, ...additionalColumns])];
-        const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
+        const exportRows = headers.includes('ID_PZK')
+            ? rows.map((row) =>
+                  Object.prototype.hasOwnProperty.call(row, 'ID_PZK') &&
+                  row.ID_PZK !== null &&
+                  row.ID_PZK !== undefined &&
+                  row.ID_PZK !== ''
+                      ? { ...row, ID_PZK: String(row.ID_PZK) }
+                      : row
+              )
+            : rows;
+        const ws = XLSX.utils.json_to_sheet(exportRows, { header: headers });
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Import');
         if (metadataRows.length) {

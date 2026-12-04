@@ -7,6 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
+import { createRequire } from 'node:module';
 
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -92,6 +93,28 @@ describe('xlsxImportShared: naglowki', () => {
         expect(headers[0]).toHaveLength(13);
         expect(S.REQUIRED_COLS).toHaveLength(12);
         expect(sheets).toEqual(['Import']);
+    });
+
+    test('eksportuje maksymalne bezpieczne ID_PZK jako dokładny tekst XLSX', async () => {
+        const { S, sandbox } = loadShared();
+        sandbox.ensureXlsx = async () => {};
+        sandbox.XLSX = createRequire(path.join(ROOT, 'package.json'))(
+            path.join(ROOT, 'public', 'vendor', 'xlsx.full.min.js')
+        );
+
+        const idPzk = Number.MAX_SAFE_INTEGER;
+        const workbook = await S.generateExternalXlsx(
+            'rury',
+            [{ INDEKS_CZESCI: 'R1', ID_PZK: idPzk }],
+            [],
+            ['ID_PZK']
+        );
+        const bytes = sandbox.XLSX.write(workbook, { bookType: 'xlsx', type: 'buffer' });
+        const restored = sandbox.XLSX.read(bytes, { type: 'buffer' });
+        const cell = restored.Sheets.Import.M2;
+
+        expect(cell.t).toBe('s');
+        expect(cell.v).toBe('9007199254740991');
     });
 
     test('normalizeHeader: trim + UPPER, puste -> ""', () => {

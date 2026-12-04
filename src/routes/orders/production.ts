@@ -509,13 +509,17 @@ router.put(
                         targetUserId = created.effectiveUserId;
                     }
 
-                    const positionLink = await resolveProductionOrderPosition(tx, {
-                        oldIdPzk: old?.idPzk,
-                        oldOrderId: old?.orderId,
-                        oldWellId: old?.wellId,
-                        orderId,
-                        wellId
-                    });
+                    const positionLink = await resolveProductionOrderPosition(
+                        tx,
+                        {
+                            oldIdPzk: old?.idPzk,
+                            oldOrderId: old?.orderId,
+                            oldWellId: old?.wellId,
+                            orderId,
+                            wellId
+                        },
+                        authReq.user
+                    );
 
                     const oldNumber = old
                         ? getProductionNumber(old.data, old.productionNumber)
@@ -678,6 +682,14 @@ router.put(
             searchCache.invalidateNamespace('production');
             res.json({ ok: true, saved });
         } catch (e: unknown) {
+            if ((e as { status?: number }).status === 404) {
+                return res.status(404).json({
+                    error:
+                        (e as { message?: string }).message ||
+                        'Zamówienie klienta nie zostało znalezione',
+                    saved: []
+                });
+            }
             // P0-C: guard w tx rzuca 403 — cały batch cofnięty, saved puste.
             if ((e as { status?: number }).status === 403) {
                 return res.status(403).json({
@@ -829,13 +841,17 @@ router.post(
                     targetUserId = created.effectiveUserId;
                 }
 
-                const positionLink = await resolveProductionOrderPosition(tx, {
-                    oldIdPzk: old?.idPzk,
-                    oldOrderId: old?.orderId,
-                    oldWellId: old?.wellId,
-                    orderId,
-                    wellId
-                });
+                const positionLink = await resolveProductionOrderPosition(
+                    tx,
+                    {
+                        oldIdPzk: old?.idPzk,
+                        oldOrderId: old?.orderId,
+                        oldWellId: old?.wellId,
+                        orderId,
+                        wellId
+                    },
+                    authReq.user
+                );
                 savedIdPzk = positionLink.idPzk;
 
                 const oldNumber = old ? getProductionNumber(old.data, old.productionNumber) : null;
@@ -965,6 +981,16 @@ router.post(
                 });
             res.json({ ok: true, id: docId, ID_PZK: toSafeNumericPzk(savedIdPzk) ?? null });
         } catch (e: unknown) {
+            if ((e as { status?: number }).status === 404) {
+                const notFound = {
+                    error:
+                        (e as { message?: string }).message ||
+                        'Zamówienie klienta nie zostało znalezione'
+                };
+                if (idemKey)
+                    await completeIdempotencyKey(idemUser, idemEndpoint, idemKey, 404, notFound);
+                return res.status(404).json(notFound);
+            }
             if ((e as { status?: number }).status === 409) {
                 const conflict = e as { message?: string; code?: string; serverVersion?: number };
                 if (idemKey)

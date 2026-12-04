@@ -59,6 +59,9 @@ jest.mock('../../src/prismaClient', () => ({
             deleteMany: jest.fn()
         },
         order_positions: { findFirst: jest.fn() },
+        orders_studnie_rel: { findUnique: jest.fn() },
+        offers_studnie_rel: { findUnique: jest.fn() },
+        document_shares: { findFirst: jest.fn() },
         // P1-A: Idempotency-Key.
         idempotency_keys: {
             create: jest.fn(),
@@ -98,6 +101,11 @@ beforeEach(() => {
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
     (prisma as any).users = { findMany: jest.fn().mockResolvedValue([]) };
     (prisma as any).order_positions.findFirst.mockResolvedValue({ idPzk: 71n });
+    (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue({
+        userId: 'user-id',
+        offerStudnieId: null
+    });
+    (prisma as any).document_shares.findFirst.mockResolvedValue(null);
 });
 
 describe('Production Orders (PZ) routes', () => {
@@ -149,6 +157,164 @@ describe('Production Orders (PZ) routes', () => {
                     (prisma.production_orders_rel.create as jest.Mock).mock.calls[0][0].data.data
                 )
             ).not.toHaveProperty('ID_PZK');
+        });
+
+        it('blokuje powiązanie PZ z zamówieniem klienta bez prawa odczytu', async () => {
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma.production_orders_rel.create as jest.Mock).mockResolvedValue({});
+            (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue({
+                userId: 'other-user',
+                offerStudnieId: null
+            });
+
+            const res = await request(app)
+                .post('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({ id: 'pz-foreign-order', orderId: 'foreign-order', wellId: 'w-1' });
+
+            expect(res.statusCode).toBe(404);
+            expect(res.body.error).toBe('Zamówienie klienta nie zostało znalezione');
+            expect(prisma.production_orders_rel.create).not.toHaveBeenCalled();
+        });
+
+        it('zwraca ten sam 404 dla nieistniejącego i nieczytelnego zamówienia źródłowego', async () => {
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue(null);
+
+            const res = await request(app)
+                .post('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({ id: 'pz-missing-order', orderId: 'missing-order', wellId: 'w-1' });
+
+            expect(res.statusCode).toBe(404);
+            expect(res.body.error).toBe('Zamówienie klienta nie zostało znalezione');
+            expect(prisma.production_orders_rel.create).not.toHaveBeenCalled();
+        });
+
+        it('P1-A: powtarza odpowiedź 404 dla tego samego Idempotency-Key', async () => {
+            const keys: Record<string, any> = {};
+            (prisma.idempotency_keys.create as jest.Mock).mockImplementation(
+                async ({ data }: any) => {
+                    const key = `${data.userId}|${data.endpoint}|${data.key}`;
+                    if (keys[key]) {
+                        const error: any = new Error('Unique constraint failed');
+                        error.code = 'P2002';
+                        throw error;
+                    }
+                    keys[key] = { ...data };
+                    return keys[key];
+                }
+            );
+            (prisma.idempotency_keys.findUnique as jest.Mock).mockImplementation(
+                async ({ where }: any) => {
+                    const key = where.userId_endpoint_key;
+                    return keys[`${key.userId}|${key.endpoint}|${key.key}`] || null;
+                }
+            );
+            (prisma.idempotency_keys.updateMany as jest.Mock).mockImplementation(
+                async ({ where, data }: any) => {
+                    const key = `${where.userId}|${where.endpoint}|${where.key}`;
+                    if (!keys[key] || keys[key].status !== where.status) return { count: 0 };
+                    Object.assign(keys[key], data);
+                    return { count: 1 };
+                }
+            );
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue({
+                userId: 'other-user',
+                offerStudnieId: null
+            });
+
+            const send = () =>
+                request(app)
+                    .post('/api/orders/production')
+                    .set('x-user-id', 'user-id')
+                    .set('Idempotency-Key', 'key-404')
+                    .send({ id: 'pz-foreign-order', orderId: 'foreign-order', wellId: 'w-1' });
+            const first = await send();
+            const second = await send();
+
+            expect(first.statusCode).toBe(404);
+            expect(second.statusCode).toBe(404);
+            expect(second.body).toEqual(first.body);
+            expect(prisma.production_orders_rel.create).not.toHaveBeenCalled();
+        });
+
+        it('pozwala administratorowi odczytać historyczne zamówienie bez właściciela', async () => {
+            mockUser.role = 'admin';
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma.production_orders_rel.create as jest.Mock).mockResolvedValue({});
+            (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue({
+                userId: null,
+                offerStudnieId: null
+            });
+
+            const res = await request(app)
+                .post('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({ id: 'pz-legacy-order', orderId: 'legacy-order', wellId: 'w-1' });
+
+            expect(res.statusCode).toBe(200);
+            expect(prisma.production_orders_rel.create).toHaveBeenCalled();
+        });
+
+        it('pozwala podwładnemu pro odczytać zamówienie nadrzędnego', async () => {
+            mockUser.role = 'pro';
+            mockUser.subUsers = ['other-user'];
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma.production_orders_rel.create as jest.Mock).mockResolvedValue({});
+            (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue({
+                userId: 'other-user',
+                offerStudnieId: null
+            });
+
+            const res = await request(app)
+                .post('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({ id: 'pz-pro-order', orderId: 'pro-order', wellId: 'w-1' });
+
+            expect(res.statusCode).toBe(200);
+            expect(prisma.production_orders_rel.create).toHaveBeenCalled();
+        });
+
+        it('pozwala powiązać PZ, gdy zamówienie źródłowe jest jawnie udostępnione', async () => {
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma.production_orders_rel.create as jest.Mock).mockResolvedValue({});
+            (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue({
+                userId: 'other-user',
+                offerStudnieId: null
+            });
+            (prisma as any).document_shares.findFirst.mockResolvedValue({ id: 'share-1' });
+
+            const res = await request(app)
+                .post('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({ id: 'pz-shared-order', orderId: 'shared-order', wellId: 'w-1' });
+
+            expect(res.statusCode).toBe(200);
+            expect(prisma.production_orders_rel.create).toHaveBeenCalled();
+        });
+
+        it('pozwala użyć zamówienia przez udostępnioną ofertę źródłową', async () => {
+            (prisma.production_orders_rel.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma.production_orders_rel.create as jest.Mock).mockResolvedValue({});
+            (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue({
+                userId: 'other-user',
+                offerStudnieId: 'shared-offer'
+            });
+            (prisma as any).document_shares.findFirst.mockImplementation(async ({ where }: any) =>
+                where.documentType === 'offer_studnie' && where.documentId === 'shared-offer'
+                    ? { id: 'offer-share-1' }
+                    : null
+            );
+
+            const res = await request(app)
+                .post('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({ id: 'pz-inherited-order', orderId: 'inherited-order', wellId: 'w-1' });
+
+            expect(res.statusCode).toBe(200);
+            expect(prisma.production_orders_rel.create).toHaveBeenCalled();
         });
 
         it('odrzuca PZ z orderId, gdy pozycja studni nie ma jednoznacznego dopasowania', async () => {
@@ -306,6 +472,27 @@ describe('Production Orders (PZ) routes', () => {
             expect(res.statusCode).toBe(200);
             expect(res.body.ok).toBe(true);
             expect(prisma.production_orders_rel.create).toHaveBeenCalledTimes(2);
+        });
+
+        it('blokuje batch PZ powiązany z nieczytelnym zamówieniem klienta', async () => {
+            (prisma.production_orders_rel.findMany as jest.Mock).mockResolvedValue([]);
+            (prisma.production_orders_rel.create as jest.Mock).mockResolvedValue({});
+            (prisma as any).orders_studnie_rel.findUnique.mockResolvedValue({
+                userId: 'other-user',
+                offerStudnieId: null
+            });
+
+            const res = await request(app)
+                .put('/api/orders/production')
+                .set('x-user-id', 'user-id')
+                .send({
+                    data: [{ id: 'pz-batch-foreign', orderId: 'foreign-order', wellId: 'w-1' }]
+                });
+
+            expect(res.statusCode).toBe(404);
+            expect(res.body.error).toBe('Zamówienie klienta nie zostało znalezione');
+            expect(res.body.saved).toEqual([]);
+            expect(prisma.production_orders_rel.create).not.toHaveBeenCalled();
         });
 
         it('cudzy świeży lock PZ → 423 z holderem, batch cofnięty', async () => {

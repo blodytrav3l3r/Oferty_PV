@@ -242,24 +242,30 @@ export async function assertOrderOfferLinkAccess(
  * offerStudnieId z wiersza).
  * Zapis dziedziczenia NIE ma (PATCH/DELETE/locks zostają przy canWriteDoc).
  */
+type OrderReadClient = Pick<
+    typeof prisma,
+    'orders_rury_rel' | 'orders_studnie_rel' | 'document_shares'
+>;
+
 export async function canReadOrderWithOfferShare(
     user: User | undefined,
     orderUserId: string | null | undefined,
     orderDocType: 'order_rury' | 'order_studnie',
-    orderId: string
+    orderId: string,
+    client: OrderReadClient = prisma
 ): Promise<boolean> {
-    if (canReadDoc(user, orderUserId)) return true;
+    if (user?.role === 'admin' || canReadDoc(user, orderUserId)) return true;
     if (!user || !orderId) return false;
-    if (await hasShare(user.id, orderDocType, orderId)) return true;
+    if (await hasShare(user.id, orderDocType, orderId, client)) return true;
     try {
         const offerDocType = orderDocType === 'order_rury' ? 'offer' : 'offer_studnie';
         const row =
             orderDocType === 'order_rury'
-                ? await prisma.orders_rury_rel.findUnique({
+                ? await client.orders_rury_rel.findUnique({
                       where: { id: orderId },
                       select: { offerId: true }
                   })
-                : await prisma.orders_studnie_rel.findUnique({
+                : await client.orders_studnie_rel.findUnique({
                       where: { id: orderId },
                       select: { offerStudnieId: true }
                   });
@@ -268,7 +274,7 @@ export async function canReadOrderWithOfferShare(
                 ? (row as { offerId?: string | null } | null)?.offerId
                 : (row as { offerStudnieId?: string | null } | null)?.offerStudnieId;
         if (!offerId) return false;
-        return hasShare(user.id, offerDocType, offerId);
+        return hasShare(user.id, offerDocType, offerId, client);
     } catch (e) {
         logger.warn('Ownership', 'Błąd canReadOrderWithOfferShare (fail-closed)', String(e));
         return false;

@@ -1,4 +1,5 @@
 import type { Prisma } from '../prismaClient';
+import { canReadOrderWithOfferShare } from '../utils/ownership';
 
 interface PositionLinkInput {
     oldIdPzk?: bigint | null;
@@ -16,7 +17,8 @@ interface PositionLink {
 
 export async function resolveProductionOrderPosition(
     tx: Prisma.TransactionClient,
-    input: PositionLinkInput
+    input: PositionLinkInput,
+    user: Parameters<typeof canReadOrderWithOfferShare>[0]
 ): Promise<PositionLink> {
     const orderId = input.orderId === undefined ? input.oldOrderId || '' : input.orderId || '';
     const wellId = input.wellId === undefined ? input.oldWellId || '' : input.wellId || '';
@@ -29,6 +31,19 @@ export async function resolveProductionOrderPosition(
     }
     if (!wellId) {
         throw positionConflict('Zamówienie PZ musi wskazywać konkretną studnię.');
+    }
+
+    const sourceOrder = await tx.orders_studnie_rel.findUnique({
+        where: { id: orderId },
+        select: { userId: true }
+    });
+    if (!sourceOrder) {
+        throw { status: 404, message: 'Zamówienie klienta nie zostało znalezione' };
+    }
+    if (
+        !(await canReadOrderWithOfferShare(user, sourceOrder.userId, 'order_studnie', orderId, tx))
+    ) {
+        throw { status: 404, message: 'Zamówienie klienta nie zostało znalezione' };
     }
 
     const position = await tx.order_positions.findFirst({

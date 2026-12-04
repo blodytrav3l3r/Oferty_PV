@@ -1,4 +1,4 @@
-﻿// @ts-nocheck
+// @ts-nocheck
 /**
  * Eksport XLSX (zewn.) z kartoteki: CENA_JEDNOSTKOWA = cena KOŃCOWA po rabacie,
  * RABAT pusty (plik niesie już cenę netto, import bierze ją wprost).
@@ -22,6 +22,16 @@ function loadStudnieTemplate() {
         vm.runInContext(fs.readFileSync(path.join(JS_IE, rel), 'utf8'), sb, { filename: rel });
     }
     return sb.window.StudnieExternalExportTemplate;
+}
+
+function loadStudnieImport() {
+    const sb = baseSandbox();
+    sb.window = sb;
+    sb.globalThis = sb;
+    for (const rel of ['shared/xlsxImportShared.js', 'studnie/externalImport.js']) {
+        vm.runInContext(fs.readFileSync(path.join(JS_IE, rel), 'utf8'), sb, { filename: rel });
+    }
+    return sb.window.StudnieExternalImport;
 }
 
 function loadRuryTemplate() {
@@ -69,6 +79,34 @@ describe('studnie: eksport zewnętrzny = ceny po rabacie', () => {
         ]
     };
     const rows = T._wellRows(data, 'OS/1', null);
+
+    test('import XLSX ignoruje niezaufane ID_PZK i nie przenosi go na studnię', () => {
+        const importer = loadStudnieImport();
+        const result = importer._groupRowsStrict(
+            [
+                {
+                    NR_STUDNI: 'S1',
+                    SREDNICA: '1000',
+                    GLEBOKOSC: '3',
+                    INDEKS_CZESCI: 'DEN-1',
+                    ILOSC: '1',
+                    CENA_JEDNOSTKOWA: '100',
+                    RABAT: '',
+                    MAGAZYN: 'WL',
+                    LP: '1',
+                    ID_PZK: 9001
+                }
+            ],
+            {},
+            new Map([['DEN-1', 'dennica']]),
+            { legacyZeros: false }
+        );
+
+        expect(result.wells).toHaveLength(1);
+        expect(result.wells[0]).not.toHaveProperty('ID_PZK');
+        expect(result.wells[0].components[0]).not.toHaveProperty('ID_PZK');
+        expect(result.errors).toEqual([]);
+    });
 
     test('trzy wiersze, kineta pominięta', () => {
         expect(rows).toHaveLength(3);
