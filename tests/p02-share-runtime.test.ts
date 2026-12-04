@@ -85,6 +85,8 @@ const studnieOrderRow: any = {
 jest.mock('../src/prismaClient', () => ({
     __esModule: true,
     default: {
+        order_positions: { findMany: jest.fn(async () => []) },
+        studnie_order_positions: { findMany: jest.fn(async () => []) },
         offers_rel: {
             findUnique: jest.fn(async ({ where }: any) =>
                 where?.id === RURY_OFFER_ID ? { ...ruryOfferRow } : null
