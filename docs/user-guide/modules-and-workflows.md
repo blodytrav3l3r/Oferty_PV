@@ -8,6 +8,7 @@
 - **Klasyfikacja:** `FACT` — potwierdzone w kodzie/teście/dokumentacji; `INFERENCE` — wniosek z faktów; `UNKNOWN` — brak wystarczającego dowodu.
 - **Zakres:** sześć modułów SPA. Dokument nie zastępuje walidatorów, uprawnień backendu, zasad cenników ani procedur operacyjnych.
 - **Uzupełnienie 2026-11-29:** opis panelu statystyk AI/ML według grup technologicznych sprawdzono na kodzie, trasie API i testach na `4f35a2b4838e6c0e2323966a12651399448d2a7a`. Pozostałe przepływy przewodnika nie zostały w tej aktualizacji ponownie zweryfikowane w UI/E2E.
+- **Uzupełnienie 2026-12-04 — ID_PZK:** zachowanie numerów pozycji zamówień rur i studni, eksport XLSX oraz transfer JSON 1:1 opisano zgodnie z kodem bazowym `afc4a83f71215e8c887dcf293fc70374ad748da1` w sekcjach modułów poniżej. To uzupełnienie nie oznacza pełnego testu wszystkich procedur UI/E2E.
 
 ## Jak czytać ten przewodnik
 
@@ -42,6 +43,8 @@ Nazwy i położenie ustawień mogą się różnić zależnie od wersji i języka
 
 **Ograniczenia i diagnostyka.** Cennik jest chronioną edycją admina. Moduł rur nie ma produkcyjnych zleceń PZ — jest to jawnie odnotowane w instrukcji frontendowej. Błąd ładowania danych cennika/ofert jest logowany przez `dataService`: [frontend.md](../agents/frontend.md#L45-L58), [dataService.js](../../public/js/rury/dataService.js#L127-L213).
 
+**Tożsamość pozycji zamówienia — FACT.** Każda pozycja zamówienia rur ma numeryczne `ID_PZK` nadawane przez backend ze wspólnej puli. Przy edycji istniejącego zamówienia identyfikator pozostaje przy tej samej pozycji rozpoznanej po `uid`; zmiana kolejności go nie zmienia. Nowa pozycja dostaje nowy numer, a brak pewnego dopasowania blokuje zapis. Oferta nie dostaje `ID_PZK`. Eksporty zamówienia XLSX i JSON 1:1 zawierają numer pozycji; import nie może narzucić lokalnego ID. Szczegóły: [model danych](../ORDER_DATA_MODEL.md#identyfikatory-i-ich-ograniczenia), [import/eksport](../import-export/ARCHITECTURE.md).
+
 **Testy źródłowe.** `tests/offers/ruryCrud.test.ts:1`, `tests/orders/ruryOrders.crud.test.ts:1`, `tests/ruryOrderExport.test.ts:1`, `tests/frontend/ruryWizardSingleAdvance.test.ts:1`, `tests/frontend/ruryProductHelpers.test.ts:1`.
 
 ## Studnie — `#/studnie`
@@ -55,6 +58,8 @@ Nazwy i położenie ustawień mogą się różnić zależnie od wersji i języka
 **Role — FACT.** API oferty i zamówień wymaga uwierzytelnienia. Zapisy cennika studni i PRECO oraz operacje na wersjach cenników wymagają admina; odczyt pozycji cennika przez ofertę jest dostępny dla zalogowanej sesji. Źródła: [productsStudnieV2.ts](../../src/routes/productsStudnieV2.ts#L203-L250), [precoPricingV2.ts](../../src/routes/precoPricingV2.ts#L43-L88), [pricelistVersions.ts](../../src/routes/pricelistVersions.ts#L723-L736), [studnieCrud.ts](../../src/routes/offers/studnieCrud.ts#L312-L323).
 
 **Potwierdzony przepływ.** UI pokazuje pięć kroków kreatora; warstwa zapisu oferty jest w `saveOfferStudnie()`. Szczegółowa kolejność wprowadzania danych nie jest tu opisywana poza nazwami kroków widocznymi w kodzie: [studnie.html](../../public/studnie.html#L188-L211), [offerSave.js](../../public/js/studnie/offerSave.js#L120-L150).
+
+**Tożsamość pozycji zamówienia — FACT.** Każda studnia w `wells[]` zamówienia ma numeryczne `ID_PZK` z tej samej puli co pozycje rur. Podczas edycji backend zachowuje numer dla tej samej pozycji rozpoznanej po `well.id`, niezależnie od kolejności; nowa pozycja otrzymuje nowy numer. Niepewne dopasowanie zatrzymuje zapis. Wewnętrzne elementy `config[]` i `przejscia[]` są podpozycjami studni — nie dostają osobnych `ID_PZK`. Eksport zamówienia XLSX/JSON 1:1 przenosi numery jako dane źródłowe, ale import nie pozwala plikowi ustalać lokalnej tożsamości. Zlecenie produkcyjne może przechowywać referencję do `ID_PZK` studni, nie tworzy własnego numeru pozycji. Szczegóły: [model danych](../ORDER_DATA_MODEL.md#identyfikatory-i-ich-ograniczenia), [API](../API.md), [import/eksport](../import-export/ARCHITECTURE.md).
 
 **Ograniczenia i diagnostyka.** Wiersze konfiguracji mogą mieć status ERROR/WARNING. Usunięcie oferty, zamówienia albo elementu powiązanego z produkcyjnym zleceniem PZ może zostać zablokowane odpowiedzią 403; opisany jest również pre-check UI. Edytor Excel jest chronionym obszarem — nie należy stosować ogólnego refaktoru bez testów wskazanych w regułach projektu: [offerHelpers.js](../../public/js/studnie/offerHelpers.js#L20-L45), [productionOrderGuard.ts](../../src/utils/productionOrderGuard.ts#L1-L43), [pzGuard.js](../../public/js/studnie/pzGuard.js#L1-L105), [frontend.md — Excel](../agents/frontend.md#L60-L83).
 

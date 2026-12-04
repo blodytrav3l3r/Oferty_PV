@@ -1,7 +1,7 @@
 # API — dokumentacja endpointów
 
 **Wersja:** 1.68.2  
-**Ostatnia aktualizacja:** 2026-11-07
+**Ostatnia aktualizacja:** 2026-12-04
 
 **Swagger/OpenAPI:** `/api/docs` (po uruchomieniu serwera), surowy JSON: `GET /api/docs.json`. Specyfikacja jest generowana z adnotacji `@openapi` w wybranych plikach; jej pokrycie jest częściowe i nie stanowi kompletnego źródła kontraktów.
 
@@ -25,7 +25,7 @@ który dodatkowo sprawdza połączenie z bazą.
 }
 ```
 
-> Diagnostyka (`version`, `commitHash`, `branch`, `buildDate`, `environment`, `dbVersion`, `uptime`, `memory`) **nie** jest publiczna — wyłącznie `GET /api/admin/system-info` (admin). I-011.
+> Pełna diagnostyka (`branch`, `buildDate`, `environment`, `dbVersion`, `uptime`, `memory`) **nie** jest publiczna — `GET /api/admin/system-info` wymaga admina. Numer wersji jest publiczny przez `/api/version`, a skrócony hash commita wymaga sesji przez `/api/version/commit`. I-011.
 
 ### `GET /api/version`
 
@@ -84,6 +84,21 @@ Diagnostyka systemowa (tylko admin). Zwraca `version`, `commitHash`, `branch`, `
 ### `POST /api/csp-report`
 
 Publiczny endpoint raportów CSP (`Content-Type: application/csp-report`, odpowiedź `204` bez body, log warn przycięty do 2000 znaków).
+
+## Wersja i specyfikacja
+
+### `GET /api/version/commit`
+
+Wymaga zalogowanej sesji. Zwraca skrócony, 12-znakowy hash commita, jeśli build
+udostępnia prawidłowy hash SHA; w przeciwnym razie zwraca pusty obiekt `{}`.
+Odpowiedź nie zawiera pozostałych danych diagnostycznych.
+
+### `GET /api/docs.json`
+
+Publiczny endpoint zwracający wygenerowaną specyfikację OpenAPI. Na bazowym
+HEAD `afc4a83f` zawierała dziewięć operacji; jest to częściowa specyfikacja,
+nie pełny katalog tras, walidatorów ani autoryzacji. Interfejs Swagger UI jest
+dostępny pod `/api/docs`.
 
 ---
 
@@ -281,7 +296,11 @@ Wymaga autoryzacji.
 
 ## Oferty — Studnie (`/api/offers-studnie`)
 
-Wymaga autoryzacji. Alias do `/api/offers-rury/studnie`.
+Wymaga autoryzacji. Te same handlery są obecnie dostępne pod prefiksem
+`/api/offers-rury/studnie`; mount `/api/offers-studnie` przepisuje ścieżkę na
+wewnętrzne `/studnie`. Kod potwierdza oba adresy, ale nie rozstrzyga, czy
+ścieżka pod `/api/offers-rury` jest stabilnym kontraktem dla zewnętrznych
+klientów.
 
 | Metoda | Ścieżka                               | Opis                                               |
 | ------ | ------------------------------------- | -------------------------------------------------- |
@@ -621,6 +640,32 @@ Wymaga autoryzacji. Telemetria jest **pasywna** — solver JS pozostaje źródł
 | POST   | `/api/telemetry/ai/event`           | Pojedyncze zdarzenie (user_change, accept, itp.)                                               |
 | POST   | `/api/telemetry/ai/version`         | Rejestracja nowej wersji solvera/reguł/AI                                                      |
 | POST   | `/api/telemetry/ai/acceptance-full` | Rozszerzony acceptance (oferta + akceptacja + snapshot; idempotentny — powtórka nie duplikuje) |
+| GET    | `/api/telemetry/ai/offer-status`    | Status przygotowania danych AI dla wskazanej oferty i jej studni                               |
+
+`GET /api/telemetry/ai/offer-status` wymaga zalogowanej sesji, uprawnienia do
+odczytu oferty i dostępu do zbioru treningowego. Parametry `offerId` oraz
+`wellId` są wymagane; `wellId` może wystąpić wielokrotnie, maksymalnie 100
+razy. Błędne parametry zwracają `400`, brak oferty `404`, brak uprawnień `403`,
+a historia przekraczająca limit bezpiecznego podsumowania `503`. `READY`
+oznacza próbkę dopuszczoną do zbioru, nie dowód użycia przez model.
+
+Odpowiedź `200` zawiera status każdej przekazanej studni i liczniki:
+
+```json
+{
+    "wells": [{ "wellId": "well-1", "status": "READY" }],
+    "counts": {
+        "ready": 1,
+        "waiting": 0,
+        "collecting": 0,
+        "excluded": 0,
+        "noData": 0
+    }
+}
+```
+
+Możliwe statusy: `READY`, `WAITING_FEEDBACK`, `COLLECTING`, `EXCLUDED`,
+`NO_DATA`.
 
 ### `POST /api/telemetry/ai/config` — deduplikacja AUTO_JS
 
