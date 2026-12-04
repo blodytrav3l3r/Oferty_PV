@@ -3,11 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { Client, Pool } from 'pg';
+import { createRequire } from 'node:module';
 import { allocateOrderPositionId, IdPzkAllocatorError } from '../../src/services/idPzkAllocator';
 
 const ROOT = path.join(__dirname, '..', '..');
 const CLEANUP_SYMBOL = Symbol.for('sok.jest.registerPrismaCleanup');
 const BOOTSTRAP = path.join(ROOT, 'scripts', 'bootstrap-id-pzk-allocator.mjs');
+const rollbackCore = createRequire(path.join(ROOT, 'package.json'))(
+    path.join(ROOT, 'scripts', 'deploy-core.cjs')
+);
 let allocatorDatabase = '';
 let sourceDatabase = '';
 let allocatorUrl = '';
@@ -143,6 +147,14 @@ describe('ID_PZK allocator — separate PostgreSQL 18 database', () => {
         await source.connect();
         try {
             await source.query(`SELECT setval('"order_positions_ID_PZK_seq"', 1500, true)`);
+            await source.query('INSERT INTO "order_positions" ("ID_PZK") VALUES (77)');
+            expect(() => rollbackCore.rollbackSteps('linux', 'v1.68.0')).toThrow(
+                /Rollback NO-GO.*naprawy do przodu/
+            );
+            const preserved = await source.query(
+                'SELECT "ID_PZK"::text AS id FROM "order_positions" WHERE "ID_PZK" = 77'
+            );
+            expect(preserved.rows).toEqual([{ id: '77' }]);
         } finally {
             await source.end();
         }
