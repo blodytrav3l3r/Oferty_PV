@@ -36,9 +36,10 @@ z HTTP 503 i późniejszy timeout interfejsu. Logi nie ustalają przyczyny 503 a
 timeoutów; nie opisujemy tych harnessów jako potwierdzonych i nie diagnozujemy
 ich root cause w ramach zmian dokumentacyjnych.
 
-**Weryfikacja dokumentacji — PASS:** `npm run test:docs` (17 testów),
-`npm run version:check` (1.68.2) oraz Prettier `--check` na zmienionych plikach
-Markdown zakończyły się powodzeniem. `git diff --check` zgłasza tylko dwie
+**Weryfikacja dokumentacji — PASS:** po uzupełnieniu przewodnika
+`npm run test:docs` (17 testów), `npm run version:check` (1.68.3) oraz
+Prettier `--check` na przewodniku i tym audycie zakończyły się powodzeniem.
+`git diff --check` zgłasza tylko dwie
 końcowe spacje w wygenerowanych znacznikach wersji Markdown w pięciu plikach;
 to celowe łamanie linii wymagane przez propagator wersji. Nie potwierdzono
 zewnętrznego wdrożenia, produkcyjnego backfillu, konfiguracji docelowego

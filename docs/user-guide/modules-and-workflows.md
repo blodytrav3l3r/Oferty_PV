@@ -3,7 +3,7 @@
 ## Metadane
 
 - **Status:** statycznie zweryfikowany przewodnik oparty na aktualnym UI, route’ach, testach i dokumentacji. Opisane etykiety oraz kolejność kontrolek są potwierdzone w kodzie; nie oznacza to wykonania każdej procedury na żywej bazie ani w przeglądarce.
-- **HEAD weryfikacji:** `d03955c3` (gałąź dokumentacyjna; baza funkcjonalna aplikacji `afc4a83f71215e8c887dcf293fc70374ad748da1`).
+- **Kod aplikacji porównany z przewodnikiem:** `afc4a83f71215e8c887dcf293fc70374ad748da1` (funkcjonalna baza 1.68.1); dokumentacja została wydana z wersją 1.68.3.
 - **Data weryfikacji:** 2026-12-04. Szczegóły pokrycia i ograniczenia: [audyt dokumentacji](../documentation-audit.md).
 - **Klasyfikacja:** `FACT` — potwierdzone w kodzie/teście/dokumentacji; `INFERENCE` — wniosek z faktów; `UNKNOWN` — brak wystarczającego dowodu.
 - **Zakres:** sześć modułów SPA. Dokument nie zastępuje walidatorów, uprawnień backendu, zasad cenników ani procedur operacyjnych.
