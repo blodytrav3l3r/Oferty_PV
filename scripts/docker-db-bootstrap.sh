@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-export NODE_ENV=production
+export NODE_ENV="${NODE_ENV:-production}"
 BOOTSTRAP_MODE="${1:-bootstrap}"
 
 if [ "$BOOTSTRAP_MODE" != 'bootstrap' ] && [ "$BOOTSTRAP_MODE" != 'migrate-only' ] && \
@@ -72,6 +72,13 @@ if [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then allocator_mode='--initializ
 if ! run_database_command env DATABASE_URL="$MIGRATION_DATABASE_URL" node scripts/bootstrap-id-pzk-allocator.mjs $allocator_mode; then
     echo '[ERROR] ID_PZK allocator is unavailable or behind the restored database.' >&2
     exit 1
+fi
+
+if [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then
+    if ! run_database_command env DATABASE_URL="$MIGRATION_DATABASE_URL" node scripts/initialize-id-pzk-highwater.mjs; then
+        echo '[ERROR] Durable ID_PZK high-water initialization failed.' >&2
+        exit 1
+    fi
 fi
 
 if [ "$BOOTSTRAP_MODE" = 'migrate-only' ] || [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then

@@ -5,7 +5,7 @@ Informacje o oprogramowaniu firm trzecich używanym w projekcie
 
 > Plik generowany automatycznie z `package-lock.json` oraz zasobów w `public/` przez `npm run licenses:generate`. Nie edytuj ręcznie — zmień generator `scripts/generate-licenses.mjs`.
 
-Dane na dzień: **2026-11-26**.
+Dane na dzień: **2026-12-04**.
 
 ## 1. Licencja projektu
 
@@ -16,8 +16,8 @@ Licencje zależności dotyczą wyłącznie wskazanych składników i nie zmienia
 
 ## 2. Model dystrybucji i zakres dokumentu
 
-- Wpisy bez flagi dev w lockfile: **325**; nie jest to inwentaryzacja rzeczywiście zainstalowanych pakietów.
-- Wpisy z flagą dev w lockfile: **981**. Zakres zależy od instalacji, platformy i sposobu dystrybucji.
+- Wpisy bez flagi dev w lockfile: **351**; nie jest to inwentaryzacja rzeczywiście zainstalowanych pakietów.
+- Wpisy z flagą dev w lockfile: **980**. Zakres zależy od instalacji, platformy i sposobu dystrybucji.
 - Zasoby spoza npm (vendored): SheetJS, font Inter, subset ikon Lucide — są serwowane z `public/` i wymagają atrybucji.
 - Obecność devDependencies oraz ich obowiązki należy zweryfikować w rzeczywistym obrazie Docker i pozostałych artefaktach.
 - Oznaczenia `[prod]` / `[dev]` w sekcji 7 pochodzą z flagi dev w lockfile i nie dowodzą, czy dany pakiet znalazł się w konkretnym artefakcie.
@@ -26,16 +26,16 @@ Licencje zależności dotyczą wyłącznie wskazanych składników i nie zmienia
 
 | Licencja                | Prod | Dev | Rodzaj                     |  Atrybucja   |
 | ----------------------- | ---: | --: | -------------------------- | :----------: |
-| MIT                     |  233 | 826 | Permisywna                 |     tak      |
+| MIT                     |  234 | 826 | Permisywna                 |     tak      |
 | ISC                     |   31 |  85 | Permisywna                 |     tak      |
 | BSD-3-Clause            |    5 |  20 | Permisywna                 |     tak      |
 | BSD-2-Clause            |    2 |  12 | Permisywna                 |     tak      |
 | MIT AND Zlib            |    1 |   0 | Permisywna                 |     tak      |
 | MIT and ISC             |    1 |   0 | Permisywna                 |     tak      |
 | Python-2.0              |    1 |   0 | Permisywna                 |     tak      |
-| Apache-2.0              |   39 |  22 | Permisywna (NOTICE)        |     tak      |
+| Apache-2.0              |   63 |  22 | Permisywna (NOTICE)        |     tak      |
 | BlueOak-1.0.0           |    8 |   2 | Permisywna (bez atrybucji) |     nie      |
-| 0BSD                    |    0 |   1 | Permisywna (bez atrybucji) |     nie      |
+| 0BSD                    |    1 |   0 | Permisywna (bez atrybucji) |     nie      |
 | MIT-0                   |    0 |   1 | Permisywna (bez atrybucji) |     nie      |
 | MIT OR CC0-1.0          |    0 |   5 | Dualna — wybór licencji    |     nie      |
 | MIT OR GPL-3.0-or-later |    1 |   0 | Dualna — wybór licencji    |     tak      |
@@ -82,6 +82,24 @@ Dockerfile wykonuje `npm ci` bez pomijania devDependencies i nie usuwa `node_mod
 
 | Pakiet                                                                   | Licencja          | Katalog w obrazie                                                                   | Archiwum z lockfile                                                                                                       | SHA-512                                                                                           |
 | ------------------------------------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| @aws-sdk/checksums@3.1002.7                                              | Apache-2.0        | `/app/node_modules/@aws-sdk/checksums`                                              | https://registry.npmjs.org/@aws-sdk/checksums/-/checksums-3.1002.7.tgz                                                    | `sha512-J2L1/AdkQOyAEt440r+U4vdh3UcyDk+ybwGd0hWLTNCbS+t2TykGcp3/tNK2H8zHjIzsrsF2B/5YiGCt5tl5yA==` |
+| @aws-sdk/client-s3@3.1184.0                                              | Apache-2.0        | `/app/node_modules/@aws-sdk/client-s3`                                              | https://registry.npmjs.org/@aws-sdk/client-s3/-/client-s3-3.1184.0.tgz                                                    | `sha512-pRLgde7S+erh1XIol1JrUVzSvIWufALwnEU/eWdOQ/l1Rx+rlYVkHQMsEpFHbSld3r2I7PDuiCF7bXkvVUY9mg==` |
+| @aws-sdk/core@3.981.2                                                    | Apache-2.0        | `/app/node_modules/@aws-sdk/core`                                                   | https://registry.npmjs.org/@aws-sdk/core/-/core-3.981.2.tgz                                                               | `sha512-N3XKZdfa+Dcm7Kl8NJnaaHLx860Ts3QYHOraj/wuKOYHqqCApQBIKwzSxrpwZdwrqfbPt7BvJdYVhVMPpsRoGA==` |
+| @aws-sdk/credential-provider-env@3.972.86                                | Apache-2.0        | `/app/node_modules/@aws-sdk/credential-provider-env`                                | https://registry.npmjs.org/@aws-sdk/credential-provider-env/-/credential-provider-env-3.972.86.tgz                        | `sha512-ZFIkIzLAiOLOakfrzUuOz938+AF+q4nc/MYINYwFlgBbl8CsI8ofJ8Ueh0/Pp7hXMJfpq10eJdnQ7aaE6kfikQ==` |
+| @aws-sdk/credential-provider-http@3.972.89                               | Apache-2.0        | `/app/node_modules/@aws-sdk/credential-provider-http`                               | https://registry.npmjs.org/@aws-sdk/credential-provider-http/-/credential-provider-http-3.972.89.tgz                      | `sha512-vxYNKrLdpHz7PF6grBBAC9QIC5bK7sP7/SFdx0PewJwbQbjpjiR/JuNDzXQQr+ix9Pb5ABRm6HcO68Vu401JuQ==` |
+| @aws-sdk/credential-provider-ini@3.973.33                                | Apache-2.0        | `/app/node_modules/@aws-sdk/credential-provider-ini`                                | https://registry.npmjs.org/@aws-sdk/credential-provider-ini/-/credential-provider-ini-3.973.33.tgz                        | `sha512-5h3d9kIhkUBWgzOMcmDSpnPxOKVWivwrdJe2K4E7D7n5sSJsYuBFkK6D5m2/KBnPpfcqYc/HIYfeRpQDFGVnOg==` |
+| @aws-sdk/credential-provider-login@3.972.94                              | Apache-2.0        | `/app/node_modules/@aws-sdk/credential-provider-login`                              | https://registry.npmjs.org/@aws-sdk/credential-provider-login/-/credential-provider-login-3.972.94.tgz                    | `sha512-sSq1PxdXT1kqR11/dRvE5AC2dEWMbYJCXzRU03Ulu4stu6vv08zju8uUNhVdqiIX+OrMIcEHHT1maLrUZDBGDA==` |
+| @aws-sdk/credential-provider-node@3.972.100                              | Apache-2.0        | `/app/node_modules/@aws-sdk/credential-provider-node`                               | https://registry.npmjs.org/@aws-sdk/credential-provider-node/-/credential-provider-node-3.972.100.tgz                     | `sha512-7VCE4tJSre4xuC1M77AleZv0MPwQh/KfvozgYEbfqKAbfMhUYATRv011NZgqVn4Mf+4NeVZJ0NC3Ci8OagwHrg==` |
+| @aws-sdk/credential-provider-process@3.972.86                            | Apache-2.0        | `/app/node_modules/@aws-sdk/credential-provider-process`                            | https://registry.npmjs.org/@aws-sdk/credential-provider-process/-/credential-provider-process-3.972.86.tgz                | `sha512-9x/+gtSDNxMQrRXgwIdwdNCVGxzUZtTZArjEeLfsn9xDvyXdsgs4my1g7JN5wKxT61ZLx4bKPREaDXnO8j7gkg==` |
+| @aws-sdk/credential-provider-sso@3.973.30                                | Apache-2.0        | `/app/node_modules/@aws-sdk/credential-provider-sso`                                | https://registry.npmjs.org/@aws-sdk/credential-provider-sso/-/credential-provider-sso-3.973.30.tgz                        | `sha512-sMvwUIaKQEeprbMT5LXrI6nhM1IUEBDRpJAydEkAMrI7brrsRl7pxnOAJ6nweg/Hn5pJOVS7JgieJIv6CvJ7Sw==` |
+| @aws-sdk/credential-provider-web-identity@3.972.92                       | Apache-2.0        | `/app/node_modules/@aws-sdk/credential-provider-web-identity`                       | https://registry.npmjs.org/@aws-sdk/credential-provider-web-identity/-/credential-provider-web-identity-3.972.92.tgz      | `sha512-AKaUwpy1wPN3B/byFWuvL6v+Qk8Gm840InZJw/bA1A+ciCL3zkzBUyEgxdeghJPEe79VKLs6BvbME74MQa3YKg==` |
+| @aws-sdk/middleware-sdk-s3@3.972.92                                      | Apache-2.0        | `/app/node_modules/@aws-sdk/middleware-sdk-s3`                                      | https://registry.npmjs.org/@aws-sdk/middleware-sdk-s3/-/middleware-sdk-s3-3.972.92.tgz                                    | `sha512-HNN7mJUSPXxXpbyPwp3wx0dtIJSbUF3iHuoHVNHObMCN2/txIpg9JsJ/V2vroPGXSSqNImEaZkDfGJFqffSX6g==` |
+| @aws-sdk/nested-clients@3.998.5                                          | Apache-2.0        | `/app/node_modules/@aws-sdk/nested-clients`                                         | https://registry.npmjs.org/@aws-sdk/nested-clients/-/nested-clients-3.998.5.tgz                                           | `sha512-9w5mkwVLOuGqlJkPR1uhod6ZP+TOtaxrKtvK2pY9G/+FEx0e8wYRLIDeg30dYQjFDx27jHGSzEA+OaMqxeyTPg==` |
+| @aws-sdk/signature-v4-multi-region@3.996.52                              | Apache-2.0        | `/app/node_modules/@aws-sdk/signature-v4-multi-region`                              | https://registry.npmjs.org/@aws-sdk/signature-v4-multi-region/-/signature-v4-multi-region-3.996.52.tgz                    | `sha512-6W6SjGc8OXUhMzNxU1X922ghD+PP1XvzmCk5Scui0jaYsLezycMYR1RaLp5xTIOUrhTXyb4DnAbPr3fBgmdnzg==` |
+| @aws-sdk/token-providers@3.1177.0                                        | Apache-2.0        | `/app/node_modules/@aws-sdk/token-providers`                                        | https://registry.npmjs.org/@aws-sdk/token-providers/-/token-providers-3.1177.0.tgz                                        | `sha512-KFQ/2YqE7OIGNu05hys6y9ZUyoNxxLJVHM7NCvjfyjV0Mki0u0Euwjduj5M/HMurdbZJfBV0NjMNQQkGlJEQqg==` |
+| @aws-sdk/types@3.975.1                                                   | Apache-2.0        | `/app/node_modules/@aws-sdk/types`                                                  | https://registry.npmjs.org/@aws-sdk/types/-/types-3.975.1.tgz                                                             | `sha512-7rGxUkCB2QPoQOeJmonmAICTN2zrH+fpmi1p4Iwu72lnxNaMhOgqcbpyddifnM1DBb19TWQ1u6z/XjkaFNEDWw==` |
+| @aws-sdk/xml-builder@3.972.43                                            | Apache-2.0        | `/app/node_modules/@aws-sdk/xml-builder`                                            | https://registry.npmjs.org/@aws-sdk/xml-builder/-/xml-builder-3.972.43.tgz                                                | `sha512-rG8QVx4DOrJWptsogu1Aq+CDsnPKaBrAlJpKLxrJrIDXAq1ElnW0yQjjBnlWSXll0cDakCG6UDvaqwz0A9d9Og==` |
+| @aws/lambda-invoke-store@0.3.0                                           | Apache-2.0        | `/app/node_modules/@aws/lambda-invoke-store`                                        | https://registry.npmjs.org/@aws/lambda-invoke-store/-/lambda-invoke-store-0.3.0.tgz                                       | `sha512-sl4Bm6yiMNYrZKkqqDFWN0UfnWhlS8ivKxrYl+6t0gCLrqr8y3B2IqZZbFRkfaVVp7C/baApyh71P+LeE1A2sQ==` |
 | @axe-core/playwright@4.14.0                                              | MPL-2.0           | `/app/node_modules/@axe-core/playwright`                                            | https://registry.npmjs.org/@axe-core/playwright/-/playwright-4.14.0.tgz                                                   | `sha512-SGUhG5PIHd2eMdpgBF2PyQLOhX+qyDR2PT4cmoS4Qk2ak+jX/rrSvst9l0PGv5WTHolKpUMvVmoHpr4cZgf1RQ==` |
 | @electric-sql/pglite-socket@0.1.3                                        | Apache-2.0        | `/app/node_modules/@electric-sql/pglite-socket`                                     | https://registry.npmjs.org/@electric-sql/pglite-socket/-/pglite-socket-0.1.3.tgz                                          | `sha512-LAciWM0M1dCL8hlsxu2venbVZcdxema0BtDfpWYVqr+Y468UADw0pFWidhKw1M8sfJ8rdLT71tjMmnirf/IZRQ==` |
 | @electric-sql/pglite-tools@0.3.3                                         | Apache-2.0        | `/app/node_modules/@electric-sql/pglite-tools`                                      | https://registry.npmjs.org/@electric-sql/pglite-tools/-/pglite-tools-0.3.3.tgz                                            | `sha512-AlzLJTRJ8+UFgK8CmxIpyIpJ0+YaFw02IiOSdYrqxwPXdSyeIShz8aa9Tq+tYFXdPwcaMp/Fc80mQZ1dkOQ/wg==` |
@@ -124,6 +142,12 @@ Dockerfile wykonuje `npm ci` bez pomijania devDependencies i nie usuwa `node_mod
 | @prisma/studio-core@0.33.0                                               | Apache-2.0        | `/app/node_modules/@prisma/studio-core`                                             | https://registry.npmjs.org/@prisma/studio-core/-/studio-core-0.33.0.tgz                                                   | `sha512-V2fX/nKEymNTrHXwfP26PGjoLStO35Ogu+ex7CFJbLrMYEcZxxZpiSNOs7px23Hk5mzLWvM5RsqG6Ka+rha+wg==` |
 | @puppeteer/browsers@3.2.6                                                | Apache-2.0        | `/app/node_modules/@puppeteer/browsers`                                             | https://registry.npmjs.org/@puppeteer/browsers/-/browsers-3.2.6.tgz                                                       | `sha512-MJP29gVoHznmqmwhH1tlZqzfeQ3aylTpSSa6WKZXtkwYUH02i9imBmWGTyZrbnAou5paX78SE4jMAUqnEPf8ug==` |
 | @scarf/scarf@1.4.0                                                       | Apache-2.0        | `/app/node_modules/@scarf/scarf`                                                    | https://registry.npmjs.org/@scarf/scarf/-/scarf-1.4.0.tgz                                                                 | `sha512-xxeapPiUXdZAE3che6f3xogoJPeZgig6omHEy1rIY5WVsB3H2BHNnZH+gHG6x91SCWyQCzWGsuL2Hh3ClO5/qQ==` |
+| @smithy/core@3.41.1                                                      | Apache-2.0        | `/app/node_modules/@smithy/core`                                                    | https://registry.npmjs.org/@smithy/core/-/core-3.41.1.tgz                                                                 | `sha512-24LyiHSY0R/MLcbTylurWXU6Uy4lzI6KJgsdzxkNnjT9/OLWc2zGPb/3k5AM1f0vcgCGrExanUG339t+TBiIrA==` |
+| @smithy/credential-provider-imds@4.5.2                                   | Apache-2.0        | `/app/node_modules/@smithy/credential-provider-imds`                                | https://registry.npmjs.org/@smithy/credential-provider-imds/-/credential-provider-imds-4.5.2.tgz                          | `sha512-A9uSdn72ozbRUSit0eib0TW7nXuNPlaeM0zcGkJ+nE6tFcSDbnmtwoxbTCFBukVQcszDAyvsd7+rTduPTXpygg==` |
+| @smithy/fetch-http-handler@5.8.1                                         | Apache-2.0        | `/app/node_modules/@smithy/fetch-http-handler`                                      | https://registry.npmjs.org/@smithy/fetch-http-handler/-/fetch-http-handler-5.8.1.tgz                                      | `sha512-h8BdMUrUBhMhMaeK7QqAdINRZezCGuYOCpcOZZ1ewxbHST9rdTd09xwNpvLTYfzDRehxQiReK4SKbdYZxBA+ew==` |
+| @smithy/node-http-handler@4.14.2                                         | Apache-2.0        | `/app/node_modules/@smithy/node-http-handler`                                       | https://registry.npmjs.org/@smithy/node-http-handler/-/node-http-handler-4.14.2.tgz                                       | `sha512-i1uORV1v3qBqP43ayRKzIdm1q5x14tf8N4Dd06/QUX1Szm6VxHMrTsu20X5E63UFsaNZCRjI4SXG0jDmqYa+3w==` |
+| @smithy/signature-v4@5.7.5                                               | Apache-2.0        | `/app/node_modules/@smithy/signature-v4`                                            | https://registry.npmjs.org/@smithy/signature-v4/-/signature-v4-5.7.5.tgz                                                  | `sha512-WPjdr5oWOk1LArpI4pavu+fSo+/evi0Re1olxGvqwuZopd4gYR1UGCi+Soyn/IjmafqbWs+ZC+3AKxJS3ZpwUg==` |
+| @smithy/types@4.20.0                                                     | Apache-2.0        | `/app/node_modules/@smithy/types`                                                   | https://registry.npmjs.org/@smithy/types/-/types-4.20.0.tgz                                                               | `sha512-lCA6QG22dPk9ecHbv91jDQZsmtPUjdS1aE2Il6NNPqe7DrYc0dZQi6DhcESk2KYXH2sp5xbAcGdYMZDFnuzA2A==` |
 | JSONStream@1.3.5                                                         | MIT OR Apache-2.0 | `/app/node_modules/JSONStream`                                                      | https://registry.npmjs.org/JSONStream/-/JSONStream-1.3.5.tgz                                                              | `sha512-E+iruNOY8VV9s4JEbe1aNEm6MiszPRr/UfcHMz0TQh1BXSxHK+ASV1R6W4HpjBhSeS+54PIsAMCBmwD06LLsqQ==` |
 | axe-core@4.14.0                                                          | MPL-2.0           | `/app/node_modules/axe-core`                                                        | https://registry.npmjs.org/axe-core/-/axe-core-4.14.0.tgz                                                                 | `sha512-9WTZxEjsZ7b13TH8JPmbV2z8CHbl80/2hm3XPEG4JgNdQLK81IBRXmSxHfMAOkSqQeRxT/0dwNDz2GOm3zzpcQ==` |
 | baseline-browser-mapping@2.11.32                                         | Apache-2.0        | `/app/node_modules/baseline-browser-mapping`                                        | https://registry.npmjs.org/baseline-browser-mapping/-/baseline-browser-mapping-2.11.32.tgz                                | `sha512-UvuxFU9P3hM29LrQdwu0cD6w6/+SFr+UlB9s/knI7+O2rK9xFxKUwSDWxGdbbqQ9/V7BJ5s0NI5nQAE4uJp3gQ==` |
@@ -172,7 +196,7 @@ Dockerfile wykonuje `npm ci` bez pomijania devDependencies i nie usuwa `node_mod
 
 Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają zawartości artefaktu.
 
-### MIT (1059; prod: 233, dev: 826)
+### MIT (1060; prod: 234, dev: 826)
 
 - @apidevtools/json-schema-ref-parser@14.0.1 [prod]
 - @apidevtools/openapi-schemas@2.1.0 [prod]
@@ -582,6 +606,7 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 - better-result@2.10.0 [prod]
 - binary-extensions@2.3.0 [dev]
 - body-parser@1.20.9 [prod]
+- bowser@2.15.1 [prod]
 - brace-expansion@1.1.21 [dev]
 - brace-expansion@1.1.21 [dev]
 - brace-expansion@1.1.21 [dev]
@@ -1410,8 +1435,26 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 
 - argparse@2.0.1 [prod]
 
-### Apache-2.0 (61; prod: 39, dev: 22)
+### Apache-2.0 (85; prod: 63, dev: 22)
 
+- @aws-sdk/checksums@3.1002.7 [prod]
+- @aws-sdk/client-s3@3.1184.0 [prod]
+- @aws-sdk/core@3.981.2 [prod]
+- @aws-sdk/credential-provider-env@3.972.86 [prod]
+- @aws-sdk/credential-provider-http@3.972.89 [prod]
+- @aws-sdk/credential-provider-ini@3.973.33 [prod]
+- @aws-sdk/credential-provider-login@3.972.94 [prod]
+- @aws-sdk/credential-provider-node@3.972.100 [prod]
+- @aws-sdk/credential-provider-process@3.972.86 [prod]
+- @aws-sdk/credential-provider-sso@3.973.30 [prod]
+- @aws-sdk/credential-provider-web-identity@3.972.92 [prod]
+- @aws-sdk/middleware-sdk-s3@3.972.92 [prod]
+- @aws-sdk/nested-clients@3.998.5 [prod]
+- @aws-sdk/signature-v4-multi-region@3.996.52 [prod]
+- @aws-sdk/token-providers@3.1177.0 [prod]
+- @aws-sdk/types@3.975.1 [prod]
+- @aws-sdk/xml-builder@3.972.43 [prod]
+- @aws/lambda-invoke-store@0.3.0 [prod]
 - @electric-sql/pglite-socket@0.1.3 [prod]
 - @electric-sql/pglite-tools@0.3.3 [prod]
 - @electric-sql/pglite@0.4.3 [prod]
@@ -1453,6 +1496,12 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 - @prisma/studio-core@0.33.0 [prod]
 - @puppeteer/browsers@3.2.6 [prod]
 - @scarf/scarf@1.4.0 [prod]
+- @smithy/core@3.41.1 [prod]
+- @smithy/credential-provider-imds@4.5.2 [prod]
+- @smithy/fetch-http-handler@5.8.1 [prod]
+- @smithy/node-http-handler@4.14.2 [prod]
+- @smithy/signature-v4@5.7.5 [prod]
+- @smithy/types@4.20.0 [prod]
 - baseline-browser-mapping@2.11.32 [dev]
 - chromium-bidi@157.0.8090-0 [prod]
 - doctrine@3.0.0 [prod]
@@ -1487,9 +1536,9 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 - path-scurry@1.11.1 [dev]
 - path-scurry@2.0.2 [prod]
 
-### 0BSD (1; prod: 0, dev: 1)
+### 0BSD (1; prod: 1, dev: 0)
 
-- tslib@2.8.1 [dev]
+- tslib@2.8.1 [prod]
 
 ### MIT-0 (1; prod: 0, dev: 1)
 

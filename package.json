@@ -50,7 +50,7 @@
         "format:check": "prettier --check \"**/*.{js,ts,json,md}\"",
         "backup": "ts-node scripts/backup.ts",
         "id-pzk-allocator:verify": "node scripts/bootstrap-id-pzk-allocator.mjs",
-        "id-pzk-allocator:initialize": "node scripts/bootstrap-id-pzk-allocator.mjs --initialize",
+        "id-pzk-allocator:initialize": "node scripts/bootstrap-id-pzk-allocator.mjs --initialize && node scripts/initialize-id-pzk-highwater.mjs",
         "backup:check": "ts-node scripts/backup-check.ts",
         "restore": "node scripts/restore-db.js",
         "audit:integrity": "node scripts/audit-integrity.mjs",
@@ -136,6 +136,7 @@
     "license": "SEE LICENSE IN LICENSE",
     "description": "S.O.K. - System Ofert i Kalkulacji (TypeScript + Prisma)",
     "dependencies": {
+        "@aws-sdk/client-s3": "3.1184.0",
         "@prisma/adapter-pg": "7.10.1",
         "@prisma/client": "7.10.1",
         "@sentry/node": "^10.59.0",

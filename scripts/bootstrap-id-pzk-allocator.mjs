@@ -128,8 +128,49 @@ async function main() {
                 );
             }
             await allocatorClient.query(
-                `GRANT USAGE, SELECT ON SEQUENCE "${SEQUENCE}" TO "${runtimeRole}"`
+                `CREATE OR REPLACE FUNCTION "${runtime.schema}".allocate_order_position_id(p_high_water BIGINT)
+                 RETURNS BIGINT
+                 LANGUAGE plpgsql
+                 SECURITY DEFINER
+                 SET search_path = pg_catalog, "${runtime.schema}"
+                 AS $function$
+                 DECLARE
+                    sequence_value BIGINT;
+                    sequence_called BOOLEAN;
+                 BEGIN
+                    IF p_high_water < 0 OR p_high_water > ${MAX_ID} THEN
+                        RAISE EXCEPTION 'Invalid ID_PZK high-water';
+                    END IF;
+                    SELECT last_value, is_called INTO sequence_value, sequence_called
+                    FROM "${runtime.schema}"."${SEQUENCE}";
+                    IF (CASE WHEN sequence_called THEN sequence_value ELSE sequence_value - 1 END) < p_high_water THEN
+                        PERFORM setval('"${runtime.schema}"."${SEQUENCE}"'::regclass, p_high_water, true);
+                    END IF;
+                    RETURN nextval('"${runtime.schema}"."${SEQUENCE}"'::regclass);
+                 END;
+                 $function$`
             );
+            await allocatorClient.query(
+                `REVOKE ALL ON SEQUENCE "${runtime.schema}"."${SEQUENCE}" FROM PUBLIC, "${runtimeRole}"`
+            );
+            await allocatorClient.query(
+                `REVOKE ALL ON FUNCTION "${runtime.schema}".allocate_order_position_id(BIGINT) FROM PUBLIC`
+            );
+            await allocatorClient.query(
+                `GRANT EXECUTE ON FUNCTION "${runtime.schema}".allocate_order_position_id(BIGINT) TO "${runtimeRole}"`
+            );
+            const privileges = await allocatorClient.query(
+                `SELECT has_sequence_privilege($1, $2, 'USAGE') AS can_use_sequence,
+                        has_function_privilege($1, $3, 'EXECUTE') AS can_allocate`,
+                [
+                    runtimeRole,
+                    `"${runtime.schema}"."${SEQUENCE}"`,
+                    `${runtime.schema}.allocate_order_position_id(bigint)`
+                ]
+            );
+            if (privileges.rows[0].can_use_sequence || !privileges.rows[0].can_allocate) {
+                throw new Error('Runtime role is not fenced to the ID_PZK allocator function');
+            }
         } finally {
             await allocatorClient.end();
         }

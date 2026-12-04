@@ -293,11 +293,25 @@ jobs:
 
             - name: Initialize isolated ID_PZK allocator
               run: |
+                  nohup node scripts/ci-id-pzk-s3-server.cjs >/tmp/id-pzk-s3.log 2>&1 &
+                  for attempt in $(seq 1 20); do
+                    if curl --fail --silent http://127.0.0.1:19000/health >/dev/null; then break; fi
+                    sleep 1
+                  done
+                  curl --fail --silent http://127.0.0.1:19000/health >/dev/null
                   docker run --rm --network host \
+                    -e NODE_ENV=test \
                     -e DATABASE_URL='postgresql://sok_app:ci-only-app@localhost:5432/sok_test?schema=public' \
                     -e MIGRATION_DATABASE_URL='postgresql://sok_migrator:ci-only-migrator@localhost:5432/sok_test?schema=public' \
                     -e ID_PZK_ALLOCATOR_DATABASE_URL='postgresql://sok_app:ci-only-app@localhost:5432/sok_id_allocator?schema=public' \
                     -e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL='postgresql://sok_test:ci-only-sok-test@localhost:5432/postgres?schema=public' \
+                    -e ID_PZK_HIGH_WATER_S3_BUCKET=sok-test \
+                    -e ID_PZK_HIGH_WATER_S3_KEY=id-pzk/ci-smoke.json \
+                    -e ID_PZK_HIGH_WATER_S3_REGION=us-east-1 \
+                    -e ID_PZK_HIGH_WATER_S3_ENDPOINT=http://127.0.0.1:19000 \
+                    -e ID_PZK_HIGH_WATER_S3_FORCE_PATH_STYLE=true \
+                    -e ID_PZK_HIGH_WATER_S3_ACCESS_KEY_ID=ci-only \
+                    -e ID_PZK_HIGH_WATER_S3_SECRET_ACCESS_KEY=ci-only \
                     --entrypoint /bin/sh sok-oferty:${{ github.sha }} /app/scripts/docker-db-bootstrap.sh initialize-id-pzk
 
             - name: Apply PostgreSQL migrations and bootstrap

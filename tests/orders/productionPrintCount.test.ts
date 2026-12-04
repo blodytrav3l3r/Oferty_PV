@@ -56,6 +56,7 @@ jest.mock('../../src/prismaClient', () => ({
             updateMany: jest.fn(),
             deleteMany: jest.fn()
         },
+        orders_studnie_rel: { findUnique: jest.fn(async () => ({ userId: 'user-id' })) },
         order_positions: { findFirst: jest.fn(async () => ({ idPzk: 123n })) },
         idempotency_keys: {
             create: jest.fn(),
@@ -275,6 +276,9 @@ describe('PUT preservePrintCounts (chude obiekty nie zerują liczników)', () =>
 
     beforeEach(() => {
         app = createApp();
+        (prisma.orders_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
+            userId: 'user-id'
+        });
         // P0.3: PUT batch czyta jednym findMany (wiersz niesie id do mapy).
         (prisma.production_orders_rel.findMany as jest.Mock).mockResolvedValue([
             {
@@ -327,6 +331,9 @@ describe('PUT preservePrintCounts (chude obiekty nie zerują liczników)', () =>
         expect(writtenBlob().printCountZlecenia).toBe(7);
 
         jest.resetAllMocks();
+        (prisma.orders_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
+            userId: 'user-id'
+        });
         (prisma.order_positions.findFirst as jest.Mock).mockResolvedValue({ idPzk: 123n });
         (prisma.production_orders_rel.findMany as jest.Mock).mockResolvedValue([
             {
