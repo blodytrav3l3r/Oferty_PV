@@ -240,6 +240,7 @@ function benchDom(n) {
         }
     }
     const tabWells = ctx.wells.filter((w) => ctx._excelWellMatchesTab(w, '1000'));
+    ctx._excelBuildWellIndex();
     const compCols = ctx._excelGetVisibleComponentColumns
         ? ctx._excelGetVisibleComponentColumns('1000', tabWells[0])
         : [];
@@ -248,10 +249,16 @@ function benchDom(n) {
         ? ctx._excelRenderTbody(tabWells, '1000', compCols, 1, false)
         : '';
     const t = performance.now() - t0;
+    const renderedRows = (html.match(/<tr data-widx="/g) || []).length;
+    if (renderedRows !== tabWells.length) {
+        throw new Error(
+            `DOM benchmark rendered ${renderedRows} of ${tabWells.length} expected rows at n=${n}`
+        );
+    }
     return {
         t,
         htmlLen: html.length,
-        rows: n,
+        renderedRows,
         cols: compCols.length,
         estCells: n * (7 + compCols.length)
     };
@@ -290,7 +297,7 @@ for (const n of [50, 200, 1000, 5000]) {
     try {
         const r = benchDom(n);
         console.log(
-            `  n=${String(n).padStart(5)}  ${r.t.toFixed(1)}ms  html ${(r.htmlLen / 1024).toFixed(0)}KB  ~${r.estCells} cells  perRow ${(r.t / n).toFixed(3)}ms`
+            `  n=${String(n).padStart(5)}  renderedRows=${r.renderedRows}  ${r.t.toFixed(1)}ms  html ${(r.htmlLen / 1024).toFixed(0)}KB  ~${r.estCells} cells  perRow ${(r.t / n).toFixed(3)}ms`
         );
     } catch (e) {
         console.log(`  n=${n} err ${e.message}`);

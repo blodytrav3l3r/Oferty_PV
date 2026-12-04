@@ -26,5 +26,6 @@ describe('Excel A2 benchmark conclusion', () => {
         );
         expect(output).not.toContain('84% gain przy 10k');
         expect(output).not.toContain('~95% gain');
+        expect(output).toContain('renderedRows=5000');
     });
 });

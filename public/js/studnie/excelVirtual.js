@@ -911,7 +911,7 @@ function _excelVirtualRenderBody() {
 })();
 
 // ----- model-driven copy/paste & selection dla virtual -----
-function _excelVirtualGetCellValue(wellIdx, colIdx) {
+function _excelVirtualGetCellValue(wellIdx, colIdx, componentColumnsByWell) {
     const w = wells[wellIdx];
     if (!w) return '';
     // map colIdx -> field (zgodnie z excelTableBody order, 7 sticky + maxTr*4 + gap2 + wlaz + comps + denn/uszcz/red/kineta/pb)
@@ -938,33 +938,36 @@ function _excelVirtualGetCellValue(wellIdx, colIdx) {
     }
     // gap 7+maxTr*4,7+maxTr*4+1 skip
     // po gap: wlaz col = 7+maxTr*4+2
+    const wlazOffset = 7 + maxTr * 4 + 2;
+    if (colIdx === wlazOffset)
+        return _excelGetWlazFromConfig ? String(_excelGetWlazFromConfig(w) || '') : '';
+    if (colIdx <= wlazOffset) return '';
     // dla virtual uproszczenie: komponenty po gap+wlaz są dynamiczne — zwróć count/product
     // jeśli colIdx w zakresie komponentów, pobierz via visibleCols
     try {
-        const dn = _excelActiveTab;
-        const compCols =
-            typeof _excelGetVisibleComponentColumns === 'function'
-                ? _excelGetVisibleComponentColumns(dn, w)
-                : [];
-        const wlazOffset = 7 + maxTr * 4 + 2;
-        if (colIdx === wlazOffset)
-            return _excelGetWlazFromConfig ? String(_excelGetWlazFromConfig(w) || '') : '';
-        if (colIdx > wlazOffset) {
-            const compIdx = colIdx - wlazOffset - 1;
-            const col = compCols[compIdx];
-            if (col) {
-                const cnt = _excelCountProductInConfig
-                    ? _excelCountProductInConfig(
-                          w,
-                          col.componentType,
-                          col.height,
-                          col.productId,
-                          col.fromReduction ? col.targetDn || w.redukcjaTargetDN || 1000 : null
-                      )
-                    : 0;
-                return cnt ? String(cnt) : '';
-            }
+        let compCols;
+        if (componentColumnsByWell && componentColumnsByWell.has(wellIdx)) {
+            compCols = componentColumnsByWell.get(wellIdx);
+        } else {
+            compCols =
+                typeof _excelGetVisibleComponentColumns === 'function'
+                    ? _excelGetVisibleComponentColumns(_excelActiveTab, w)
+                    : [];
+            if (componentColumnsByWell) componentColumnsByWell.set(wellIdx, compCols);
         }
+        const compIdx = colIdx - wlazOffset - 1;
+        const col = compCols[compIdx];
+        if (!col) return '';
+        const cnt = _excelCountProductInConfig
+            ? _excelCountProductInConfig(
+                  w,
+                  col.componentType,
+                  col.height,
+                  col.productId,
+                  col.fromReduction ? col.targetDn || w.redukcjaTargetDN || 1000 : null
+              )
+            : 0;
+        return cnt ? String(cnt) : '';
     } catch (_e) {}
     return '';
 }
@@ -972,20 +975,29 @@ function _excelVirtualGetCellValue(wellIdx, colIdx) {
 function _excelVirtualHandleCopy(e) {
     if (!_excelVirtualEnabled || !_excelVirtualIsEnabled()) return;
     if (!document.getElementById('excel-table-overlay')) return;
+    if (
+        document.activeElement &&
+        document.activeElement.closest('.modal-overlay:not(#excel-table-overlay)')
+    )
+        return;
     const hasSel =
         (typeof _excelSelectedCells !== 'undefined' && _excelSelectedCells.length > 0) ||
         (typeof _excelSelectedCols !== 'undefined' && _excelSelectedCols.length > 0) ||
         (typeof window !== 'undefined' && window._excelVirtualSelectionRange);
     if (!hasSel) return;
-    let text = '';
+    const textLines = [];
+    const componentColumnsByWell = new Map();
+    const getCopyCellValue = function (wIdx, colIdx) {
+        return _excelVirtualGetCellValue(wIdx, colIdx, componentColumnsByWell);
+    };
     if (typeof window !== 'undefined' && window._excelVirtualSelectionRange) {
         const rg = window._excelVirtualSelectionRange;
         const filtered = _excelVirtualFiltered || [];
         for (let logical = rg.r1; logical <= rg.r2 && logical < filtered.length; logical++) {
             const wIdx = filtered[logical];
             const line = [];
-            for (let c = rg.c1; c <= rg.c2; c++) line.push(_excelVirtualGetCellValue(wIdx, c));
-            text += line.join('\t') + '\n';
+            for (let c = rg.c1; c <= rg.c2; c++) line.push(getCopyCellValue(wIdx, c));
+            textLines.push(line.join('\t'));
         }
     } else if (typeof _excelSelectedCells !== 'undefined' && _excelSelectedCells.length > 0) {
         let minR = Infinity,
@@ -1017,10 +1029,10 @@ function _excelVirtualHandleCopy(e) {
                         isSel = true;
                         break;
                     }
-                if (isSel) val = _excelVirtualGetCellValue(r, c);
+                if (isSel) val = getCopyCellValue(r, c);
                 line.push(val);
             }
-            text += line.join('\t') + '\n';
+            textLines.push(line.join('\t'));
         }
     } else if (typeof _excelSelectedCols !== 'undefined' && _excelSelectedCols.length > 0) {
         const cols = [..._excelSelectedCols].sort(function (a, b) {
@@ -1030,14 +1042,15 @@ function _excelVirtualHandleCopy(e) {
         for (let i = 0; i < filtered.length; i++) {
             const wIdx = filtered[i];
             const line = [];
-            for (let ci = 0; ci < cols.length; ci++)
-                line.push(_excelVirtualGetCellValue(wIdx, cols[ci]));
-            text += line.join('\t') + '\n';
+            for (let ci = 0; ci < cols.length; ci++) line.push(getCopyCellValue(wIdx, cols[ci]));
+            textLines.push(line.join('\t'));
         }
     }
+    const text = textLines.length > 0 ? textLines.join('\n') + '\n' : '';
     if (text && e.clipboardData) {
         e.preventDefault();
         e.clipboardData.setData('text/plain', text);
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
     }
 }
 
@@ -1073,7 +1086,7 @@ function _excelVirtualHandleKeydown(e) {
                 typeof _excelVirtualLogicalCols !== 'undefined'
                     ? Math.max(0, _excelVirtualLogicalCols.length - 1)
                     : 30;
-            window._excelVirtualSelectionRange = { r1: 0, r2: total - 1, c1: 0, c2: maxCol };
+            window._excelVirtualSelectionRange = { r1: 0, r2: total - 1, c1: 4, c2: maxCol };
             // wizualnie zaznacz visible slice + wpisy w array dla akcji
             // zakresowych (Delete) — pełny wybór trzyma range, array = tylko
             // to, co widać (jak legacy) i nie rośnie do 400k.
@@ -1083,7 +1096,7 @@ function _excelVirtualHandleKeydown(e) {
                 for (let r = 0; r < visRows.length; r++) {
                     const wIdx = parseInt(visRows[r].getAttribute('data-widx'), 10);
                     const cells = visRows[r].querySelectorAll('td');
-                    for (let c = 0; c < cells.length; c++) {
+                    for (let c = 4; c < cells.length; c++) {
                         cells[c].classList.add('cell-selected');
                         if (!isNaN(wIdx) && typeof _excelSelectedCells !== 'undefined')
                             _excelSelectedCells.push({ wIdx: wIdx, colIdx: c });
@@ -1098,7 +1111,7 @@ function _excelVirtualHandleKeydown(e) {
                 _excelSelectedCells = [];
                 for (let i = 0; i < total; i++) {
                     const wIdx = _excelVirtualFiltered[i];
-                    for (let c = 0; c < 30; c++)
+                    for (let c = 4; c < 30; c++)
                         _excelSelectedCells.push({ wIdx: wIdx, colIdx: c });
                 }
             }
