@@ -54,10 +54,28 @@ describe('production order position identity migration', () => {
             );
 
             const fkIndex = project.query<{ indexname: string }>(
-                `SELECT indexname FROM pg_indexes
-                 WHERE schemaname = current_schema()
-                   AND tablename = 'production_orders_rel'
-                   AND indexdef LIKE '%("ID_PZK", "orderId", "wellId")%'`
+                `SELECT index_class.relname AS indexname
+                 FROM pg_index AS index_metadata
+                 JOIN pg_class AS table_class ON table_class.oid = index_metadata.indrelid
+                 JOIN pg_namespace AS table_namespace ON table_namespace.oid = table_class.relnamespace
+                 JOIN pg_class AS index_class ON index_class.oid = index_metadata.indexrelid
+                 WHERE table_namespace.nspname = current_schema()
+                   AND table_class.relname = 'production_orders_rel'
+                   AND index_class.relname = 'idx_production_orders_rel_position_fk'
+                   AND index_metadata.indisvalid
+                   AND index_metadata.indisready
+                   AND NOT index_metadata.indisunique
+                   AND index_metadata.indpred IS NULL
+                   AND index_metadata.indexprs IS NULL
+                   AND index_metadata.indnkeyatts = 3
+                   AND index_metadata.indnatts = 3
+                   AND (
+                       SELECT array_agg(attribute.attname::text ORDER BY indexed_column.ordinality)
+                       FROM unnest(index_metadata.indkey) WITH ORDINALITY AS indexed_column(attnum, ordinality)
+                       JOIN pg_attribute AS attribute
+                         ON attribute.attrelid = table_class.oid
+                        AND attribute.attnum = indexed_column.attnum
+                   ) = ARRAY['ID_PZK', 'orderId', 'wellId']::text[]`
             );
             expect(fkIndex).toHaveLength(1);
 

@@ -145,3 +145,10 @@ W tabelach `studnie_order_position_configs` oraz `studnie_order_position_transit
 Backend waliduje strukturę podpozycji i zapisuje nagłówek, tożsamość pozycji, szczegóły i podpozycje atomowo. PATCH bez `wells` pozostawia pozycje i podpozycje bez zmian; jawne `wells` niebędące tablicą kończy się HTTP 400. Test regresyjny obejmuje zachowanie konfiguracji przy PATCH statusu i odrzucenie `wells: null`.
 
 Weryfikacja etapu: test API round-trip studni i test migracji `orderPositions.test.ts` na izolowanym PostgreSQL 18, `npm run typecheck`, `npm run lint`, `npm run test:architecture-json` (42 testy), `npx prisma validate` i `npm run version:check`. Pełna bramka GO dla migracji danych, wydruków, kalkulacji, AI/ML i wydajności nadal pozostaje otwarta; ten etap nie wykonuje backfillu ani cutoveru.
+
+## Checkpoint stabilizacji testu migracji ID_PZK (2026-12-04)
+
+- CI run `47294195600` dla `671db06b` wykazał flakiness testu `production order position identity migration`: przebiegi `passed | failed | passed`. PostgreSQL podał `could not open relation with OID` podczas odczytu `pg_indexes`; równoległe testy usuwały izolowane schematy, a widok próbował odtworzyć definicję indeksu przez `pg_get_indexdef`.
+- Test sprawdza teraz indeks przez `pg_index`, `pg_class`, `pg_namespace` i `pg_attribute`, bez globalnego widoku `pg_indexes`; weryfikuje dokładną kolejność i liczbę kolumn oraz indeks nieunikalny, nieczęściowy i bez wyrażeń. Migracja i kod aplikacji nie uległy zmianie.
+- Lokalny test `tests/migrations/productionOrderPosition.test.ts` przeszedł trzy razy po usunięciu `pg_indexes` oraz raz po doprecyzowaniu asercji. Prettier, ESLint, `version:check` i `git diff --check` przeszły. Nowy CI dla poprawki oczekuje na push.
+- Produkcyjny cutover i zapis do produkcyjnej bazy nie zostały wykonane.
