@@ -4,6 +4,54 @@
 let ordersRury = [];
 window.pendingOrderCreationData = null;
 
+function hasStableRuryOrderItemUids(orders) {
+    if (!Array.isArray(orders)) return true;
+    return orders.every((order) => {
+        if (!Array.isArray(order.items)) return true;
+        const seen = new Set();
+        return order.items.every((item) => {
+            if (!item || typeof item !== 'object' || typeof item.uid !== 'string' || !item.uid) {
+                return false;
+            }
+            if (seen.has(item.uid)) return false;
+            seen.add(item.uid);
+            return true;
+        });
+    });
+}
+
+function assignNewRuryOrderItemUids(items, rejectKnownIdPzk = false) {
+    const seen = new Set();
+    return items.map((item) => {
+        if (!item || typeof item !== 'object') {
+            throw new Error('Pozycja zamówienia rur ma nieprawidłową strukturę');
+        }
+        if (typeof item.uid === 'string' && item.uid) {
+            if (seen.has(item.uid)) throw new Error('Powielony klucz uid w pozycji zamówienia rur');
+            seen.add(item.uid);
+            return item;
+        }
+        if (rejectKnownIdPzk && item.ID_PZK !== undefined && item.ID_PZK !== null) {
+            throw new Error('Pozycja z ID_PZK nie ma stabilnego klucza uid');
+        }
+        let uid;
+        do {
+            uid = `rur_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+        } while (seen.has(uid));
+        seen.add(uid);
+        return { ...item, uid };
+    });
+}
+
+function prepareRuryOrderPositions(orders) {
+    if (!Array.isArray(orders)) return orders;
+    return orders.map((order) =>
+        Array.isArray(order.items)
+            ? { ...order, items: assignNewRuryOrderItemUids(order.items, true) }
+            : order
+    );
+}
+
 async function loadOrdersRury() {
     try {
         const res = await fetchWithTimeout('/api/orders-rury', { headers: authHeaders() });
@@ -18,10 +66,16 @@ async function loadOrdersRury() {
 
 async function saveOrdersDataRury(data) {
     try {
+        const requestData = prepareRuryOrderPositions(data);
+        if (!hasStableRuryOrderItemUids(requestData)) {
+            throw new Error('Pozycja zamówienia rur nie ma unikalnego klucza uid');
+        }
+        const requestOrdersById = new Map(requestData.map((order) => [order.id, order]));
+        ordersRury = ordersRury.map((order) => requestOrdersById.get(order.id) || order);
         const res = await fetch('/api/orders-rury', {
             method: 'PUT',
             headers: authHeaders(),
-            body: JSON.stringify({ data })
+            body: JSON.stringify({ data: requestData })
         });
         if (!res.ok) {
             const errBody = await res.json().catch(() => ({}));
@@ -79,22 +133,28 @@ async function saveOrdersDataRury(data) {
         const savedBody = await res.json().catch(() => ({}));
         const savedByOrderId = new Map(
             (Array.isArray(savedBody.positionIdsByOrder) ? savedBody.positionIdsByOrder : []).map(
-                (entry) => [
-                    entry.id,
-                    new Map(entry.positions.map((position) => [position.key, position.ID_PZK]))
-                ]
+                (entry) => [entry.id, Array.isArray(entry.positions) ? entry.positions : []]
             )
         );
         if (savedByOrderId.size > 0) {
             ordersRury = ordersRury.map((order) => {
-                const idsByUid = savedByOrderId.get(order.id);
-                if (!idsByUid || !Array.isArray(order.items)) return order;
+                const savedPositions = savedByOrderId.get(order.id);
+                if (!savedPositions || !Array.isArray(order.items)) return order;
+                const savedByUid = new Map(
+                    savedPositions.map((position) => [position.key, position])
+                );
                 return {
                     ...order,
                     items: order.items.map((item) => {
-                        const id = idsByUid.get(String(item.uid ?? ''));
+                        const uid = String(item.uid ?? '');
+                        const saved = savedByUid.get(uid);
                         const { ID_PZK: _oldId, ...rest } = item;
-                        return id === undefined ? rest : { ...rest, ID_PZK: id };
+                        if (!saved || !Number.isSafeInteger(saved.ID_PZK)) return rest;
+                        return {
+                            ...rest,
+                            ...(uid || typeof saved.key !== 'string' ? {} : { uid: saved.key }),
+                            ID_PZK: saved.ID_PZK
+                        };
                     })
                 };
             });
@@ -231,8 +291,10 @@ async function finalizeOrderFromOffer(offer, kartaBudowyData) {
     }
 
     try {
-        const snapshotItems = structuredClone(
-            window.pendingOrderCreationData.selectedItems || getActiveItemsArray() || []
+        const snapshotItems = assignNewRuryOrderItemUids(
+            structuredClone(
+                window.pendingOrderCreationData.selectedItems || getActiveItemsArray() || []
+            )
         );
 
         const orderItems = structuredClone(snapshotItems);

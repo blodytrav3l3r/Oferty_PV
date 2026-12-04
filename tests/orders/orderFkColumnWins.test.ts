@@ -45,6 +45,8 @@ jest.mock('../../src/utils/roleFilter', () => ({
 jest.mock('../../src/prismaClient', () => ({
     __esModule: true,
     default: {
+        order_positions: { findMany: jest.fn() },
+        studnie_order_positions: { findMany: jest.fn() },
         $queryRaw: jest.fn()
     },
     Prisma: {
@@ -72,6 +74,8 @@ describe('FK zamówienia: kolumna wygrywa z blobem', () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
+        (prisma.order_positions.findMany as jest.Mock).mockResolvedValue([]);
+        (prisma.studnie_order_positions.findMany as jest.Mock).mockResolvedValue([]);
         mockUser.id = 'admin-1';
         mockUser.role = 'admin';
         mockUser.subUsers = [];

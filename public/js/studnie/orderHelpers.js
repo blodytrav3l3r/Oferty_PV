@@ -61,16 +61,66 @@ async function loadOrdersStudnie() {
     }
 }
 
+function assignNewOrderWellIds(wells, rejectKnownIdPzk = false) {
+    if (!Array.isArray(wells)) throw new Error('Pozycje zamówienia studni muszą być tablicą');
+    const seen = new Set();
+    return wells.map((well) => {
+        if (!well || typeof well !== 'object') {
+            throw new Error('Pozycja zamówienia studni ma nieprawidłową strukturę');
+        }
+        if (well.id !== undefined && well.id !== null && well.id !== '') {
+            if (typeof well.id !== 'string') throw new Error('Klucz studni musi być tekstem');
+            if (seen.has(well.id)) throw new Error('Powielony klucz studni w zamówieniu');
+            seen.add(well.id);
+            return well;
+        }
+        if (rejectKnownIdPzk && well.ID_PZK !== undefined && well.ID_PZK !== null) {
+            throw new Error('Pozycja z ID_PZK nie ma stabilnego klucza id');
+        }
+        let id;
+        do {
+            const randomId =
+                typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                    ? crypto.randomUUID()
+                    : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+            id = `well_${randomId}`;
+        } while (seen.has(id));
+        seen.add(id);
+        return { ...well, id };
+    });
+}
+
+function prepareStudnieOrderPositions(orders) {
+    if (!Array.isArray(orders)) return orders;
+    return orders.map((order) =>
+        Array.isArray(order.wells)
+            ? { ...order, wells: assignNewOrderWellIds(order.wells, true) }
+            : order
+    );
+}
+
 async function saveOrdersDataStudnie(data) {
+    let requestData;
     try {
-        if (typeof ensureElemIds === 'function' && Array.isArray(data)) {
-            data.forEach((order) => {
+        requestData = prepareStudnieOrderPositions(data);
+        if (!hasStableStudniePositionIds(requestData)) {
+            throw new Error('Pozycja zamówienia studni nie ma unikalnego klucza id');
+        }
+    } catch (error) {
+        showToast('Błąd zapisu zamówień', 'error');
+        throw error;
+    }
+    const requestOrdersById = new Map(requestData.map((order) => [order.id, order]));
+    ordersStudnie = ordersStudnie.map((order) => requestOrdersById.get(order.id) || order);
+    try {
+        if (typeof ensureElemIds === 'function' && Array.isArray(requestData)) {
+            requestData.forEach((order) => {
                 (order.wells || []).forEach((w) => {
                     if (w && Array.isArray(w.config)) ensureElemIds(w.config);
                 });
             });
         }
-        const body = JSON.stringify({ data });
+        const body = JSON.stringify({ data: requestData });
         // P0.2: pasywny pomiar rozmiaru payloadu (telemetry, throttled warn).
         try {
             if (typeof Blob !== 'undefined' && Array.isArray(data)) {
@@ -123,23 +173,46 @@ async function saveOrdersDataStudnie(data) {
     }
 }
 
+function hasStableStudniePositionIds(orders) {
+    if (!Array.isArray(orders)) return true;
+    return orders.every((order) => {
+        if (!Array.isArray(order.wells)) return true;
+        const seen = new Set();
+        return order.wells.every((well) => {
+            if (!well || typeof well !== 'object' || typeof well.id !== 'string' || !well.id) {
+                return false;
+            }
+            if (seen.has(well.id)) return false;
+            seen.add(well.id);
+            return true;
+        });
+    });
+}
+
 function mergeSavedWellPositionIds(orders, savedPositions) {
     if (!Array.isArray(orders) || !Array.isArray(savedPositions)) return orders;
     const savedByOrderId = new Map(
         savedPositions.map((entry) => [
             entry.id,
-            new Map((entry.positions || []).map((position) => [position.key, position.ID_PZK]))
+            Array.isArray(entry.positions) ? entry.positions : []
         ])
     );
     return orders.map((order) => {
-        const idsByWellId = savedByOrderId.get(order.id);
-        if (!idsByWellId || !Array.isArray(order.wells)) return order;
+        const savedWells = savedByOrderId.get(order.id);
+        if (!savedWells || !Array.isArray(order.wells)) return order;
+        const savedByWellId = new Map(savedWells.map((position) => [position.key, position]));
         return {
             ...order,
             wells: order.wells.map((well) => {
-                const id = idsByWellId.get(String(well.id ?? ''));
+                const wellId = String(well.id ?? '');
+                const saved = savedByWellId.get(wellId);
                 const { ID_PZK: _oldId, ...rest } = well;
-                return id === undefined ? rest : { ...rest, ID_PZK: id };
+                if (!saved || !Number.isSafeInteger(saved.ID_PZK)) return rest;
+                return {
+                    ...rest,
+                    ...(wellId || typeof saved.key !== 'string' ? {} : { id: saved.key }),
+                    ID_PZK: saved.ID_PZK
+                };
             })
         };
     });
@@ -302,12 +375,23 @@ function measureSingleOrderPayload(body, order) {
  */
 async function putSingleOrderStudnie(order) {
     try {
-        if (typeof ensureElemIds === 'function' && order && Array.isArray(order.wells)) {
-            order.wells.forEach((w) => {
+        const [requestOrder] = prepareStudnieOrderPositions([order]);
+        if (!hasStableStudniePositionIds([requestOrder])) {
+            throw new Error('Pozycja zamówienia studni nie ma unikalnego klucza id');
+        }
+        order.wells = requestOrder.wells;
+        ordersStudnie = ordersStudnie.map((entry) =>
+            entry.id === order.id ? { ...entry, wells: requestOrder.wells } : entry
+        );
+        if (typeof ensureElemIds === 'function' && Array.isArray(requestOrder.wells)) {
+            requestOrder.wells.forEach((w) => {
                 if (w && Array.isArray(w.config)) ensureElemIds(w.config);
             });
         }
-        const body = JSON.stringify({ data: [order], baseUpdatedAt: getOrderBaseUpdatedAt(order) });
+        const body = JSON.stringify({
+            data: [requestOrder],
+            baseUpdatedAt: getOrderBaseUpdatedAt(order)
+        });
         measureSingleOrderPayload(body, order);
         const res = await fetch('/api/orders-studnie', {
             method: 'PUT',
@@ -356,10 +440,24 @@ async function putSingleOrderStudnie(order) {
 async function patchSingleOrderStudnie(order, fields) {
     try {
         if (!order || !order.id) throw new Error('Brak ID zamówienia');
+        const requestFields = { ...fields };
+        if (Object.prototype.hasOwnProperty.call(fields, 'wells')) {
+            const [preparedOrder] = prepareStudnieOrderPositions([
+                { ...order, wells: fields.wells }
+            ]);
+            if (!hasStableStudniePositionIds([preparedOrder])) {
+                throw new Error('Pozycja zamówienia studni nie ma unikalnego klucza id');
+            }
+            requestFields.wells = preparedOrder.wells;
+            order.wells = preparedOrder.wells;
+            ordersStudnie = ordersStudnie.map((entry) =>
+                entry.id === order.id ? { ...entry, wells: preparedOrder.wells } : entry
+            );
+        }
         // P1 PATCH: dopnij version TYLKO gdy number — serwerowy predykat
         // optimistic lock; brak version = stare zachowanie (kompatybilność).
         // Nigdy nie wysyłaj version: undefined (nie zmieniaj payloadu starych danych).
-        const patchBody = { ...fields, baseUpdatedAt: getOrderBaseUpdatedAt(order) };
+        const patchBody = { ...requestFields, baseUpdatedAt: getOrderBaseUpdatedAt(order) };
         if (typeof order.version === 'number') patchBody.version = order.version;
         const body = JSON.stringify(patchBody);
         measureSingleOrderPayload(body, order);
@@ -384,6 +482,14 @@ async function patchSingleOrderStudnie(order, fields) {
             (okPatchBody && okPatchBody.updatedAt) || order.updatedAt,
             okPatchBody && typeof okPatchBody.version === 'number' ? okPatchBody.version : undefined
         );
+        if (Array.isArray(okPatchBody.positionIdsByOrder)) {
+            const merged = mergeSavedWellPositionIds([order], okPatchBody.positionIdsByOrder)[0];
+            order.wells = merged.wells;
+            ordersStudnie = mergeSavedWellPositionIds(
+                ordersStudnie,
+                okPatchBody.positionIdsByOrder
+            );
+        }
         syncOrdersStudnieEntry(order);
         return true;
     } catch (err) {

@@ -404,14 +404,13 @@ router.get('/:id', requireAuth, async (req, res) => {
         }
 
         const parsedData = parseJsonField<Record<string, unknown>>(o.data, {});
-        if (Array.isArray(parsedData['items'])) {
-            parsedData['items'] = await projectOrderPositionIds(prisma, {
-                kind: 'rury',
-                orderId: docId,
-                positions: parsedData['items'],
-                identityField: 'uid'
-            });
-        }
+        const projectedItems = await projectOrderPositionIds(prisma, {
+            kind: 'rury',
+            orderId: docId,
+            positions: parsedData['items'],
+            identityField: 'uid'
+        });
+        if (Array.isArray(parsedData['items'])) parsedData['items'] = projectedItems;
 
         res.json({
             data: {
@@ -427,7 +426,10 @@ router.get('/:id', requireAuth, async (req, res) => {
                 pricelistVersionId: o.pricelistVersionId ?? null
             }
         });
-    } catch (_e: unknown) {
+    } catch (e: unknown) {
+        if (e instanceof OrderPositionIdentityError) {
+            return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
+        }
         res.status(404).json({ error: 'Zamówienie nie znalezione' });
     }
 });

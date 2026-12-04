@@ -1,13 +1,11 @@
 #!/usr/bin/env node
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import core from './deploy-core.cjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '..');
-const LOG_FILE = path.join(ROOT, 'data', 'deploy-log.log');
+const LOG_FILE = path.join(__dirname, '..', 'data', 'deploy-log.log');
 
 function log(msg) {
     const line = `[${new Date().toISOString()}] ${msg}`;
@@ -27,22 +25,6 @@ function usage() {
     process.exit(1);
 }
 
-function runStep(step) {
-    log(`>> ${step.name}`);
-    execSync(step.cmd, { cwd: ROOT, stdio: 'inherit', shell: true });
-}
-
-function checkCleanTree() {
-    const out = execSync('git status --porcelain', {
-        cwd: ROOT,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore']
-    });
-    if (out.trim().length > 0) {
-        log('[WARN] Katalog roboczy nie jest czysty - kontynuuje (rollback przywraca stan).');
-    }
-}
-
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const positional = args.filter((a) => !a.startsWith('--'));
@@ -54,21 +36,15 @@ const [target, previousTag] = positional;
 try {
     core.validateTag(previousTag);
     core.resolveTarget(target);
-    const backupPath = core.planRollback();
-    const steps = core.rollbackSteps(target, previousTag, backupPath);
 
     if (dryRun) {
-        log(`[dry-run] Plan rollback ${target} <- ${previousTag}:`);
-        steps.forEach((s, i) => log(`  ${i + 1}. ${s.name} :: ${s.cmd}`));
-        log('[dry-run] Zakonczono bez zadnych zmian.');
+        log(
+            '[dry-run] NO-GO: rollback jest zablokowany do czasu wdrożenia i weryfikacji odwróconej projekcji ID_PZK; zachowaj bazę i wykonaj naprawę do przodu.'
+        );
         process.exit(0);
     }
 
-    checkCleanTree();
-    log(`=== ROLLBACK ${target} <- ${previousTag} START ===`);
-    await core.runSequential(steps, runStep);
-    log('=== ROLLBACK ZAKONCZONY SUKCESEM ===');
-    process.exit(0);
+    core.rollbackSteps(target, previousTag);
 } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     log(`[BLAD] ${msg}`);

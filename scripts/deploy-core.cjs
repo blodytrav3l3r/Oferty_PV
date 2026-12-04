@@ -164,35 +164,12 @@ function planRollback(dir = BACKUP_DIR) {
     return path.join(dir, list[list.length - 1]);
 }
 
-function restoreCmd(target, backupPath) {
-    // P0.3: restore/rollback to operacja uprzywilejowana — DB jest wlasnoscia
-    // uzytkownika kontenera (linux/docker), wiec zwykly host user dostaje
-    // EACCES. Warstwa wywolujaca zapewnia uprawnienia (sudo); sam restore-db.js
-    // bez zmian. Windows: brak sudo, natywny model bez kontenera.
-    const base = `npm run restore "${backupPath}" -- --yes`;
-    return target === 'windows' ? base : `sudo -E ${base}`;
-}
-
-function rollbackSteps(target, previousTag, backupPath) {
+function rollbackSteps(target, previousTag) {
     validateTag(previousTag);
     resolveTarget(target);
-    const steps = [
-        {
-            name: `Przywrocenie bazy z backupu: ${backupPath}`,
-            cmd: restoreCmd(target, backupPath)
-        },
-        { name: `Powrot na tag ${previousTag}`, cmd: `git checkout ${previousTag}` },
-        { name: 'Budowa projektu', cmd: 'npm run build' },
-        { name: 'Uruchomienie aplikacji', cmd: startCmd(target) },
-        { name: 'Weryfikacja po starcie (health)', cmd: 'npm run deploy:check' }
-    ];
-    if (target === 'docker') {
-        steps.push({
-            name: 'Weryfikacja PDF (chromium+shm+smoke)',
-            cmd: 'npm run deploy:check:pdf'
-        });
-    }
-    return steps;
+    throw new Error(
+        'Rollback NO-GO: przed cofaniem aplikacji trzeba wykonać i zweryfikować odwróconą projekcję pozycji ID_PZK oraz podpozycji do JSON; nie odtwarzaj starszego backupu nad nowymi zapisami. Użyj naprawy do przodu.'
+    );
 }
 
 async function runSequential(steps, runFn, onFailure) {
@@ -310,7 +287,6 @@ module.exports = {
     validateTag,
     resolveTarget,
     linuxStartCmd,
-    restoreCmd,
     startCmd,
     resolveSteps,
     findBackups,

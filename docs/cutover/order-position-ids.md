@@ -37,6 +37,8 @@ To zapewnia odporność na restore samej głównej bazy tylko wtedy, gdy alokato
 
 Generator musi przerwać alokację po `Number.MAX_SAFE_INTEGER`; nie wolno zawijać, resetować ani konwertować większego `BIGINT` na niebezpieczną liczbę JavaScript. Implementacja mechanizmu jest gotowa, ale produkcyjne nadawanie pozostaje **NO-GO** do czasu konfiguracji osobnej bazy alokatora, niezależnej kopii/retencji oraz udanego restore drillu i rollback drillu.
 
+Najprostsze rozwiązanie odporne także na jednoczesne odtworzenie starych kopii głównej bazy i alokatora to niezależny, append-only rejestr high-water poza domeną backupu klastra PostgreSQL (np. trwały obiekt w off-site object storage). Każda rezerwacja numeru musi synchronicznie podnosić ten rejestr przed zwróceniem `ID_PZK` aplikacji; niedostępność rejestru blokuje nowe pozycje. Repozytorium nie konfiguruje obecnie takiego zewnętrznego magazynu, dlatego pełna gwarancja po odtworzeniu całego klastra pozostaje **NO-GO** do czasu wyboru i przetestowania docelowej usługi. Nie dodawać jej bez potwierdzenia infrastruktury.
+
 ## Mierzalne kryteria GO dla modułów
 
 Wszystkie porównania wykonuj na tej samej, zweryfikowanej kopii PostgreSQL 18 przed i po migracji. Wynik każdej bramki zapisuj w checkpointcie wraz z wersją aplikacji, checksumem kopii i komendą odtwarzającą pomiar.
@@ -83,6 +85,8 @@ Rollback nie może przywracać starego backupu nad nowszymi zapisami. Po decyzji
 
 Do czasu implementacji i udanego drillu odwróconej projekcji rollback aplikacyjny po nowych zapisach jest **NO-GO**. Samo odtworzenie starego dumpa nie jest bezpiecznym rollbackiem.
 
+`npm run rollback` jest obecnie fail-closed: tryb `--dry-run` pokazuje NO-GO, a wykonanie kończy się błędem przed zmianą kodu lub bazy. Nie przywraca backupu automatycznie. Odblokowanie wymaga odwróconej projekcji oraz drillu zachowania wszystkich zapisów.
+
 ## Zakres dostępnego inwentarza
 
 Archiwalny manifest `docs/plans/2026-12-02-audit-archive-json-inventory.json` wykazuje pola poza bieżącym DTO, m.in. `well.uwagi`, `warehouse`, `wellHeight`, `config.autoAdded`, `config.height`, zamrożone ceny i nazwy, `przejscia.id`, `displayIndex`, `tempCategory`, `spadekKineta` i `spadekMufa`. Część pól ma też charakter cache/telemetrii. Traktuj to jako dowód zakresu struktur, nie wymóg backfillu danych przeznaczonych do wyczyszczenia.
@@ -109,6 +113,17 @@ Utworzono pełne archiwa oraz niezależne archiwa sześciu tabel cennikowych dla
 Zbiory mają różne identyfikatory wersji i rekordów (brak wspólnych PK w tych sześciu tabelach). Zachowano je jako dwa osobne, odtwarzalne zestawy; połączenie w jeden katalog wymaga jeszcze testu FK, aktywnych wersji i kalkulacji. Źródłowe bazy pozostały nietknięte. Archiwa i kopie seedów są w ignorowanym przez Git `data/backups/pre-relational-20261203/`; SHA-256 kopii seedów są zapisane w lokalnym checkpointcie planu.
 
 Ten checkpoint potwierdza odtwarzalność kopii cenników, ale nie oznacza jeszcze czystej docelowej bazy, zaimportowania obu zestawów, porównania kalkulacji ani zgody na usunięcie źródeł.
+
+## Checkpoint ID_PZK — 2026-12-04
+
+- Baza kodu: lokalny `main`, stan wyjściowy `2e0e5ceb15824ec2d1a2466eb25a64b77f9abdc0`, równy `origin/main` przed tym checkpointem. Istniejące `docs/AUDIT.md` i `deliverables/` pozostają poza zmianami.
+- Poprawione: batch/PUT/PATCH UI nadają stabilne `uid`/`well.id` brakującym nowym pozycjom przed zapisem, zachowują je po błędzie odpowiedzi i dopinają `ID_PZK` wyłącznie po dokładnym kluczu. Istniejący ID bez klucza oraz powielone klucze blokują zapis.
+- Poprawione: single GET i listy zamówień przerywają projekcję, gdy relacyjne ID istnieją, lecz JSON ma brakującą tablicę, niepasujący, pusty, powielony albo niekompletny klucz. Nieobiektowe elementy JSON są odrzucane błędem także dla historycznych dokumentów bez rekordów ID_PZK, zamiast znikać z odpowiedzi. Pozostałe historyczne dokumenty bez rekordów ID_PZK zachowują dotychczasową odpowiedź.
+- Poprawione: PATCH studni zwraca mapowanie ID_PZK po zapisie; projekcja studni używa indeksu kluczy zamiast wyszukiwania liniowego dla każdej pozycji.
+- Bezpieczeństwo rollbacku: automatyczne odtwarzanie starego dumpa było ryzykowne; rollback jest teraz fail-closed do czasu implementacji odwróconej projekcji oraz zaliczenia drillu. Baza nie jest cofana automatycznie.
+- Weryfikacja: 12 testów ID_PZK (backend i frontend: batch rur/studni, PATCH, single PUT, projekcja legacy i ponowny zapis) oraz 4 testy zgodności GET przechodzą (16/16). Backend/frontend typecheck, lint zmienionych plików, Prettier, `git diff --check` i `version:check` przechodzą. Pełny Jest nie jest zielony: `tests/p02-share-runtime.test.ts` ma 4 niepowodzenia w szczegółach zamówień; suite korzysta z osobnych tras eksportu, których ten diff nie zmienia. Pełny rerun z coverage przekroczył 10 minut bez raportu końcowego i został przerwany; lokalny `sok_test` zastosował 16 migracji w izolowanych schematach. Nie wykonano migracji/backfillu ani zapisu do produkcyjnej bazy.
+- Pozostaje NO-GO: restore drillu alokatora na docelowym środowisku, niezależny trwały high-water dla odtworzenia całego klastra, odwrócona projekcja i rollback drill, XLSX precyzja 15 cyfr, polityka dostępu do źródłowego zamówienia zlecenia produkcyjnego oraz pełne kryteria parytetu/cutoveru.
+- Push nie jest gotowy: odczyt zmiennej GitHub `RENDER_DEPLOY_ENABLED` jest niedostępny w tym środowisku, więc nie da się potwierdzić, czy push na `main` uruchomi produkcyjny deploy.
 
 ## Checkpoint czystej bazy testowej i rozbieżności cenników (2026-12-03)
 

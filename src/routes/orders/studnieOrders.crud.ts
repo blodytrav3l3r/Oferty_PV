@@ -482,14 +482,13 @@ router.get('/:id', requireAuth, async (req, res) => {
         }
 
         const parsedData = parseJsonField<Record<string, unknown>>(o.data, {});
-        if (Array.isArray(parsedData['wells'])) {
-            parsedData['wells'] = await projectOrderPositionIds(prisma, {
-                kind: 'studnie',
-                orderId: docId,
-                positions: parsedData['wells'],
-                identityField: 'id'
-            });
-        }
+        const projectedWells = await projectOrderPositionIds(prisma, {
+            kind: 'studnie',
+            orderId: docId,
+            positions: parsedData['wells'],
+            identityField: 'id'
+        });
+        if (Array.isArray(parsedData['wells'])) parsedData['wells'] = projectedWells;
 
         res.json({
             data: {
@@ -506,6 +505,9 @@ router.get('/:id', requireAuth, async (req, res) => {
             }
         });
     } catch (e: unknown) {
+        if (e instanceof OrderPositionIdentityError) {
+            return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
+        }
         const message = e instanceof Error ? e.message : String(e);
         logger.error('StudnieOrdersV2', 'GET order error', message);
         res.status(500).json({ error: 'Wewnętrzny błąd serwera' });
@@ -667,7 +669,21 @@ router.patch(
                 updatedAt:
                     typeof updatedData['updatedAt'] === 'string'
                         ? (updatedData['updatedAt'] as string)
-                        : undefined
+                        : undefined,
+                positionIdsByOrder:
+                    hasWellsUpdate && Array.isArray(updatedData['wells'])
+                        ? [
+                              {
+                                  id: docId,
+                                  positions: (
+                                      updatedData['wells'] as Array<Record<string, unknown>>
+                                  ).map((well) => ({
+                                      key: String(well['id'] ?? ''),
+                                      ID_PZK: Number(well['ID_PZK'])
+                                  }))
+                              }
+                          ]
+                        : []
             });
         } catch (e: unknown) {
             if (e instanceof OrderPositionIdentityError) {

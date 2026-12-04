@@ -204,15 +204,11 @@ describe('deploy-core', () => {
             expect(cmd).toMatch(/fi\s*&&\s*pm2 save/);
         });
 
-        it('deploy i rollback linux uzywaja tej samej komendy start', () => {
+        it('deploy linux uzywa kanonicznej komendy start', () => {
             const deployStart = core
                 .resolveSteps('linux', 'v1.16.0')
                 .find((s: any) => /Uruchomienie/.test(s.name)).cmd;
-            const rollbackStart = core
-                .rollbackSteps('linux', 'v1.15.1', '/data/backups/x.dump')
-                .find((s: any) => /Uruchomienie/.test(s.name)).cmd;
             expect(deployStart).toBe(core.linuxStartCmd());
-            expect(rollbackStart).toBe(core.linuxStartCmd());
         });
 
         describe('scenariusze powloki (stub pm2, tylko gdy dostepny sh)', () => {
@@ -292,35 +288,10 @@ describe('deploy-core', () => {
     });
 
     describe('rollbackSteps', () => {
-        it('przywraca baze, wraca na poprzedni tag, buduje i startuje', () => {
-            const steps = core.rollbackSteps(
-                'linux',
-                'v1.15.1',
-                '/data/backups/backup_2026-08-01_1.dump'
+        it('blokuje rollback bez odwróconej projekcji chroniącej nowe zapisy', () => {
+            expect(() => core.rollbackSteps('linux', 'v1.15.1')).toThrow(
+                /Rollback NO-GO.*odwróconą projekcję.*naprawy do przodu/
             );
-            const names = steps.map((s: any) => s.name);
-            expect(names[0]).toMatch(/Przywrocenie bazy/);
-            expect(names).toContain('Powrot na tag v1.15.1');
-            expect(names[names.length - 1]).toMatch(/health/i);
-        });
-
-        it('restore uruchamia z flaga --yes', () => {
-            const steps = core.rollbackSteps('windows', 'v1.15.1', '/data/backups/x.dump');
-            expect(steps[0].cmd).toContain('npm run restore "/data/backups/x.dump" -- --yes');
-        });
-
-        it('P0.3: restore/rollback linux+docker przez sudo (DB wlasnoscia node)', () => {
-            for (const t of ['linux', 'docker']) {
-                const steps = core.rollbackSteps(t, 'v1.15.1', '/data/backups/x.dump');
-                expect(steps[0].cmd).toBe(
-                    'sudo -E npm run restore "/data/backups/x.dump" -- --yes'
-                );
-            }
-        });
-
-        it('P0.3: restore windows bez sudo (natywny model)', () => {
-            const steps = core.rollbackSteps('windows', 'v1.15.1', '/data/backups/x.dump');
-            expect(steps[0].cmd).toBe('npm run restore "/data/backups/x.dump" -- --yes');
         });
 
         it('waliduje poprzedni tag', () => {

@@ -39,6 +39,47 @@ function getHeaderWhere(kind: OrderPositionKind, orderId: string) {
     return kind === 'rury' ? { ruryOrderId: orderId } : { studnieOrderId: orderId };
 }
 
+function validateProjectionIdentity(
+    positions: unknown,
+    rows: Array<{ sourceKey: string | null }>,
+    identityField: PositionIdentityField
+): void {
+    if (!Array.isArray(positions)) {
+        if (rows.length > 0) {
+            throw new OrderPositionIdentityError('Nie można pewnie dopasować pozycji do ID_PZK');
+        }
+        return;
+    }
+    if (positions.some((raw) => !raw || typeof raw !== 'object' || Array.isArray(raw))) {
+        throw new OrderPositionIdentityError('Pozycja zamówienia ma nieprawidłową strukturę');
+    }
+    if (rows.length === 0) return;
+    if (rows.some((row) => !row.sourceKey)) {
+        throw new OrderPositionIdentityError('Nie można pewnie dopasować pozycji do ID_PZK');
+    }
+
+    const storedKeys = new Set(rows.map((row) => row.sourceKey));
+    if (storedKeys.size !== rows.length) {
+        throw new OrderPositionIdentityError('Powielony klucz pozycji w ID_PZK');
+    }
+    const inputKeys = new Set<string>();
+    for (const raw of positions) {
+        const key = (raw as Record<string, unknown>)[identityField];
+        if (
+            typeof key !== 'string' ||
+            key.length === 0 ||
+            !storedKeys.has(key) ||
+            inputKeys.has(key)
+        ) {
+            throw new OrderPositionIdentityError('Nie można pewnie dopasować pozycji do ID_PZK');
+        }
+        inputKeys.add(key);
+    }
+    if (inputKeys.size !== storedKeys.size) {
+        throw new OrderPositionIdentityError('Nie można pewnie dopasować pozycji do ID_PZK');
+    }
+}
+
 export async function syncOrderPositionIds(
     tx: PositionWriteDb,
     args: {
@@ -133,15 +174,19 @@ export async function projectOrderPositionIds(
         identityField: PositionIdentityField;
     }
 ): Promise<Record<string, unknown>[]> {
-    if (!Array.isArray(args.positions)) return [];
     const rows = await db.order_positions.findMany({
         where: { ...getHeaderWhere(args.kind, args.orderId), kind: args.kind },
         select: { idPzk: true, sourceKey: true }
     });
+    validateProjectionIdentity(args.positions, rows, args.identityField);
+    if (!Array.isArray(args.positions)) return [];
     const idsByKey = new Map(
         rows
             .filter((row) => row.sourceKey !== null)
             .map((row) => [row.sourceKey!, safeNumber(row.idPzk)])
+    );
+    const rowsByKey = new Map(
+        rows.filter((row) => row.sourceKey !== null).map((row) => [row.sourceKey!, row])
     );
     const subitems =
         args.kind === 'studnie'
@@ -159,7 +204,7 @@ export async function projectOrderPositionIds(
         if (idPzk === undefined) return [rest];
         const projected = { ...rest, ID_PZK: idPzk };
         if (args.kind !== 'studnie') return [projected];
-        const row = rows.find((item) => item.sourceKey === key);
+        const row = typeof key === 'string' ? rowsByKey.get(key) : undefined;
         const details = row ? subitems.get(row.idPzk) : undefined;
         return [details ? attachStudniePositionSubitems(projected, details) : projected];
     });
@@ -173,8 +218,7 @@ export async function projectOrderPositionIdsForOrders(
         orders: Array<{ orderId: string; positions: unknown }>;
     }
 ): Promise<Map<string, Record<string, unknown>[]>> {
-    const ordersWithPositions = args.orders.filter((order) => Array.isArray(order.positions));
-    const orderIds = ordersWithPositions.map((order) => order.orderId);
+    const orderIds = args.orders.map((order) => order.orderId);
     const rows = orderIds.length
         ? await db.order_positions.findMany({
               where:
@@ -192,9 +236,16 @@ export async function projectOrderPositionIdsForOrders(
               )
             : new Map();
     const idsByOrder = new Map<string, Map<string, number>>();
+    const rowsByOrder = new Map<string, typeof rows>();
+    const rowsByOrderAndKey = new Map<string, Map<string, (typeof rows)[number]>>();
     for (const row of rows) {
         const orderId = args.kind === 'rury' ? row.ruryOrderId : row.studnieOrderId;
-        if (!orderId || !row.sourceKey) continue;
+        if (!orderId) continue;
+        rowsByOrder.set(orderId, [...(rowsByOrder.get(orderId) ?? []), row]);
+        if (!row.sourceKey) continue;
+        const rowsByKey = rowsByOrderAndKey.get(orderId) ?? new Map();
+        rowsByKey.set(row.sourceKey, row);
+        rowsByOrderAndKey.set(orderId, rowsByKey);
         const ids = idsByOrder.get(orderId) ?? new Map<string, number>();
         ids.set(row.sourceKey, safeNumber(row.idPzk));
         idsByOrder.set(orderId, ids);
@@ -202,6 +253,11 @@ export async function projectOrderPositionIdsForOrders(
 
     return new Map(
         args.orders.map(({ orderId, positions }) => {
+            validateProjectionIdentity(
+                positions,
+                rowsByOrder.get(orderId) ?? [],
+                args.identityField
+            );
             const ids = idsByOrder.get(orderId) ?? new Map<string, number>();
             const projected = Array.isArray(positions)
                 ? positions.flatMap((raw) => {
@@ -213,10 +269,10 @@ export async function projectOrderPositionIdsForOrders(
                       if (idPzk === undefined) return [rest];
                       const projected = { ...rest, ID_PZK: idPzk };
                       if (args.kind !== 'studnie') return [projected];
-                      const row = rows.find(
-                          (candidate) =>
-                              candidate.sourceKey === key && candidate.studnieOrderId === orderId
-                      );
+                      const row =
+                          typeof key === 'string'
+                              ? rowsByOrderAndKey.get(orderId)?.get(key)
+                              : undefined;
                       const details = row ? subitems.get(row.idPzk) : undefined;
                       return [
                           details ? attachStudniePositionSubitems(projected, details) : projected

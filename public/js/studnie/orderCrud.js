@@ -173,6 +173,32 @@ async function createOrderFromOffer() {
 
 let pendingOrderCreationData = null;
 
+function assignNewOrderWellIdsForCreate(wells) {
+    if (!Array.isArray(wells)) throw new Error('Pozycje zamówienia studni muszą być tablicą');
+    const seen = new Set();
+    return wells.map((well) => {
+        if (!well || typeof well !== 'object') {
+            throw new Error('Pozycja zamówienia studni ma nieprawidłową strukturę');
+        }
+        if (well.id !== undefined && well.id !== null && well.id !== '') {
+            if (typeof well.id !== 'string') throw new Error('Klucz studni musi być tekstem');
+            if (seen.has(well.id)) throw new Error('Powielony klucz studni w nowym zamówieniu');
+            seen.add(well.id);
+            return well;
+        }
+        let id;
+        do {
+            const randomId =
+                typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                    ? crypto.randomUUID()
+                    : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+            id = `well_${randomId}`;
+        } while (seen.has(id));
+        seen.add(id);
+        return { ...well, id };
+    });
+}
+
 async function finalizeOrderFromOffer(offer, selectedWells, kartaBudowyData) {
     let assignedUserId = offer.userId || (currentUser ? currentUser.id : null);
     let assignedUserName =
@@ -228,7 +254,8 @@ async function finalizeOrderFromOffer(offer, selectedWells, kartaBudowyData) {
     const effectiveDiscounts =
         offer && offer.wellDiscounts ? structuredClone(offer.wellDiscounts) : {};
 
-    const selectedWellsCopy = structuredClone(selectedWells);
+    let selectedWellsCopy = structuredClone(selectedWells);
+    selectedWellsCopy = assignNewOrderWellIdsForCreate(selectedWellsCopy);
     // Faza 2, #6: normalizacja kopii PRZED DTO/snapshotem — ten sam kształt
     // co po loadzie (enterOrderEditMode: migrateWellData + syncKineta).
     // Bez tego snapshot i live well to dwie reprezentacje tej samej studni.
