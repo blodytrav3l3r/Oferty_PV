@@ -21,7 +21,7 @@ Skrypt `backfill:order-position-ids` uzupełnia wspólną tożsamość dla istni
 
 ## Warunki GO/NO-GO przed produkcją
 
-- **NO-GO dla produkcyjnego cutoveru:** nie wdrożono i nie przetestowano restore-resistant high-water. Nie blokuje to lokalnego testowego runtime ani implementacji.
+- **NO-GO dla produkcyjnego cutoveru:** kod trwałego high-water zewnętrznego rejestru CAS jest zaimplementowany, ale nie został skonfigurowany ani zweryfikowany z docelowym dostawcą; wymagane są provider conformance i restore drill.
 - **NO-GO dla produkcyjnego cutoveru:** nie wykonano rollback drill, który odtwarza zapisy powstałe po przełączeniu aplikacji.
 - Brak pełnej kopii historycznych rekordów nie blokuje czystej przebudowy testowej. Implementacja nadal musi odwzorować obsługiwane pola i zachowanie na podstawie aktualnego kodu, kontraktów API, walidatorów, testów i dostępnych artefaktów; danych testowych przeznaczonych do wyczyszczenia nie backfillujemy.
 
@@ -123,7 +123,7 @@ Ten checkpoint potwierdza odtwarzalność kopii cenników, ale nie oznacza jeszc
 - Bezpieczeństwo rollbacku: automatyczne odtwarzanie starego dumpa było ryzykowne; rollback jest teraz fail-closed do czasu implementacji odwróconej projekcji oraz zaliczenia drillu. Baza nie jest cofana automatycznie.
 - Weryfikacja: 12 testów ID_PZK (backend i frontend: batch rur/studni, PATCH, single PUT, projekcja legacy i ponowny zapis), 4 testy zgodności GET oraz 13 testów share-runtime przechodzą razem (29/29). Backend/frontend typecheck, lint zmienionych plików, Prettier, `git diff --check` i `version:check` przechodzą. Lokalny `sok_test` zastosował 16 migracji w izolowanych schematach. Nie wykonano migracji/backfillu ani zapisu do produkcyjnej bazy.
 - CI/CD dla `3e09d81428ccb3bd33e15ac37b1af599818dda93` zakończył się statusem `success`; wszystkie joby blokujące, w tym pełny Jest, przeszły, CodeQL też przeszedł, a produkcyjny deploy został pominięty. Raportowy `E2E — extended regressions` zakończył się błędem w `draftLoopProof`: po F5 szkic nie zawiera części pustych pól formularza (`clientAddress`, `clientEmail` itd.), które zwraca bieżący formularz. Pierwsza różnica jest w `fields`, przed porównaniem `wells`; wymaga osobnego sprawdzenia draft recovery i nie wskazuje na błąd ID_PZK.
-- Pozostaje NO-GO: restore drillu alokatora na docelowym środowisku, niezależny trwały high-water dla odtworzenia całego klastra, odwrócona projekcja i rollback drill oraz pełne kryteria parytetu/cutoveru. Ryzyka precyzji XLSX i autoryzacji źródłowego zamówienia opisano i zweryfikowano w uzupełnieniu poniżej.
+- Pozostaje NO-GO: potwierdzenie dostawcy i restore drill trwałego high-water w docelowym środowisku, odwrócona projekcja i rollback drill oraz pełne kryteria parytetu/cutoveru. Ryzyka precyzji XLSX i autoryzacji źródłowego zamówienia opisano i zweryfikowano w uzupełnieniu poniżej.
 
 ### Uzupełnienie audytu ID_PZK — 2026-12-04
 
