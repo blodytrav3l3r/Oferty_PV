@@ -131,6 +131,123 @@ describe('excel paste invariants — copy→map→paste→model (P0)', () => {
         expect(context._excelGetPasteTargetField(nameCell, null)).toBe('name');
     });
 
+    test('single-column paste snapshots the model group for transition and component columns', () => {
+        const context = createCtx('1000', 1, null, []);
+        context._excelLogicalToColumn = (logical: number) => ({
+            kind: logical === 12 ? 'przejscie' : 'comp'
+        });
+
+        expect(context._excelGetPasteUndoPropertiesForColumn(12)).toEqual([
+            'autoSelect',
+            'configSource',
+            'autoLocked',
+            'frozenPrecoSuma',
+            'rzednaWlaczenia',
+            'przejscia',
+            'config'
+        ]);
+        expect(context._excelGetPasteUndoPropertiesForColumn(28)).toEqual([
+            'autoSelect',
+            'configSource',
+            'autoLocked',
+            'frozenPrecoSuma',
+            'config'
+        ]);
+        context._excelLogicalToColumn = () => ({ kind: 'readonly' });
+        expect(context._excelGetPasteUndoPropertiesForColumn(0)).toEqual([
+            'autoSelect',
+            'configSource',
+            'autoLocked',
+            'frozenPrecoSuma'
+        ]);
+    });
+
+    test('multi-column paste snapshots only the fields represented in clipboard columns', () => {
+        const context = createCtx('1000', 1, null, []);
+        context._excelLogicalToColumn = (logical: number) => ({
+            kind: ({ 3: 'name', 4: 'rzWlazu', 5: 'rzDna' } as Record<number, string>)[logical]
+        });
+
+        const properties = context._excelGetPasteUndoProperties('s1\t5\t1', null, null, [3]);
+
+        expect(properties).toEqual([
+            'autoSelect',
+            'configSource',
+            'autoLocked',
+            'frozenPrecoSuma',
+            'name',
+            'numer',
+            'rzednaWlazu',
+            'rzednaDna'
+        ]);
+    });
+
+    test('semantic header paste snapshots mapped columns even when their order is noncontiguous', () => {
+        const context = createCtx('1000', 1, null, []);
+        context._excelLogicalToColumn = (logical: number) => ({
+            kind: ({ 3: 'name', 4: 'rzWlazu', 5: 'rzDna' } as Record<number, string>)[logical]
+        });
+
+        const properties = context._excelGetPasteUndoProperties(
+            'Rz. Dna\tNazwa\tNr\n5\tS1\t1',
+            null,
+            null,
+            [3]
+        );
+
+        expect(properties).toContain('name');
+        expect(properties).toContain('rzednaDna');
+        expect(properties).not.toContain('rzednaWlazu');
+    });
+
+    test('headerless table paste snapshots its pseudo-header columns regardless of focus column', () => {
+        const context = createCtx('1000', 1, null, []);
+        context._excelLogicalToColumn = (logical: number) => ({
+            kind: (
+                {
+                    3: 'name',
+                    4: 'rzWlazu',
+                    5: 'rzDna',
+                    7: 'przejscie',
+                    8: 'przejscie',
+                    9: 'przejscie',
+                    10: 'przejscie'
+                } as Record<number, string>
+            )[logical]
+        });
+
+        const properties = context._excelGetPasteUndoProperties(
+            's1\t5\t1\t6\t90\tPCV\t160',
+            null,
+            null,
+            [4]
+        );
+
+        expect(properties).toContain('name');
+        expect(properties).toContain('rzednaWlazu');
+        expect(properties).toContain('rzednaDna');
+        expect(properties).toContain('przejscia');
+    });
+
+    test('selected visible columns map to logical columns after a component column is hidden', () => {
+        const context = createCtx('1000', 1, null, []);
+        context._excelBuildVisibleSeq = () => [
+            { vis: 4, logical: 9 },
+            { vis: 5, logical: 10 }
+        ];
+        context._excelLogicalToColumn = (logical: number) => ({
+            kind: (
+                { 4: 'rzWlazu', 5: 'rzDna', 9: 'comp', 10: 'rzWlazu' } as Record<number, string>
+            )[logical]
+        });
+
+        const properties = context._excelGetPasteUndoProperties('component\t5', null, null, [4]);
+
+        expect(properties).toContain('config');
+        expect(properties).toContain('rzednaWlazu');
+        expect(properties).not.toContain('rzednaDna');
+    });
+
     function baseProducts() {
         return [
             {

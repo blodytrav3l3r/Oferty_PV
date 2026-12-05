@@ -112,7 +112,8 @@ describe('excel patch undo — B+ fuzz oracle', () => {
         ctx._excelBuildWellIndex();
         const entry = ctx._excelSavePasteUndo([9998, 9999]);
         expect(entry.type).toBe('paste-batch');
-        expect(entry.wells).toHaveLength(2);
+        expect(entry.wells).toHaveLength(0);
+        expect(entry.properties.length).toBeGreaterThan(0);
         expect(entry.data).toBeUndefined();
         expect(
             ctx._excelAppendUndoPropertySnapshot(
@@ -212,5 +213,91 @@ describe('excel patch undo — B+ fuzz oracle', () => {
         ctx._excelRedo();
         expect(ctx.wells[0].name).toBe('Renamed 0');
         expect(ctx.wells[1_036].numer).toBe('Renamed 1036');
+    });
+
+    test('single-column component paste snapshots compact model fields on a large offer', () => {
+        ctx.wells = Array.from({ length: 1_037 }, (_, i) => ({
+            id: 'component-' + i,
+            name: 'S' + i,
+            config: [{ productId: 'ring', quantity: 1 }],
+            autoSelect: true,
+            configSource: 'AUTO',
+            autoLocked: false,
+            unrelatedMetadata: 'x'.repeat(30_000)
+        }));
+        ctx._excelBuildWellIndex();
+
+        const entry = ctx._excelSaveUndoSnapshot({
+            pasteWellIndexes: ctx.wells.map((_: any, i: number) => i),
+            pasteProperty: ['config', 'autoSelect', 'configSource', 'autoLocked']
+        });
+
+        expect(entry.type).toBe('paste-batch');
+        expect(entry.wells).toHaveLength(0);
+        expect(entry.properties).toHaveLength(4_148);
+        expect(entry.properties[0]).toMatchObject({
+            property: 'config',
+            before: [{ productId: 'ring', quantity: 1 }]
+        });
+        expect(
+            entry.properties.some((snapshot: any) => snapshot.property === 'unrelatedMetadata')
+        ).toBe(false);
+
+        ctx.wells.forEach((well: any) => {
+            well.config = [{ productId: 'ring', quantity: 5 }];
+            well.autoSelect = false;
+            well.configSource = 'MANUAL';
+            well.autoLocked = true;
+        });
+        ctx._excelUndo();
+        expect(ctx.wells[0].config[0].quantity).toBe(1);
+        expect(ctx.wells[1_036].autoLocked).toBe(false);
+        ctx._excelRedo();
+        expect(ctx.wells[0].config[0].quantity).toBe(5);
+        expect(ctx.wells[1_036].configSource).toBe('MANUAL');
+    });
+
+    test('paste undo entries over the memory budget use a bounded marker instead of blocking paste', () => {
+        ctx.wells = Array.from({ length: 1_000 }, (_, i) => ({
+            id: 'large-' + i,
+            config: [{ value: 'x'.repeat(25_000) }]
+        }));
+        ctx._excelBuildWellIndex();
+
+        const entry = ctx._excelSavePasteUndo(
+            ctx.wells.map((_: any, i: number) => i),
+            ['config']
+        );
+
+        expect(entry.type).toBe('paste-batch');
+        expect(entry.undoable).toBe(false);
+        expect(entry.properties).toHaveLength(0);
+        expect(
+            ctx._excelAppendUndoPropertySnapshot(
+                'przejscia',
+                [0],
+                { key: '1000', before: 1 },
+                entry
+            )
+        ).toBe(true);
+        expect(vm.runInContext('_excelUndoStack[_excelUndoStack.length - 1]', ctx)).toBe(entry);
+    });
+
+    test('appending transition snapshots switches an oversized paste undo to a bounded marker', () => {
+        ctx.wells = Array.from({ length: 1_000 }, (_, i) => ({
+            id: 'transition-' + i,
+            name: 'S' + i,
+            przejscia: [{ data: 'x'.repeat(13_000) }]
+        }));
+        ctx._excelBuildWellIndex();
+        const indexes = ctx.wells.map((_: any, i: number) => i);
+        const entry = ctx._excelSavePasteUndo(indexes, ['name']);
+
+        expect(entry.undoable).not.toBe(false);
+        expect(ctx._excelAppendUndoPropertySnapshot('przejscia', indexes, null, entry)).toBe(true);
+
+        const storedEntry = vm.runInContext('_excelUndoStack[_excelUndoStack.length - 1]', ctx);
+        expect(storedEntry.undoable).toBe(false);
+        expect(storedEntry.properties).toHaveLength(0);
     });
 });

@@ -41,30 +41,47 @@ function _excelSavePasteUndo(wellIndexes, property) {
     const seen = new Set();
     const snapshots = [];
     const propertySnapshots = [];
+    const pasteUndoProperties = [
+        'name',
+        'numer',
+        'rzednaWlazu',
+        'rzednaDna',
+        'rzednaWlaczenia',
+        'przejscia',
+        'config',
+        'kineta',
+        'spocznik',
+        'spocznikH',
+        'precoFullHeight',
+        'psiaBuda',
+        '_psiaBudaBackup',
+        'redukcjaDN1000',
+        'redukcjaTargetDN',
+        'frozenPrecoSuma',
+        'autoSelect',
+        'configSource',
+        'autoLocked'
+    ];
     const compactProperties = Array.isArray(property)
-        ? property.filter((item) => ['rzednaWlazu', 'rzednaDna', 'name', 'numer'].includes(item))
-        : ['rzednaWlazu', 'rzednaDna', 'name', 'numer'].includes(property)
+        ? property.filter((item) => pasteUndoProperties.includes(item))
+        : pasteUndoProperties.includes(property)
           ? [property]
-          : [];
+          : pasteUndoProperties;
     for (const idx of wellIndexes) {
         if (!Number.isInteger(idx) || seen.has(idx) || !wells[idx]) continue;
         seen.add(idx);
-        if (compactProperties.length > 0) {
-            for (const compactProperty of compactProperties) {
-                propertySnapshots.push({
-                    idx,
-                    id: wells[idx].id,
-                    property: compactProperty,
-                    hadProperty: Object.prototype.hasOwnProperty.call(wells[idx], compactProperty),
-                    before: structuredClone(wells[idx][compactProperty])
-                });
-            }
-        } else {
-            snapshots.push({ idx, id: wells[idx].id, before: structuredClone(wells[idx]) });
+        for (const compactProperty of compactProperties) {
+            propertySnapshots.push({
+                idx,
+                id: wells[idx].id,
+                property: compactProperty,
+                hadProperty: Object.prototype.hasOwnProperty.call(wells[idx], compactProperty),
+                before: structuredClone(wells[idx][compactProperty])
+            });
         }
     }
     if (snapshots.length === 0 && propertySnapshots.length === 0) return false;
-    const entry = {
+    let entry = {
         type: 'paste-batch',
         batchId: 'paste-' + Date.now() + '-' + ++_excelPasteUndoCounter,
         wells: snapshots,
@@ -72,12 +89,12 @@ function _excelSavePasteUndo(wellIndexes, property) {
         addedIds: []
     };
     const maxBytes =
-        typeof _EXCEL_UNDO_MAX_BYTES_PER_ENTRY === 'number'
-            ? Math.max(_EXCEL_UNDO_MAX_BYTES_PER_ENTRY, 24 * 1024 * 1024)
-            : 24 * 1024 * 1024;
+        typeof _EXCEL_UNDO_MAX_BYTES === 'number' ? _EXCEL_UNDO_MAX_BYTES : 12 * 1024 * 1024;
     if (_excelEstimateUndoBytes(entry) > maxBytes) {
-        _excelNotifyUndoRejected('wpis cofania wklejenia przekracza 24 MB');
-        return false;
+        _excelNotifyUndoRejected(
+            'wklejanie będzie kontynuowane bez cofania — wpis przekracza budżet pamięci'
+        );
+        entry = { ...entry, wells: [], properties: [], undoable: false };
     }
     _excelUndoStack.push(entry);
     _excelEvictUndoIfNeeded();
@@ -231,6 +248,7 @@ function _excelAppendUndoPropertySnapshot(property, wellIndexes, globalSnapshot,
         (entry.type !== 'patch' && entry.type !== 'full' && entry.type !== 'paste-batch')
     )
         return false;
+    if (entry.type === 'paste-batch' && entry.undoable === false) return true;
 
     if (entry.type === 'full') {
         const globals = entry.globals || [];
@@ -263,18 +281,29 @@ function _excelAppendUndoPropertySnapshot(property, wellIndexes, globalSnapshot,
         properties: [...existing, ...snapshots],
         globals: nextGlobals
     };
+    if (entry.type === 'paste-batch') {
+        const pasteMaxBytes =
+            typeof _EXCEL_UNDO_MAX_BYTES === 'number' ? _EXCEL_UNDO_MAX_BYTES : 12 * 1024 * 1024;
+        if (_excelEstimateUndoBytes(nextEntry) > pasteMaxBytes) {
+            _excelNotifyUndoRejected(
+                'wklejanie będzie kontynuowane bez cofania — wpis przekracza budżet pamięci'
+            );
+            _excelUndoStack[undoIndex] = {
+                ...entry,
+                wells: [],
+                properties: [],
+                globals: [],
+                undoable: false
+            };
+            _excelEvictUndoIfNeeded();
+            return true;
+        }
+    }
     const maxBytes =
-        entry.type === 'paste-batch'
-            ? Math.max(
-                  typeof _EXCEL_UNDO_MAX_BYTES_PER_ENTRY === 'number'
-                      ? _EXCEL_UNDO_MAX_BYTES_PER_ENTRY
-                      : 1024 * 1024,
-                  24 * 1024 * 1024
-              )
-            : typeof _EXCEL_UNDO_MAX_BYTES_PER_ENTRY !== 'undefined'
-              ? _EXCEL_UNDO_MAX_BYTES_PER_ENTRY
-              : 1024 * 1024;
-    if (_excelEstimateUndoBytes(nextEntry) > maxBytes) {
+        typeof _EXCEL_UNDO_MAX_BYTES_PER_ENTRY !== 'undefined'
+            ? _EXCEL_UNDO_MAX_BYTES_PER_ENTRY
+            : 1024 * 1024;
+    if (entry.type !== 'paste-batch' && _excelEstimateUndoBytes(nextEntry) > maxBytes) {
         _excelNotifyUndoRejected('wpis undo >1 MB — nie rozszerzono układu przejść');
         return false;
     }
@@ -337,6 +366,10 @@ function _excelUndo() {
     if (typeof _excelPasteInProgress !== 'undefined' && _excelPasteInProgress) return;
     if (_excelUndoStack.length === 0) return;
     const patch = _excelUndoStack.pop();
+    if (patch.type === 'paste-batch' && patch.undoable === false) {
+        _excelNotifyUndoRejected('cofnięcie niedostępne dla tego dużego wklejenia');
+        return;
+    }
     if (patch.type === 'cell-edit') {
         const wIdx = _excelFindWellIdxById(patch.wellId);
         if (wIdx >= 0 && wells[wIdx]) {

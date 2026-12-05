@@ -423,6 +423,155 @@ function _excelGetPasteTargetField(pasteTarget, activeElement) {
     return activeElement?.getAttribute?.('data-field') || null;
 }
 
+function _excelGetPasteUndoPropertiesForColumn(logicalColumn) {
+    const column =
+        typeof _excelLogicalToColumn === 'function' ? _excelLogicalToColumn(logicalColumn) : null;
+    if (!column) return null;
+
+    const sharedProperties = ['autoSelect', 'configSource', 'autoLocked', 'frozenPrecoSuma'];
+    if (column.kind === 'structural' || column.kind === 'readonly') return sharedProperties;
+    if (column.kind === 'name') return [...sharedProperties, 'name', 'numer'];
+    if (column.kind === 'rzWlazu') return [...sharedProperties, 'rzednaWlazu'];
+    if (column.kind === 'rzDna') return [...sharedProperties, 'rzednaDna'];
+    if (column.kind === 'przejscie')
+        return [...sharedProperties, 'rzednaWlaczenia', 'przejscia', 'config'];
+    if (column.kind === 'wlaz' || column.kind === 'comp') return [...sharedProperties, 'config'];
+    if (column.kind === 'kineta')
+        return [
+            ...sharedProperties,
+            'kineta',
+            'spocznik',
+            'spocznikH',
+            'precoFullHeight',
+            'frozenPrecoSuma',
+            'config'
+        ];
+    if (column.kind === 'psia')
+        return [
+            ...sharedProperties,
+            'psiaBuda',
+            '_psiaBudaBackup',
+            'kineta',
+            'spocznik',
+            'spocznikH',
+            'precoFullHeight',
+            'frozenPrecoSuma',
+            'config'
+        ];
+    if (column.kind === 'redukcja')
+        return [
+            ...sharedProperties,
+            'redukcjaDN1000',
+            'redukcjaTargetDN',
+            'frozenPrecoSuma',
+            'config'
+        ];
+    return null;
+}
+
+function _excelGetPseudoPasteSemanticMap(firstParts, dn) {
+    if (!Array.isArray(firstParts) || firstParts.length < 7) return null;
+    const firstCell = String(firstParts[0] || '')
+        .replace(/\r/g, '')
+        .trim();
+    if (
+        !firstCell ||
+        !/[a-zA-Z]/.test(firstCell) ||
+        !isNaN(parseFloat(firstCell.replace(',', '.')))
+    )
+        return null;
+
+    const colCount = firstParts.length;
+    const transitionCount =
+        (colCount - 3) % 4 === 0
+            ? (colCount - 3) / 4
+            : (colCount - 3) % 3 === 0
+              ? (colCount - 3) / 3
+              : Math.floor((colCount - 3) / 4) || 1;
+    const pseudoHeaders = ['Nr Studni', 'Rz. Wlazu', 'Rz. Dna'];
+    for (let index = 0; index < transitionCount; index++) {
+        if ((colCount - 3) % 4 === 0)
+            pseudoHeaders.push(
+                `Rz.wlot ${index}`,
+                `Kąt ${index}`,
+                `Rodzaj ${index}`,
+                `Średnica ${index}`
+            );
+        else pseudoHeaders.push(`Rz.wlot ${index}`, `Kąt ${index}`, `Średnica ${index}`);
+    }
+    if (pseudoHeaders.length !== colCount || typeof _excelBuildSemanticMap !== 'function')
+        return null;
+    return _excelBuildSemanticMap(pseudoHeaders, dn || '1000');
+}
+
+function _excelGetPasteUndoProperties(text, pasteTarget, activeElement, selectedColumns) {
+    const selected = Array.isArray(selectedColumns)
+        ? [...new Set(selectedColumns.filter(Number.isInteger))]
+        : [];
+    const seq = typeof _excelBuildVisibleSeq === 'function' ? _excelBuildVisibleSeq() : null;
+    const logicalForVisible = (visibleColumn) => {
+        const seqEntry = seq?.find((item) => item.vis === visibleColumn);
+        return seqEntry ? seqEntry.logical : visibleColumn;
+    };
+    let startVisibleColumn = selected.length > 0 ? Math.min(...selected) : null;
+    let startColumn = startVisibleColumn == null ? null : logicalForVisible(startVisibleColumn);
+
+    if (startColumn == null) {
+        const field = _excelGetPasteTargetField(pasteTarget, activeElement);
+        if (field === 'name') startColumn = 3;
+        else if (field === 'rzednaWlazu') startColumn = 4;
+        else if (field === 'rzednaDna') startColumn = 5;
+        if (startColumn != null) {
+            startVisibleColumn =
+                seq?.find((item) => item.logical === startColumn)?.vis ?? startColumn;
+        }
+    }
+
+    if (startColumn == null) {
+        const target = pasteTarget?.closest ? pasteTarget : activeElement;
+        const cell = target?.closest?.('td');
+        const row = cell?.parentElement;
+        if (!cell || !row) return null;
+        const visibleColumn = Array.prototype.indexOf.call(row.children, cell);
+        if (visibleColumn < 0) return null;
+        startVisibleColumn = visibleColumn;
+        startColumn = logicalForVisible(visibleColumn);
+    }
+
+    const lines = String(text || '')
+        .replace(/\r/g, '')
+        .split('\n');
+    let pastedWidth = 1;
+    for (const line of lines) pastedWidth = Math.max(pastedWidth, line.split('\t').length);
+    const headerParts = lines[0]?.split('\t') || [];
+    const semanticMap =
+        pastedWidth > 1 &&
+        typeof _excelDetectHeader === 'function' &&
+        _excelDetectHeader(headerParts) &&
+        typeof _excelBuildSemanticMap === 'function'
+            ? _excelBuildSemanticMap(headerParts, _excelActiveTab)
+            : pastedWidth > 1
+              ? _excelGetPseudoPasteSemanticMap(headerParts, _excelActiveTab)
+              : null;
+    const semanticColumns = semanticMap ? Object.values(semanticMap) : [];
+    const logicalColumns =
+        semanticColumns.length > 0
+            ? [...new Set(semanticColumns)]
+            : pastedWidth > 1
+              ? Array.from({ length: pastedWidth }, (_unused, offset) =>
+                    logicalForVisible(startVisibleColumn + offset)
+                )
+              : selected.length > 1
+                ? selected.map(logicalForVisible)
+                : [startColumn];
+    const properties = new Set();
+    for (const logicalColumn of logicalColumns) {
+        const columnProperties = _excelGetPasteUndoPropertiesForColumn(logicalColumn);
+        if (columnProperties) columnProperties.forEach((property) => properties.add(property));
+    }
+    return properties.size > 0 ? [...properties] : null;
+}
+
 function _excelHandlePaste(e) {
     /* Tylko gdy Excel otwarty */
     if (!document.getElementById('excel-table-overlay')) return;
@@ -501,16 +650,18 @@ function _excelHandlePaste(e) {
         e.target,
         document.activeElement
     );
-    const _activePasteField = _excelGetPasteTargetField(e.target, document.activeElement);
-    const _compactPasteProperty =
-        !text.includes('\t') &&
-        (_activePasteField === 'rzednaWlazu' ||
-            _activePasteField === 'rzednaDna' ||
-            _activePasteField === 'name')
-            ? _activePasteField
-            : null;
-    const _compactPasteProperties =
-        _compactPasteProperty === 'name' ? ['name', 'numer'] : _compactPasteProperty;
+    const _selectedPasteColumns =
+        _excelSelectedCells.length > 0
+            ? _excelSelectedCells.map((cell) => cell.colIdx)
+            : _excelSelectedCols.length > 0
+              ? [..._excelSelectedCols]
+              : null;
+    const _compactPasteProperties = _excelGetPasteUndoProperties(
+        text,
+        e.target,
+        document.activeElement,
+        _selectedPasteColumns
+    );
     const _pasteUndoEntry =
         _undoWellIndexes.length > 0
             ? _excelSaveUndoSnapshot({
