@@ -432,7 +432,7 @@ function appConfirm3(message, opts = {}) {
         const safeCancel = _escapeHtml(cancelText);
 
         const html = `
-            <div class="app-confirm-modal">
+            <div class="app-confirm-modal app-confirm-modal--three-actions">
                 <div class="app-confirm-icon" id="app-confirm-icon">${iconMap[type] || iconMap.warning}</div>
                 <div class="app-confirm-title" id="app-confirm-title">${safeTitle}</div>
                 <div class="app-confirm-message" id="app-confirm-message">${safeMsg}</div>
@@ -611,6 +611,10 @@ function _ensureConfirmStyles() {
             text-align:center;
             animation:appConfirmIn 0.2s ease-out;
         }
+        .app-confirm-modal--three-actions {
+            box-sizing:border-box;
+            max-width:1000px;
+        }
         @keyframes appConfirmIn {
             from { opacity:0; transform:scale(0.95) translateY(10px); }
             to   { opacity:1; transform:scale(1) translateY(0); }
@@ -632,6 +636,15 @@ function _ensureConfirmStyles() {
             flex:1; padding:0.6rem 1rem; border-radius: var(--radius-sm);
             font:var(--fw-semibold) var(--fs-lg) 'Inter',sans-serif;
             cursor:pointer; transition:all 0.15s; border:none;
+        }
+        .app-confirm-modal--three-actions .app-confirm-btn {
+            min-width:0;
+            line-height:1.3;
+        }
+        @media (max-width:600px) {
+            .app-confirm-modal--three-actions { padding:var(--section-gap); }
+            .app-confirm-modal--three-actions .app-confirm-actions { flex-direction:column; }
+            .app-confirm-modal--three-actions .app-confirm-btn { flex:none; width:100%; }
         }
         .app-confirm-btn:focus { outline:2px solid var(--accent-hover); outline-offset:2px; }
         #app-confirm-ok { background:var(--accent); color:var(--white); }
