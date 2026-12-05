@@ -62,10 +62,14 @@ function getWizardGlobalParams() {
 
 function generateUniqueWellId() {
     let id;
+    const hasWellId =
+        typeof _excelWellIndexById !== 'undefined' && _excelWellIndexById instanceof Map
+            ? (candidate) => _excelWellIndexById.has(candidate)
+            : (candidate) => wells.some((well) => well && well.id === candidate);
     do {
         wellCounter++;
         id = 'well-' + Date.now() + '-' + wellCounter;
-    } while (wells.some((well) => well && well.id === id));
+    } while (hasWellId(id));
     return id;
 }
 

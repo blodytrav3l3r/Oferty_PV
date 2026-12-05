@@ -534,6 +534,7 @@ function _excelMarkAsManual(wIdx) {
 
 /* ===== PASTE DO PUSTEGO WIERSZA → nowe studnie ===== */
 function _excelPasteCreateWells(text) {
+    if (typeof _excelRebuildWellIndex === 'function') _excelRebuildWellIndex();
     const parsed = _excelParsePasteData(text);
     /* Jesli parser nie rozpoznal danych, sprobuj prostrzy format: kazda linia = nazwa studni */
     if (parsed.length === 0) {
@@ -618,11 +619,6 @@ function _excelPasteCreateWells(text) {
                 _excelRenderTable(_excelActiveTab);
                 _excelUpdateWellCount();
                 _excelDebouncedRefresh();
-                // po dużym wklejeniu przewiń do nowych wierszy (virtual pokazuje tylko viewport)
-                try {
-                    const cont = document.getElementById('excel-table-container');
-                    if (cont && added > 10) cont.scrollTop = cont.scrollHeight;
-                } catch (_e) {}
                 showToast('Dodano ' + added + ' studni', 'success');
                 return;
             }
@@ -745,10 +741,6 @@ function _excelPasteCreateWells(text) {
     _excelRenderTabs();
     _excelRenderTable(_excelActiveTab);
     _excelUpdateWellCount();
-    try {
-        const cont = document.getElementById('excel-table-container');
-        if (cont && added > 10) cont.scrollTop = cont.scrollHeight;
-    } catch (_e) {}
     // Natychmiastowy refresh głównego konfiguratora
     if (typeof _excelMarkDirty === 'function') _excelMarkDirty();
     if (typeof window.refreshAll === 'function') {

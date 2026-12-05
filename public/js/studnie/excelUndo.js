@@ -1,6 +1,7 @@
 // @ts-check
 /* ===== EXCEL UNDO — patch-based undo/redo + stacki snapshotów (E7 split z excelTableManager.js, move-intact; stacki w excelState.js, flaga _excelPasteInProgress #29) ===== */
 const USE_PATCH_UNDO = true; // B+ flag — patch undo, fallback full snapshot przy błędzie
+let _excelPasteUndoCounter = 0;
 
 /* B+ — path-based patch dla pojedynczej komórki (logicalColumnId) */
 function _excelSaveCellPatch(wellId, path, before, after) {
@@ -35,9 +36,50 @@ function _excelSaveBatchPatch(changes) {
     if (_excelUndoStack.length > _EXCEL_UNDO_LIMIT) _excelUndoStack.shift();
     _excelRedoStack = [];
 }
+function _excelSavePasteUndo(wellIndexes) {
+    if (!Array.isArray(wellIndexes) || typeof wells === 'undefined') return false;
+    const seen = new Set();
+    const snapshots = [];
+    for (const idx of wellIndexes) {
+        if (!Number.isInteger(idx) || seen.has(idx) || !wells[idx]) continue;
+        seen.add(idx);
+        snapshots.push({ idx, id: wells[idx].id, before: structuredClone(wells[idx]) });
+    }
+    if (snapshots.length === 0) return false;
+    const entry = {
+        type: 'paste-batch',
+        batchId: 'paste-' + Date.now() + '-' + ++_excelPasteUndoCounter,
+        wells: snapshots,
+        addedIds: []
+    };
+    const maxBytes =
+        typeof _EXCEL_UNDO_MAX_BYTES_PER_ENTRY === 'number'
+            ? Math.max(_EXCEL_UNDO_MAX_BYTES_PER_ENTRY, 24 * 1024 * 1024)
+            : 24 * 1024 * 1024;
+    if (_excelEstimateUndoBytes(entry) > maxBytes) {
+        _excelNotifyUndoRejected('wpis cofania wklejenia przekracza 24 MB');
+        return false;
+    }
+    _excelUndoStack.push(entry);
+    _excelEvictUndoIfNeeded();
+    _excelRedoStack = [];
+    return entry;
+}
+function _excelCompletePasteUndo(entry, addedIds) {
+    if (!entry || entry.type !== 'paste-batch' || !Array.isArray(addedIds)) return false;
+    for (let i = _excelUndoStack.length - 1; i >= 0; i--) {
+        const current = _excelUndoStack[i];
+        if (current !== entry && current.batchId !== entry.batchId) continue;
+        _excelUndoStack[i] = { ...current, addedIds: addedIds.slice() };
+        return true;
+    }
+    return false;
+}
 if (typeof window !== 'undefined') {
     window._excelSaveCellPatch = _excelSaveCellPatch;
     window._excelSaveBatchPatch = _excelSaveBatchPatch;
+    window._excelSavePasteUndo = _excelSavePasteUndo;
+    window._excelCompletePasteUndo = _excelCompletePasteUndo;
 }
 
 function _excelEstimateUndoBytes(entry) {
@@ -159,7 +201,11 @@ function _excelAppendUndoPropertySnapshot(property, wellIndexes, globalSnapshot,
     if (!Array.isArray(wellIndexes)) return false;
     const undoIndex = _excelUndoStack.length - 1;
     const entry = _excelUndoStack[undoIndex];
-    if (!entry || entry !== expectedEntry || (entry.type !== 'patch' && entry.type !== 'full'))
+    if (
+        !entry ||
+        entry !== expectedEntry ||
+        (entry.type !== 'patch' && entry.type !== 'full' && entry.type !== 'paste-batch')
+    )
         return false;
 
     if (entry.type === 'full') {
@@ -194,9 +240,16 @@ function _excelAppendUndoPropertySnapshot(property, wellIndexes, globalSnapshot,
         globals: nextGlobals
     };
     const maxBytes =
-        typeof _EXCEL_UNDO_MAX_BYTES_PER_ENTRY !== 'undefined'
-            ? _EXCEL_UNDO_MAX_BYTES_PER_ENTRY
-            : 1024 * 1024;
+        entry.type === 'paste-batch'
+            ? Math.max(
+                  typeof _EXCEL_UNDO_MAX_BYTES_PER_ENTRY === 'number'
+                      ? _EXCEL_UNDO_MAX_BYTES_PER_ENTRY
+                      : 1024 * 1024,
+                  24 * 1024 * 1024
+              )
+            : typeof _EXCEL_UNDO_MAX_BYTES_PER_ENTRY !== 'undefined'
+              ? _EXCEL_UNDO_MAX_BYTES_PER_ENTRY
+              : 1024 * 1024;
     if (_excelEstimateUndoBytes(nextEntry) > maxBytes) {
         _excelNotifyUndoRejected('wpis undo >1 MB — nie rozszerzono układu przejść');
         return false;
@@ -257,6 +310,7 @@ function _excelPushBulkAddUndo(ids, batchId) {
 if (typeof window !== 'undefined') window._excelPushBulkAddUndo = _excelPushBulkAddUndo;
 
 function _excelUndo() {
+    if (typeof _excelPasteInProgress !== 'undefined' && _excelPasteInProgress) return;
     if (_excelUndoStack.length === 0) return;
     const patch = _excelUndoStack.pop();
     if (patch.type === 'cell-edit') {
@@ -296,6 +350,63 @@ function _excelUndo() {
                 _excelApplyPatchPath(wells[wIdx], c.path, c.before);
             }
         }
+    } else if (patch.type === 'paste-batch') {
+        const idxById = new Map();
+        for (let i = 0; i < wells.length; i++)
+            if (wells[i] && wells[i].id != null) idxById.set(String(wells[i].id), i);
+        const redoWells = patch.wells
+            .map(function (entry) {
+                const idx = idxById.get(String(entry.id));
+                return idx === undefined
+                    ? null
+                    : { idx, id: entry.id, before: structuredClone(wells[idx]) };
+            })
+            .filter(Boolean);
+        const redoProperties = (patch.properties || []).map(function (snapshot) {
+            const well = wells[snapshot.idx];
+            return {
+                ...snapshot,
+                hadProperty:
+                    Boolean(well) && Object.prototype.hasOwnProperty.call(well, snapshot.property),
+                before: well ? structuredClone(well[snapshot.property]) : undefined
+            };
+        });
+        const redoGlobals = _excelCaptureUndoGlobals(patch);
+        const addedWells = [];
+        const addedIndexes = [];
+        for (const id of patch.addedIds || []) {
+            const idx = idxById.get(String(id));
+            if (idx === undefined) continue;
+            addedIndexes.push(idx);
+            addedWells.push({ idx, data: structuredClone(wells[idx]) });
+        }
+        addedIndexes.sort(function (a, b) {
+            return b - a;
+        });
+        for (const idx of addedIndexes) wells.splice(idx, 1);
+        for (const entry of patch.wells) {
+            const idx = _excelFindWellIdxById(entry.id);
+            if (idx >= 0) wells[idx] = structuredClone(entry.before);
+        }
+        for (const snapshot of patch.properties || [])
+            _excelRestoreUndoProperty(
+                wells[snapshot.idx],
+                snapshot,
+                snapshot.before,
+                snapshot.hadProperty
+            );
+        _excelApplyUndoGlobals(patch);
+        if (typeof _excelRebuildWellIndex === 'function') _excelRebuildWellIndex();
+        if (typeof _excelInvalidateFilteredIndexes === 'function')
+            _excelInvalidateFilteredIndexes();
+        _excelRedoStack.push({
+            type: 'paste-batch-redo',
+            batchId: patch.batchId,
+            wells: redoWells,
+            addedWells,
+            properties: redoProperties,
+            globals: redoGlobals
+        });
     } else if (patch.type === 'patch') {
         const redoPatch = { type: 'patch', wells: [], properties: [] };
         for (let k = 0; k < patch.wells.length; k++) {
@@ -397,6 +508,7 @@ function _excelUndo() {
 }
 
 function _excelRedo() {
+    if (typeof _excelPasteInProgress !== 'undefined' && _excelPasteInProgress) return;
     if (_excelRedoStack.length === 0) return;
     const patch = _excelRedoStack.pop();
     if (patch.type === 'cell-edit') {
@@ -431,6 +543,50 @@ function _excelRedo() {
                 _excelApplyPatchPath(wells[wIdx], c.path, c.after);
             }
         }
+    } else if (patch.type === 'paste-batch-redo') {
+        const undoWells = patch.wells
+            .map(function (entry) {
+                const idx = _excelFindWellIdxById(entry.id);
+                return idx < 0 ? null : { idx, id: entry.id, before: structuredClone(wells[idx]) };
+            })
+            .filter(Boolean);
+        const undoProperties = (patch.properties || []).map(function (snapshot) {
+            const well = wells[snapshot.idx];
+            return {
+                ...snapshot,
+                hadProperty:
+                    Boolean(well) && Object.prototype.hasOwnProperty.call(well, snapshot.property),
+                before: well ? structuredClone(well[snapshot.property]) : undefined
+            };
+        });
+        const undoGlobals = _excelCaptureUndoGlobals(patch);
+        for (const entry of patch.addedWells || [])
+            wells.splice(entry.idx, 0, structuredClone(entry.data));
+        for (const entry of patch.wells) {
+            const idx = _excelFindWellIdxById(entry.id);
+            if (idx >= 0) wells[idx] = structuredClone(entry.before);
+        }
+        for (const snapshot of patch.properties || [])
+            _excelRestoreUndoProperty(
+                wells[snapshot.idx],
+                snapshot,
+                snapshot.before,
+                snapshot.hadProperty
+            );
+        _excelApplyUndoGlobals(patch);
+        if (typeof _excelRebuildWellIndex === 'function') _excelRebuildWellIndex();
+        if (typeof _excelInvalidateFilteredIndexes === 'function')
+            _excelInvalidateFilteredIndexes();
+        _excelUndoStack.push({
+            type: 'paste-batch',
+            batchId: patch.batchId,
+            wells: undoWells,
+            addedIds: (patch.addedWells || []).map(function (entry) {
+                return entry.data.id;
+            }),
+            properties: undoProperties,
+            globals: undoGlobals
+        });
     } else if (patch.type === 'patch') {
         const undoPatch = { type: 'patch', wells: [], properties: [] };
         for (let k = 0; k < patch.wells.length; k++) {

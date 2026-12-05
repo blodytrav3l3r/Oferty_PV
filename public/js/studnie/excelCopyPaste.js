@@ -439,6 +439,7 @@ function _excelHandlePaste(e) {
 
     const _undoStackBeforePaste = [..._excelUndoStack];
     const _redoStackBeforePaste = [..._excelRedoStack];
+    const _pasteCreatedWellIds = [];
     const _abortPasteWithoutUndo = function () {
         _excelUndoStack = [..._undoStackBeforePaste];
         _excelRedoStack = [..._redoStackBeforePaste];
@@ -465,13 +466,16 @@ function _excelHandlePaste(e) {
                 : NaN;
         if (!isNaN(_firstVisibleWIdx)) _undoStartWIdx = _firstVisibleWIdx;
     }
+    if (_undoStartWIdx == null && document.activeElement?.closest) {
+        const _activeRow = document.activeElement.closest('tr[data-widx]');
+        const _activeWIdx = _activeRow ? parseInt(_activeRow.getAttribute('data-widx'), 10) : NaN;
+        if (!isNaN(_activeWIdx)) _undoStartWIdx = _activeWIdx;
+    }
     const _undoWellIndexes =
-        _excelSelectedCells.length > 0 || _excelSelectedCols.length > 0
-            ? _excelGetPasteUndoWellIndexes(text, _undoStartWIdx)
-            : [];
+        _undoStartWIdx != null ? _excelGetPasteUndoWellIndexes(text, _undoStartWIdx) : [];
     const _pasteUndoEntry =
         _undoWellIndexes.length > 0
-            ? _excelSaveUndoSnapshot(_undoWellIndexes)
+            ? _excelSavePasteUndo(_undoWellIndexes)
             : _excelSaveUndoSnapshot();
     if (!_pasteUndoEntry) {
         _abortPasteWithoutUndo();
@@ -1037,6 +1041,7 @@ function _excelHandlePaste(e) {
                 if (colIdx === 3 || (_hasHeader && _semanticMap)) {
                     const surplus = lines.slice(availableRows);
                     let created = 0;
+                    if (typeof _excelRebuildWellIndex === 'function') _excelRebuildWellIndex();
                     for (let si = 0; si < surplus.length; si++) {
                         const parts = surplus[si].split('\t');
                         const rawName =
@@ -1078,6 +1083,7 @@ function _excelHandlePaste(e) {
                             } catch (_e) {}
                         }
                         wells.push(well);
+                        if (well.id != null) _pasteCreatedWellIds.push(well.id);
                         if (typeof _excelAutoSetWlaz === 'function') {
                             try {
                                 _excelAutoSetWlaz(well);
@@ -1086,6 +1092,8 @@ function _excelHandlePaste(e) {
                         created++;
                     }
                     if (created > 0) {
+                        if (typeof _excelCompletePasteUndo === 'function')
+                            _excelCompletePasteUndo(_pasteUndoEntry, _pasteCreatedWellIds);
                         if (typeof _excelRebuildWellIndex === 'function') _excelRebuildWellIndex();
                         if (typeof _excelInvalidateFilteredIndexes === 'function')
                             _excelInvalidateFilteredIndexes();

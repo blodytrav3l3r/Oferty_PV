@@ -15,7 +15,8 @@ describe('excel patch undo — B+ fuzz oracle', () => {
             _excelRedoStack: [],
             _EXCEL_UNDO_LIMIT: 50,
             _excelWellIndexById: new Map(),
-            structuredClone: global.structuredClone,
+            structuredClone:
+                global.structuredClone || ((value: any) => JSON.parse(JSON.stringify(value))),
             _excelMarkDirty: () => {},
             _excelRenderTable: () => {},
             _excelRebuildWellIndex: () => {},
@@ -96,5 +97,59 @@ describe('excel patch undo — B+ fuzz oracle', () => {
         ctx._excelRedo();
         expect(ctx.wells[0].name).toBe('batch0');
         expect(ctx.wells[1].name).toBe('batch1');
+    });
+
+    test('large paste undo/redo stores only touched rows and appended wells', () => {
+        ctx.wells = Array.from({ length: 10_000 }, (_, i) => ({
+            id: 'bulk-' + i,
+            name: 'S' + i,
+            numer: 'S' + i,
+            rzednaWlazu: 10,
+            rzednaWlaczenia: 6,
+            przejscia: [],
+            config: []
+        }));
+        ctx._excelBuildWellIndex();
+        const entry = ctx._excelSavePasteUndo([9998, 9999]);
+        expect(entry.type).toBe('paste-batch');
+        expect(entry.wells).toHaveLength(2);
+        expect(entry.data).toBeUndefined();
+        expect(
+            ctx._excelAppendUndoPropertySnapshot(
+                'przejscia',
+                [9999],
+                { key: '1000', before: 1 },
+                entry
+            )
+        ).toBe(true);
+        ctx.wells[9998].rzednaWlazu = 0;
+        ctx.wells[9999].rzednaWlaczenia = 0;
+        ctx.wells[9999].przejscia = [{ rzednaWlaczenia: 0 }];
+        vm.runInContext("_excelMaxTransitions['1000'] = 2", ctx);
+        ctx.wells.push({ id: 'new-1', name: 'N1', rzednaWlazu: 0, config: [] });
+        ctx._excelCompletePasteUndo(entry, ['new-1']);
+
+        vm.runInContext('_excelPasteInProgress = true', ctx);
+        ctx._excelUndo();
+        ctx._excelRedo();
+        expect(ctx.wells).toHaveLength(10_001);
+        expect(ctx.wells[9998].rzednaWlazu).toBe(0);
+        vm.runInContext('_excelPasteInProgress = false', ctx);
+
+        ctx._excelUndo();
+        expect(ctx.wells).toHaveLength(10_000);
+        expect(ctx.wells[9998].rzednaWlazu).toBe(10);
+        expect(ctx.wells[9999].rzednaWlaczenia).toBe(6);
+        expect(ctx.wells[9999].przejscia).toEqual([]);
+        expect(vm.runInContext("_excelMaxTransitions['1000']", ctx)).toBe(1);
+
+        ctx._excelRedo();
+        expect(ctx.wells).toHaveLength(10_001);
+        expect(ctx.wells[9998].rzednaWlazu).toBe(0);
+        expect(ctx.wells[9999].rzednaWlaczenia).toBe(0);
+        expect(ctx.wells[9999].przejscia).toEqual([{ rzednaWlaczenia: 0 }]);
+        expect(vm.runInContext("_excelMaxTransitions['1000']", ctx)).toBe(2);
+        expect(ctx.wells[10_000].id).toBe('new-1');
+        expect(vm.runInContext('_excelUndoStack.at(-1).type', ctx)).toBe('paste-batch');
     });
 });
