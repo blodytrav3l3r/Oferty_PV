@@ -9,10 +9,9 @@
  */
 
 const EXCEL_ROW_HEIGHT = 32;
-/* 10→20 — szerszy bufor pod paste/scroll (chunk 200), slice ~48→~68 wierszy. Overscan
-   z definicji niewidzialny (bufor poza viewportem), więc brak zmian wizualnych;
-   layout skaluje się z liczbą komórek. Kill-switch ?virtual=0 bez zmian. */
-const EXCEL_OVERSCAN = 20;
+/* Mniejszy bufor ogranicza liczbę komórek przebudowywanych przy zwykłym scrollu.
+   Przy scrollu podczas porcjowanego wklejania zachowaj dotychczasowe 20 wierszy. */
+const EXCEL_OVERSCAN = 10;
 const EXCEL_VIEWPORT_ROWS = 35;
 
 let _excelVirtualEnabled = false;
@@ -425,21 +424,25 @@ function _excelVirtualBuildFiltered() {
 }
 
 function _excelVirtualGetVisibleRange() {
+    const overscan =
+        typeof isExcelPasteInProgress === 'function' && isExcelPasteInProgress()
+            ? EXCEL_OVERSCAN * 2
+            : EXCEL_OVERSCAN;
     const container = _excelVirtualContainer || document.getElementById('excel-table-container');
     if (!container)
         return {
             start: 0,
-            end: Math.min(_excelVirtualTotal, EXCEL_VIEWPORT_ROWS + EXCEL_OVERSCAN * 2)
+            end: Math.min(_excelVirtualTotal, EXCEL_VIEWPORT_ROWS + overscan * 2)
         };
     const scrollTop = container.scrollTop || 0;
     const viewportH = container.clientHeight || 600;
     const rowsInView = Math.ceil(viewportH / EXCEL_ROW_HEIGHT);
-    let start = Math.floor(scrollTop / EXCEL_ROW_HEIGHT) - EXCEL_OVERSCAN;
+    let start = Math.floor(scrollTop / EXCEL_ROW_HEIGHT) - overscan;
     if (start < 0) start = 0;
-    let end = start + rowsInView + EXCEL_OVERSCAN * 2;
+    let end = start + rowsInView + overscan * 2;
     if (end > _excelVirtualTotal) {
         end = _excelVirtualTotal;
-        start = Math.max(0, end - rowsInView - EXCEL_OVERSCAN * 2);
+        start = Math.max(0, end - rowsInView - overscan * 2);
     }
     return { start, end };
 }

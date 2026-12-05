@@ -104,6 +104,65 @@ describe('excelVirtual oracle — legacy vs virtual', () => {
         ctx._excelVirtualBuildFiltered();
     });
 
+    test('ogranicza slice przy zwykłym scrollu i zachowuje bufor przy scrollu wklejania', () => {
+        ctx.wells = Array.from({ length: 1000 }, (_, i) => ({
+            id: 'well-' + i,
+            name: 'S' + i,
+            dn: '1000'
+        }));
+        ctx._excelActiveTab = '1000';
+        ctx._excelVirtualContainer = null;
+        const container = { scrollTop: 3200, clientHeight: 600 };
+        const getElementById = ctx.document.getElementById;
+        const activeElement = ctx.document.activeElement;
+        const originalRenderBody = ctx._excelVirtualRenderBody;
+        const originalRaf = ctx.requestAnimationFrame;
+        const originalCancelRaf = ctx.cancelAnimationFrame;
+        const originalEnabled = ctx._excelVirtualEnabled;
+        const originalStart = ctx._excelVirtualStart;
+        const originalEnd = ctx._excelVirtualEnd;
+        const originalRafId = ctx._excelVirtualRaf;
+        const originalPasteInProgress = vm.runInContext('_excelPasteInProgress', ctx);
+        let renderedRowCount = 0;
+        ctx.document.getElementById = (id: string) =>
+            id === 'excel-table-container' ? container : null;
+        ctx.document.activeElement = null;
+        ctx.requestAnimationFrame = (callback: () => void) => {
+            callback();
+            return 1;
+        };
+        ctx.cancelAnimationFrame = () => {};
+        ctx._excelVirtualEnabled = true;
+        ctx._excelVirtualStart = 0;
+        ctx._excelVirtualEnd = 0;
+        ctx._excelVirtualRenderBody = () => {
+            const range = ctx._excelVirtualGetVisibleRange();
+            renderedRowCount = range.end - range.start;
+        };
+        try {
+            ctx._excelVirtualBuildFiltered();
+            vm.runInContext('_excelPasteInProgress = false', ctx);
+            ctx._excelVirtualOnScroll();
+            expect(renderedRowCount).toBe(39);
+
+            vm.runInContext('_excelPasteInProgress = true', ctx);
+            container.scrollTop += 32;
+            ctx._excelVirtualOnScroll();
+            expect(renderedRowCount).toBe(59);
+        } finally {
+            vm.runInContext('_excelPasteInProgress = ' + Boolean(originalPasteInProgress), ctx);
+            ctx.document.getElementById = getElementById;
+            ctx.document.activeElement = activeElement;
+            ctx._excelVirtualRenderBody = originalRenderBody;
+            ctx.requestAnimationFrame = originalRaf;
+            ctx.cancelAnimationFrame = originalCancelRaf;
+            ctx._excelVirtualEnabled = originalEnabled;
+            ctx._excelVirtualStart = originalStart;
+            ctx._excelVirtualEnd = originalEnd;
+            ctx._excelVirtualRaf = originalRafId;
+        }
+    });
+
     test('virtual TSV z modelu zgadza się z legacy DOM copy dla małego zakresu', () => {
         // ustaw 3 wells
         ctx.wells = [
