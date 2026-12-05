@@ -81,6 +81,56 @@ describe('excel paste invariants — copy→map→paste→model (P0)', () => {
         return context;
     }
 
+    test('single-column paste uses the event row when focus has no indexed row', () => {
+        const wells = Array.from({ length: 1_037 }, (_, i) => ({
+            id: 'paste-' + i,
+            name: 'S' + i,
+            dn: '1000'
+        }));
+        const context = createCtx('1000', 1, null, wells);
+        const target = {
+            closest: (selector: string) =>
+                selector === 'tr[data-widx]' ? { getAttribute: () => '500' } : null
+        };
+
+        expect(context._excelGetPasteUndoWellIndexes('5\n5\n5', null, target)).toEqual([
+            500, 501, 502
+        ]);
+    });
+
+    test('single-column paste defaults to the first filtered well when focus is outside the grid', () => {
+        const wells = Array.from({ length: 1_037 }, (_, i) => ({
+            id: 'paste-' + i,
+            name: 'S' + i,
+            dn: '1000'
+        }));
+        const context = createCtx('1000', 1, null, wells);
+
+        expect(context._excelGetPasteUndoWellIndexes('5\n5\n5', null, null, null)).toEqual([
+            0, 1, 2
+        ]);
+    });
+
+    test('single-column paste identifies the elevation field from its event target', () => {
+        const context = createCtx('1000', 1, null, []);
+        const target = {
+            getAttribute: (name: string) => (name === 'data-field' ? 'rzednaWlazu' : null),
+            closest: () => null
+        };
+        const staleFocus = { getAttribute: () => 'nazwa' };
+
+        expect(context._excelGetPasteTargetField(target, staleFocus)).toBe('rzednaWlazu');
+    });
+
+    test('single-column paste identifies the well-name field by its table cell', () => {
+        const context = createCtx('1000', 1, null, []);
+        const nameCell = {
+            closest: (selector: string) => (selector === 'td.excel-col-name' ? {} : null)
+        };
+
+        expect(context._excelGetPasteTargetField(nameCell, null)).toBe('name');
+    });
+
     function baseProducts() {
         return [
             {

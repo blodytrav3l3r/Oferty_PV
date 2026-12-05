@@ -181,4 +181,36 @@ describe('excel patch undo — B+ fuzz oracle', () => {
         ctx._excelRedo();
         expect(ctx.wells[0].rzednaWlazu).toBe(5);
     });
+
+    test('single-column name paste snapshots only the two name properties', () => {
+        ctx.wells = Array.from({ length: 1_037 }, (_, i) => ({
+            id: 'name-' + i,
+            name: 'S' + i,
+            numer: 'S' + i,
+            config: [{ productId: 'ring', name: 'Large product metadata '.repeat(20) }]
+        }));
+        ctx._excelBuildWellIndex();
+
+        const entry = ctx._excelSaveUndoSnapshot({
+            pasteWellIndexes: ctx.wells.map((_: any, i: number) => i),
+            pasteProperty: ['name', 'numer']
+        });
+
+        expect(entry.type).toBe('paste-batch');
+        expect(entry.wells).toHaveLength(0);
+        expect(entry.properties).toHaveLength(2_074);
+        expect(entry.properties[0]).toMatchObject({ property: 'name', before: 'S0' });
+        expect(entry.properties[1]).toMatchObject({ property: 'numer', before: 'S0' });
+
+        ctx.wells.forEach((well: any, i: number) => {
+            well.name = 'Renamed ' + i;
+            well.numer = 'Renamed ' + i;
+        });
+        ctx._excelUndo();
+        expect(ctx.wells[0].name).toBe('S0');
+        expect(ctx.wells[1_036].numer).toBe('S1036');
+        ctx._excelRedo();
+        expect(ctx.wells[0].name).toBe('Renamed 0');
+        expect(ctx.wells[1_036].numer).toBe('Renamed 1036');
+    });
 });

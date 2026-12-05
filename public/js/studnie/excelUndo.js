@@ -41,19 +41,24 @@ function _excelSavePasteUndo(wellIndexes, property) {
     const seen = new Set();
     const snapshots = [];
     const propertySnapshots = [];
-    const compactProperty =
-        property === 'rzednaWlazu' || property === 'rzednaDna' ? property : null;
+    const compactProperties = Array.isArray(property)
+        ? property.filter((item) => ['rzednaWlazu', 'rzednaDna', 'name', 'numer'].includes(item))
+        : ['rzednaWlazu', 'rzednaDna', 'name', 'numer'].includes(property)
+          ? [property]
+          : [];
     for (const idx of wellIndexes) {
         if (!Number.isInteger(idx) || seen.has(idx) || !wells[idx]) continue;
         seen.add(idx);
-        if (compactProperty) {
-            propertySnapshots.push({
-                idx,
-                id: wells[idx].id,
-                property: compactProperty,
-                hadProperty: Object.prototype.hasOwnProperty.call(wells[idx], compactProperty),
-                before: structuredClone(wells[idx][compactProperty])
-            });
+        if (compactProperties.length > 0) {
+            for (const compactProperty of compactProperties) {
+                propertySnapshots.push({
+                    idx,
+                    id: wells[idx].id,
+                    property: compactProperty,
+                    hadProperty: Object.prototype.hasOwnProperty.call(wells[idx], compactProperty),
+                    before: structuredClone(wells[idx][compactProperty])
+                });
+            }
         } else {
             snapshots.push({ idx, id: wells[idx].id, before: structuredClone(wells[idx]) });
         }

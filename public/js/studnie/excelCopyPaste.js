@@ -392,7 +392,7 @@ function _excelHandleCut(e) {
     }
 }
 
-function _excelGetPasteUndoWellIndexes(text, startWIdx) {
+function _excelGetPasteUndoWellIndexes(text, startWIdx, pasteTarget, activeElement) {
     const raw = String(text || '').replace(/\r/g, '');
     const lines = raw.split('\n');
     if (raw.endsWith('\n')) lines.pop();
@@ -400,8 +400,27 @@ function _excelGetPasteUndoWellIndexes(text, startWIdx) {
 
     const filtered = _excelGetFilteredIndexes();
     if (!Array.isArray(filtered) || filtered.length === 0 || lines.length === 0) return [];
-    const startPosition = startWIdx == null ? 0 : Math.max(0, filtered.indexOf(startWIdx));
+    let startPosition = startWIdx == null ? -1 : filtered.indexOf(startWIdx);
+    const targets = [pasteTarget, activeElement];
+    for (const target of targets) {
+        if (startPosition >= 0 || !target?.closest) continue;
+        const targetRow = target.closest('tr[data-widx]');
+        const targetWIdx = targetRow ? parseInt(targetRow.getAttribute('data-widx'), 10) : NaN;
+        if (!isNaN(targetWIdx)) startPosition = filtered.indexOf(targetWIdx);
+    }
+    // Paste falls back to the first filtered row when focus is outside the grid.
+    if (startPosition < 0) startPosition = 0;
     return filtered.slice(startPosition, startPosition + lines.length);
+}
+
+function _excelGetPasteTargetField(pasteTarget, activeElement) {
+    const directField = pasteTarget?.getAttribute?.('data-field');
+    if (directField) return directField;
+    const targetField = pasteTarget?.closest?.('[data-field]')?.getAttribute?.('data-field');
+    if (targetField) return targetField;
+    if (pasteTarget?.closest?.('td.excel-col-name')) return 'name';
+    if (activeElement?.closest?.('td.excel-col-name')) return 'name';
+    return activeElement?.getAttribute?.('data-field') || null;
 }
 
 function _excelHandlePaste(e) {
@@ -466,24 +485,37 @@ function _excelHandlePaste(e) {
                 : NaN;
         if (!isNaN(_firstVisibleWIdx)) _undoStartWIdx = _firstVisibleWIdx;
     }
+    if (_undoStartWIdx == null && e.target?.closest) {
+        const _targetRow = e.target.closest('tr[data-widx]');
+        const _targetWIdx = _targetRow ? parseInt(_targetRow.getAttribute('data-widx'), 10) : NaN;
+        if (!isNaN(_targetWIdx)) _undoStartWIdx = _targetWIdx;
+    }
     if (_undoStartWIdx == null && document.activeElement?.closest) {
         const _activeRow = document.activeElement.closest('tr[data-widx]');
         const _activeWIdx = _activeRow ? parseInt(_activeRow.getAttribute('data-widx'), 10) : NaN;
         if (!isNaN(_activeWIdx)) _undoStartWIdx = _activeWIdx;
     }
-    const _undoWellIndexes =
-        _undoStartWIdx != null ? _excelGetPasteUndoWellIndexes(text, _undoStartWIdx) : [];
-    const _activePasteField = document.activeElement?.getAttribute?.('data-field');
+    const _undoWellIndexes = _excelGetPasteUndoWellIndexes(
+        text,
+        _undoStartWIdx,
+        e.target,
+        document.activeElement
+    );
+    const _activePasteField = _excelGetPasteTargetField(e.target, document.activeElement);
     const _compactPasteProperty =
         !text.includes('\t') &&
-        (_activePasteField === 'rzednaWlazu' || _activePasteField === 'rzednaDna')
+        (_activePasteField === 'rzednaWlazu' ||
+            _activePasteField === 'rzednaDna' ||
+            _activePasteField === 'name')
             ? _activePasteField
             : null;
+    const _compactPasteProperties =
+        _compactPasteProperty === 'name' ? ['name', 'numer'] : _compactPasteProperty;
     const _pasteUndoEntry =
         _undoWellIndexes.length > 0
             ? _excelSaveUndoSnapshot({
                   pasteWellIndexes: _undoWellIndexes,
-                  pasteProperty: _compactPasteProperty
+                  pasteProperty: _compactPasteProperties
               })
             : _excelSaveUndoSnapshot();
     if (!_pasteUndoEntry) {
