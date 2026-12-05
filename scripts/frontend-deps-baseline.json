@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-01",
-    "totalEdges": 3016,
+    "generatedAt": "2026-12-05",
+    "totalEdges": 3018,
     "edges": [
         {
             "page": "public/app.html",
@@ -4855,6 +4855,14 @@
             "page": "public/studnie.html",
             "name": "_excelBuildVisibleSeq",
             "userFile": "public/js/studnie/excelChangeHandlers.js",
+            "defFile": "public/js/studnie/excelPasteSeq.js",
+            "defKind": "lexical",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/studnie.html",
+            "name": "_excelBuildVisibleSeq",
+            "userFile": "public/js/studnie/excelCopyPaste.js",
             "defFile": "public/js/studnie/excelPasteSeq.js",
             "defKind": "lexical",
             "confidence": "CONFIRMED"
@@ -15783,6 +15791,14 @@
             "page": "public/studnie.html",
             "name": "isExcelPasteInProgress",
             "userFile": "public/js/studnie/actionsElevation.js",
+            "defFile": "public/js/studnie/excelState.js",
+            "defKind": "window",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/studnie.html",
+            "name": "isExcelPasteInProgress",
+            "userFile": "public/js/studnie/excelVirtual.js",
             "defFile": "public/js/studnie/excelState.js",
             "defKind": "window",
             "confidence": "CONFIRMED"
