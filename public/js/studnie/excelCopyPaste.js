@@ -475,7 +475,7 @@ function _excelHandlePaste(e) {
         _undoStartWIdx != null ? _excelGetPasteUndoWellIndexes(text, _undoStartWIdx) : [];
     const _pasteUndoEntry =
         _undoWellIndexes.length > 0
-            ? _excelSavePasteUndo(_undoWellIndexes)
+            ? _excelSaveUndoSnapshot({ pasteWellIndexes: _undoWellIndexes })
             : _excelSaveUndoSnapshot();
     if (!_pasteUndoEntry) {
         _abortPasteWithoutUndo();
@@ -1092,8 +1092,10 @@ function _excelHandlePaste(e) {
                         created++;
                     }
                     if (created > 0) {
-                        if (typeof _excelCompletePasteUndo === 'function')
-                            _excelCompletePasteUndo(_pasteUndoEntry, _pasteCreatedWellIds);
+                        _excelSaveUndoSnapshot({
+                            completePaste: _pasteUndoEntry,
+                            addedIds: _pasteCreatedWellIds
+                        });
                         if (typeof _excelRebuildWellIndex === 'function') _excelRebuildWellIndex();
                         if (typeof _excelInvalidateFilteredIndexes === 'function')
                             _excelInvalidateFilteredIndexes();

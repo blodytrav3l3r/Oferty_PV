@@ -60,16 +60,22 @@ function getWizardGlobalParams() {
     return params;
 }
 
+let _generatedWellIdSource = null;
+let _generatedWellIds = new Set();
+
 function generateUniqueWellId() {
+    if (_generatedWellIdSource !== wells || wells.length === 0) {
+        _generatedWellIdSource = wells;
+        _generatedWellIds = new Set(
+            wells.filter((well) => well && well.id != null).map((well) => String(well.id))
+        );
+    }
     let id;
-    const hasWellId =
-        typeof _excelWellIndexById !== 'undefined' && _excelWellIndexById instanceof Map
-            ? (candidate) => _excelWellIndexById.has(candidate)
-            : (candidate) => wells.some((well) => well && well.id === candidate);
     do {
         wellCounter++;
         id = 'well-' + Date.now() + '-' + wellCounter;
-    } while (hasWellId(id));
+    } while (_generatedWellIds.has(id));
+    _generatedWellIds.add(id);
     return id;
 }
 

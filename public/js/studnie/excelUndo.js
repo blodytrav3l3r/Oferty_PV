@@ -78,8 +78,6 @@ function _excelCompletePasteUndo(entry, addedIds) {
 if (typeof window !== 'undefined') {
     window._excelSaveCellPatch = _excelSaveCellPatch;
     window._excelSaveBatchPatch = _excelSaveBatchPatch;
-    window._excelSavePasteUndo = _excelSavePasteUndo;
-    window._excelCompletePasteUndo = _excelCompletePasteUndo;
 }
 
 function _excelEstimateUndoBytes(entry) {
@@ -137,6 +135,13 @@ function _excelNotifyUndoRejected(reason) {
     } catch (_eToast) {}
 }
 function _excelSaveUndoSnapshot() {
+    const request = arguments[0];
+    if (request && typeof request === 'object' && !Array.isArray(request)) {
+        if (Array.isArray(request.pasteWellIndexes))
+            return _excelSavePasteUndo(request.pasteWellIndexes);
+        if (request.completePaste)
+            return _excelCompletePasteUndo(request.completePaste, request.addedIds);
+    }
     // Paste already saved one bounded snapshot before setting this flag.
     // Ignore snapshots requested by nested cell handlers until paste finishes.
     if (typeof _excelPasteInProgress !== 'undefined' && _excelPasteInProgress) return false;
