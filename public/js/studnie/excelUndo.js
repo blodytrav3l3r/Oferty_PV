@@ -36,20 +36,34 @@ function _excelSaveBatchPatch(changes) {
     if (_excelUndoStack.length > _EXCEL_UNDO_LIMIT) _excelUndoStack.shift();
     _excelRedoStack = [];
 }
-function _excelSavePasteUndo(wellIndexes) {
+function _excelSavePasteUndo(wellIndexes, property) {
     if (!Array.isArray(wellIndexes) || typeof wells === 'undefined') return false;
     const seen = new Set();
     const snapshots = [];
+    const propertySnapshots = [];
+    const compactProperty =
+        property === 'rzednaWlazu' || property === 'rzednaDna' ? property : null;
     for (const idx of wellIndexes) {
         if (!Number.isInteger(idx) || seen.has(idx) || !wells[idx]) continue;
         seen.add(idx);
-        snapshots.push({ idx, id: wells[idx].id, before: structuredClone(wells[idx]) });
+        if (compactProperty) {
+            propertySnapshots.push({
+                idx,
+                id: wells[idx].id,
+                property: compactProperty,
+                hadProperty: Object.prototype.hasOwnProperty.call(wells[idx], compactProperty),
+                before: structuredClone(wells[idx][compactProperty])
+            });
+        } else {
+            snapshots.push({ idx, id: wells[idx].id, before: structuredClone(wells[idx]) });
+        }
     }
-    if (snapshots.length === 0) return false;
+    if (snapshots.length === 0 && propertySnapshots.length === 0) return false;
     const entry = {
         type: 'paste-batch',
         batchId: 'paste-' + Date.now() + '-' + ++_excelPasteUndoCounter,
         wells: snapshots,
+        properties: propertySnapshots,
         addedIds: []
     };
     const maxBytes =
@@ -138,7 +152,7 @@ function _excelSaveUndoSnapshot() {
     const request = arguments[0];
     if (request && typeof request === 'object' && !Array.isArray(request)) {
         if (Array.isArray(request.pasteWellIndexes))
-            return _excelSavePasteUndo(request.pasteWellIndexes);
+            return _excelSavePasteUndo(request.pasteWellIndexes, request.pasteProperty);
         if (request.completePaste)
             return _excelCompletePasteUndo(request.completePaste, request.addedIds);
     }

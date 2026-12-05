@@ -152,4 +152,33 @@ describe('excel patch undo — B+ fuzz oracle', () => {
         expect(ctx.wells[10_000].id).toBe('new-1');
         expect(vm.runInContext('_excelUndoStack.at(-1).type', ctx)).toBe('paste-batch');
     });
+
+    test('single-column elevation paste snapshots only the touched property', () => {
+        ctx.wells = Array.from({ length: 1_037 }, (_, i) => ({
+            id: 'elevation-' + i,
+            name: 'S' + i,
+            rzednaWlazu: 10,
+            rzednaDna: 5,
+            config: [{ productId: 'ring', name: 'Large product metadata '.repeat(20) }]
+        }));
+        ctx._excelBuildWellIndex();
+
+        const entry = ctx._excelSaveUndoSnapshot({
+            pasteWellIndexes: ctx.wells.map((_: any, i: number) => i),
+            pasteProperty: 'rzednaWlazu'
+        });
+
+        expect(entry.type).toBe('paste-batch');
+        expect(entry.wells).toHaveLength(0);
+        expect(entry.properties).toHaveLength(1_037);
+        expect(entry.properties[0]).toMatchObject({ property: 'rzednaWlazu', before: 10 });
+
+        ctx.wells.forEach((well: any) => {
+            well.rzednaWlazu = 5;
+        });
+        ctx._excelUndo();
+        expect(ctx.wells[0].rzednaWlazu).toBe(10);
+        ctx._excelRedo();
+        expect(ctx.wells[0].rzednaWlazu).toBe(5);
+    });
 });

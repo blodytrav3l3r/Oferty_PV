@@ -473,9 +473,18 @@ function _excelHandlePaste(e) {
     }
     const _undoWellIndexes =
         _undoStartWIdx != null ? _excelGetPasteUndoWellIndexes(text, _undoStartWIdx) : [];
+    const _activePasteField = document.activeElement?.getAttribute?.('data-field');
+    const _compactPasteProperty =
+        !text.includes('\t') &&
+        (_activePasteField === 'rzednaWlazu' || _activePasteField === 'rzednaDna')
+            ? _activePasteField
+            : null;
     const _pasteUndoEntry =
         _undoWellIndexes.length > 0
-            ? _excelSaveUndoSnapshot({ pasteWellIndexes: _undoWellIndexes })
+            ? _excelSaveUndoSnapshot({
+                  pasteWellIndexes: _undoWellIndexes,
+                  pasteProperty: _compactPasteProperty
+              })
             : _excelSaveUndoSnapshot();
     if (!_pasteUndoEntry) {
         _abortPasteWithoutUndo();
