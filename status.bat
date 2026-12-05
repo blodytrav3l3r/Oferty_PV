@@ -1,5 +1,5 @@
 @echo off
-REM  Wersja: 1.68.3
+REM  Wersja: 1.68.4
 REM Rola: Pokazuje wersje, commity i lokalne zmiany przed uruchomieniem S.O.K.
 REM Uzycie: status.bat
 REM Uruchamia: scripts/commit-info.mjs; nie uruchamia aplikacji.

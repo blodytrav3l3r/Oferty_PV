@@ -1,6 +1,6 @@
 # Dokumentacja S.O.K.
 
-**Wersja:** 1.68.3
+**Wersja:** 1.68.4
 
 **Przegląd aktualnej dokumentacji:** 2026-12-04 · **Kod funkcjonalny:** `afc4a83f` · **Zakres:** model pozycji zamówień i `ID_PZK`, relacyjne podpozycje studni, referencje zleceń produkcyjnych, API, transfer JSON/XLSX, alokator/backup oraz świeże wyniki CI. Nie jest to potwierdzenie migracji danych produkcyjnych ani wdrożenia na serwerze; zakres i nierozstrzygnięte wyniki opisuje [`documentation-audit.md`](documentation-audit.md).
 

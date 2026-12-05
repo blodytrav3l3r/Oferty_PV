@@ -4,6 +4,18 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.68.4](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.3...v1.68.4) (2026-12-05)
+
+### Bug Fixes
+
+- **studnie:** kopiuj duże zakresy excela ([1a0f81b](https://github.com/blodytrav3l3r/Oferty_PV/commit/1a0f81bae962c868f28d7628e6f86938bf98a304))
+- **studnie:** napraw duże wklejanie ([0ef4609](https://github.com/blodytrav3l3r/Oferty_PV/commit/0ef460976d3c10d0c851def1a0ead80ecba6d15a))
+- **studnie:** napraw wklejanie dużych zakresów ([a81e6f6](https://github.com/blodytrav3l3r/Oferty_PV/commit/a81e6f66e5c5618d6ffae3acb92751a68ab89a1e))
+- **studnie:** ogranicz undo wklejanych rzędnych ([1487386](https://github.com/blodytrav3l3r/Oferty_PV/commit/1487386a164b7357e5bf19067eb04dfb054b6284))
+- **studnie:** wklejanie dużych zakresów ([e1b4eae](https://github.com/blodytrav3l3r/Oferty_PV/commit/e1b4eaeb479ada1b5f9e0425b78c59a32107806a))
+- **studnie:** zachowaj granicę undo dużego wklejania ([a44c1d3](https://github.com/blodytrav3l3r/Oferty_PV/commit/a44c1d348a9720d228fcd2c282c5644aad622e6c))
+- **ui:** popraw okno potwierdzenia i nazwę firmy ([dbd8bb3](https://github.com/blodytrav3l3r/Oferty_PV/commit/dbd8bb332ddcd1acd669f80237e685e89b36cceb))
+
 ### [1.68.3](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.2...v1.68.3) (2026-12-04)
 
 ### [1.68.2](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.1...v1.68.2) (2026-12-04)
