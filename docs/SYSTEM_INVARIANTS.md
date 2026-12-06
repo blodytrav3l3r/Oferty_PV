@@ -65,6 +65,10 @@
 
 - **Invariant:** backup PostgreSQL jest archiwum `pg_dump` w formacie
   custom z SHA-256; restore wymaga jawnego celu i walidacji archiwum.
+  Zwykłe odtworzenie bazy aplikacji nie odtwarza ani nie cofa osobnej lokalnej
+  bazy alokatora `ID_PZK`. Odtworzenie całego klastra wymaga najnowszej
+  wiarygodnej kopii alokatora; przy jej braku zapisy nowych pozycji pozostają
+  zablokowane.
 - **Owner:** backend (scripts/backup.ts, restore-db.js).
 - **Enforcement:** narzędzia `pg_dump`/`pg_restore` i checksum są
   zaimplementowane; lokalny smoke round-trip przeszedł. Restore drill na
@@ -206,3 +210,20 @@
   `tests/studnie/orderSelectionExcludesEmptyWells.test.ts`,
   `tests/studnie/emptyWellSummary.test.ts`,
   `tests/offers/studnieCrud.test.ts`.
+
+## I-016 — Numery ID_PZK nie są ponownie używane
+
+- **Invariant:** nowe pozycje zamówień dostają `ID_PZK` wyłącznie z lokalnej
+  sekwencji PostgreSQL `NO CYCLE`; numery zużyte przez rollback lub usunięcie
+  pozycji pozostają zużyte. Import i klient nie mogą podać źródłowego numeru.
+- **Owner:** backend (`src/services/idPzkAllocator.ts`,
+  `src/services/orderPositionIds.ts`) + operacje PostgreSQL.
+- **Enforcement:** batchowy `SECURITY DEFINER` przydziela unikalne numery w
+  jednym wywołaniu SQL i odrzuca zbyt duże zakresy; bootstrap/restore
+  fail-closed, jeśli alokator jest
+  poniżej stanu sekwencji lub istniejących pozycji głównej bazy.
+- **Tests:** `tests/orders/idPzkAllocator.postgres.test.ts`, testy restore i
+  kontraktu zapisu zamówień.
+- **Recovery limit:** pełna utrata albo cofnięcie wszystkich lokalnych kopii
+  alokatora nie pozwala odzyskać ID z usuniętych pozycji i wycofanych
+  transakcji; nie wolno w takiej sytuacji inicjalizować z samego `MAX(ID_PZK)`.

@@ -244,7 +244,6 @@ function Initialize-LocalEnvironment {
             'SOK_MIGRATOR_PASSWORD', 'SOK_APP_PASSWORD', 'SOK_BACKUP_PASSWORD',
             'MIGRATION_DATABASE_URL', 'DATABASE_URL', 'BACKUP_DATABASE_URL',
             'ID_PZK_ALLOCATOR_DATABASE_URL', 'ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL',
-            'ID_PZK_HIGH_WATER_S3_BUCKET', 'ID_PZK_HIGH_WATER_S3_REGION',
             'TRUST_PROXY', 'COOKIE_SECURE'
         )
         $invalid = @($required | Where-Object {
@@ -594,12 +593,6 @@ try {
         Initialize-LocalEnvironment
     } else {
         Initialize-LocalEnvironment -FreshPostgresDatabase
-    }
-    foreach ($name in @('ID_PZK_HIGH_WATER_S3_BUCKET', 'ID_PZK_HIGH_WATER_S3_REGION')) {
-        $value = Get-EnvValue -Content ([System.IO.File]::ReadAllText((Join-Path $script:Root '.env'))) -Name $name
-        if ([string]::IsNullOrWhiteSpace($value) -or $value -match 'CHANGE_ME|REPLACE_WITH') {
-            throw ".env has an unset ID_PZK S3 setting: $name. Configure a durable S3-compatible service before setup."
-        }
     }
     Invoke-Compose -Arguments @('config', '--quiet')
 

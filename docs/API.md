@@ -383,8 +383,8 @@ pozycji.
 
 `ID_PZK` jest wspólne dla rur i studni, unikalne w całej tabeli pozycji i
 ograniczone do `Number.MAX_SAFE_INTEGER` dla bezpiecznej serializacji JSON.
-Nowe numery wymagają osobnej bazy alokatora oraz zewnętrznego high-water; ich
-brak blokuje zapis nowych pozycji i może zwrócić `503`.
+Nowe numery są przydzielane batchowo z osobnej lokalnej bazy PostgreSQL.
+Niedostępność alokatora blokuje zapis nowych pozycji i może zwrócić `503`.
 
 ## Zlecenia produkcyjne (`/api/orders-studnie/production`)
 

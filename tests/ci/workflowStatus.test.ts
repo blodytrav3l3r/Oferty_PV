@@ -190,11 +190,11 @@ describe('PostgreSQL test toolchain', () => {
         expect(POSTGRES_DOCKER).toMatch(/initialize-id-pzk/);
         expect(POSTGRES_DOCKER).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=/);
         expect(POSTGRES_DOCKER).toMatch(/-e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL=/);
-        expect(POSTGRES_DOCKER).toMatch(/ID_PZK_HIGH_WATER_S3_BUCKET/);
-        expect(POSTGRES_DOCKER).toMatch(/ci-id-pzk-s3-server\.cjs/);
+        expect(POSTGRES_DOCKER).not.toMatch(/ID_PZK_HIGH_WATER_S3_BUCKET/);
+        expect(POSTGRES_DOCKER).not.toMatch(/ci-id-pzk-s3-server\.cjs/);
         const appStart = POSTGRES_DOCKER.slice(POSTGRES_DOCKER.indexOf('Start application'));
         expect(appStart).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=/);
-        expect(appStart).toMatch(/ID_PZK_HIGH_WATER_S3_BUCKET/);
+        expect(appStart).not.toMatch(/ID_PZK_HIGH_WATER_S3_BUCKET/);
     });
 
     it('main CI bootstrap provides and initializes the isolated ID_PZK allocator', () => {
@@ -205,8 +205,8 @@ describe('PostgreSQL test toolchain', () => {
         expect(dockerBuild).toMatch(/initialize-id-pzk/);
         expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=/);
         expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL=/);
-        expect(dockerBuild).toMatch(/ID_PZK_HIGH_WATER_S3_BUCKET/);
-        expect(dockerBuild).toMatch(/ci-id-pzk-s3-server\.cjs/);
+        expect(dockerBuild).not.toMatch(/ID_PZK_HIGH_WATER_S3_BUCKET/);
+        expect(dockerBuild).not.toMatch(/ci-id-pzk-s3-server\.cjs/);
         expect(dockerBuild).toMatch(/-e ID_PZK_ALLOCATOR_DATABASE_URL=[^\n]*sok_id_allocator/);
     });
 

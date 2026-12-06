@@ -116,13 +116,12 @@ Wymagania bezpieczeństwa i kontrakty komend są w [`DEPLOYMENT.md`](DEPLOYMENT.
 
 Pozycje rur i studni mają wspólny rekord w `order_positions`; szczegóły typu
 zamówienia i podpozycje konfiguracji studni są relacyjne. Numer przydziela
-osobna baza alokatora PostgreSQL, a niezależny zewnętrzny high-water chroni go
-przed ponownym użyciem po odtworzeniu starszej kopii. Backup głównej bazy nie
-obejmuje alokatora ani zewnętrznego rejestru. Ich konfiguracja, osobna retencja,
-restore drill i warunki produkcyjnego GO są opisane w
-[`cutover/order-position-ids.md`](cutover/order-position-ids.md). Nie uruchamiaj
-produkcji, jeśli alokator lub high-water jest niedostępny albo nie można
-potwierdzić jego najwyższego wydanego numeru.
+osobna lokalna baza alokatora PostgreSQL, a batch nowych identyfikatorów jest
+rezerwowany jednym wywołaniem SQL. Backup/restore samej głównej bazy nie
+obejmuje i nie cofa alokatora. Odtworzenie całego klastra wymaga zachowania
+najnowszego stanu alokatora; przy braku pewnego stanu zapisy nowych pozycji
+muszą pozostać zablokowane. Ograniczenia i procedura są opisane w
+[`cutover/order-position-ids.md`](cutover/order-position-ids.md).
 
 ## 5. Dane i historia migracji
 

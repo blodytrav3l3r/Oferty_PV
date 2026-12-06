@@ -1,6 +1,6 @@
 import { Prisma } from '../prismaClient';
 import crypto from 'crypto';
-import { allocateOrderPositionId } from './idPzkAllocator';
+import { allocateOrderPositionIds } from './idPzkAllocator';
 import {
     attachStudniePositionSubitems,
     loadStudnieSubitems,
@@ -103,10 +103,12 @@ export async function syncOrderPositionIds(
         existing.filter((row) => row.sourceKey !== null).map((row) => [row.sourceKey!, row])
     );
     const seen = new Set<string>();
-    const retained = new Set<bigint>();
-    const saved: Record<string, unknown>[] = [];
-
-    for (const [ordinal, raw] of args.positions.entries()) {
+    const prepared: Array<{
+        position: Record<string, unknown>;
+        sourceKey: string;
+        matching: (typeof existing)[number] | undefined;
+    }> = [];
+    for (const raw of args.positions) {
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
             throw new OrderPositionIdentityError('Pozycja zamówienia ma nieprawidłową strukturę');
         }
@@ -123,8 +125,15 @@ export async function syncOrderPositionIds(
             throw new OrderPositionIdentityError('Powielony klucz pozycji zamówienia');
         }
         seen.add(sourceKey);
+        prepared.push({ position, sourceKey, matching: existingByKey.get(sourceKey) });
+    }
 
-        const matching = existingByKey.get(sourceKey);
+    const newCount = prepared.filter(({ matching }) => !matching).length;
+    const newIds = newCount > 0 ? await allocateOrderPositionIds(newCount) : [];
+    let nextNewId = 0;
+    const retained = new Set<bigint>();
+    const saved: Record<string, unknown>[] = [];
+    for (const [ordinal, { position, sourceKey, matching }] of prepared.entries()) {
         let idPzk: bigint;
         if (matching) {
             idPzk = matching.idPzk;
@@ -133,7 +142,7 @@ export async function syncOrderPositionIds(
                 data: { ordinal }
             });
         } else {
-            idPzk = await allocateOrderPositionId();
+            idPzk = newIds[nextNewId++];
             await tx.order_positions.create({
                 data: {
                     idPzk,

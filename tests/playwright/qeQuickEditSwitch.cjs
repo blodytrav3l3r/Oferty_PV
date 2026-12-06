@@ -23,7 +23,7 @@
 const { execFileSync, spawn } = require('child_process');
 const { join, resolve } = require('path');
 const { createIsolatedPostgresSchema } = require('./isolatedPostgres.cjs');
-const { startIdPzkHighWaterFixture } = require('./idPzkHighWaterFixture.cjs');
+const { startIdPzkAllocatorFixture } = require('./idPzkAllocatorFixture.cjs');
 
 const ROOT = resolve(__dirname, '..', '..');
 const SPAWN = process.argv.includes('--spawn');
@@ -62,7 +62,7 @@ const ORDER_ID = 'e2e-qe-switch-1';
 
 async function startServer() {
     const dbUrl = (await createIsolatedPostgresSchema('qe_switch')).databaseUrl;
-    const idPzkFixture = await startIdPzkHighWaterFixture(dbUrl);
+    const idPzkFixture = await startIdPzkAllocatorFixture(dbUrl);
     let server;
     try {
         const { existsSync, symlinkSync } = require('fs');

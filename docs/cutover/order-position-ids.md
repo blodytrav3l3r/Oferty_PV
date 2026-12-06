@@ -1,12 +1,30 @@
 # Backfill ID_PZK pozycji zamówień
 
+> **Aktualizacja 2026-12-06:** bieżący runtime jest całkowicie lokalny i
+> rezerwuje zakres ID jednym wywołaniem funkcji PostgreSQL. Sekcje opisujące
+> S3/CAS niżej są historią poprzedniego projektu, nie wymaganiem konfiguracji.
+> Świeża instalacja tworzy osobną bazę alokatora przez
+> `npm run id-pzk-allocator:initialize`. Zwykły restore głównej bazy pozostawia
+> alokator bez zmian. Przy odtworzeniu całego klastra przywracaj najnowszą
+> kopię alokatora i uruchom `npm run id-pzk-allocator:verify` przed startem
+> aplikacji. Jeśli jego stan jest cofnięty lub nieznany, zablokuj zapisy;
+> `MAX(ID_PZK)` nie uwzględnia numerów po usunięciu ani rollbacku.
+
+**Granica rozwiązania lokalnego:** jeśli wszystkie aktualne kopie alokatora
+zostaną utracone albo cofnięte razem z klastrem, system nie ma niezależnego
+źródła dla numerów zużytych przez usunięte rekordy i wycofane transakcje. Tego
+nie da się odtworzyć bez kopii zachowanej poza cofanym stanem; aplikacja nie
+może wtedy bezpiecznie kontynuować nadawania ID.
+
 ## Zakres bieżącej przebudowy testowej
 
 Właściciel potwierdził, że wszystkie dostępne bazy S.O.K. są testowe i że jedynymi danymi wymagającymi trwałego zachowania są kompletne cenniki. Pozostałe rekordy mogą zostać pominięte w czystej bazie docelowej. Brak pełnego historycznego dumpa lub historycznego high-water nie blokuje implementacji ani testów na tej bazie.
 
 Kopie cenników z dwóch lokalnych PostgreSQL 18.7 należy zachować i odtwarzać oddzielnie: mają różne identyfikatory wersji i niezerowe zbiory rekordów. Zanim zostaną połączone w jednej bazie, należy potwierdzić brak kolizji kluczy, zgodność zależności i wyników kalkulacji. Udany restore drill każdej kopii jest warunkiem usunięcia lub przebudowy źródłowych baz testowych.
 
-Powyższe nie stanowi zgody na operacje produkcyjne. Produkcyjny cutover pozostaje osobną bramką i wymaga sprawdzenia restore-resistant high-water oraz rollbacku nowych zapisów.
+Powyższe nie stanowi zgody na operacje produkcyjne. Cutover pozostaje osobną
+bramką i wymaga potwierdzenia najnowszej kopii lokalnego alokatora oraz
+przećwiczenia restore i rollbacku nowych zapisów.
 
 Skrypt `backfill:order-position-ids` uzupełnia wspólną tożsamość dla istniejących pozycji rur i studni. Odczytuje `items[]`/`wells[]`, zachowuje wszystkie pozostałe pola dokumentu i przypisuje identyfikatory przez sekwencję PostgreSQL. Importowane wartości `ID_PZK` są zastępowane lokalnymi. Skrypt odmawia pracy, jeśli `DATABASE_URL` nie wskazuje lokalnej bazy `_test`/`_test_db`.
 
@@ -21,23 +39,16 @@ Skrypt `backfill:order-position-ids` uzupełnia wspólną tożsamość dla istni
 
 ## Warunki GO/NO-GO przed produkcją
 
-- **NO-GO dla produkcyjnego cutoveru:** kod trwałego high-water zewnętrznego rejestru CAS jest zaimplementowany, ale nie został skonfigurowany ani zweryfikowany z docelowym dostawcą; wymagane są provider conformance i restore drill.
+- **NO-GO dla produkcyjnego cutoveru:** nie potwierdzono najnowszej kopii lokalnego alokatora i restore drill na celu.
 - **NO-GO dla produkcyjnego cutoveru:** nie wykonano rollback drill, który odtwarza zapisy powstałe po przełączeniu aplikacji.
 - Brak pełnej kopii historycznych rekordów nie blokuje czystej przebudowy testowej. Implementacja nadal musi odwzorować obsługiwane pola i zachowanie na podstawie aktualnego kodu, kontraktów API, walidatorów, testów i dostępnych artefaktów; danych testowych przeznaczonych do wyczyszczenia nie backfillujemy.
 
-### Trwały high-water dla `ID_PZK`
+### Historia: zewnętrzny high-water S3 (wycofany)
 
-Sekwencja PostgreSQL nie cofa `nextval()` przy rollbacku transakcji, więc rollback i usunięcie pozycji nie powodują ponownego użycia numeru. Odtworzenie starszego dumpa może jednak przywrócić starszy stan sekwencji; `MAX(ID_PZK)` z istniejących wierszy nie uwzględnia numerów zużytych przez rollbacki ani usunięte rekordy.
-
-Runtime korzysta z sekwencji PostgreSQL `order_positions_ID_PZK_seq` w osobnej bazie wskazanej przez `ID_PZK_ALLOCATOR_DATABASE_URL`. Rola runtime nie ma bezpośredniego prawa do sekwencji; może wywołać wyłącznie funkcję `SECURITY DEFINER`, która podnosi lokalną sekwencję co najmniej do zewnętrznego high-water. Aplikacja zwraca numer dopiero po warunkowym zapisie nowego high-water do obiektu S3-compatible. Brak rejestru, błąd zapisu lub konflikt, którego nie uda się rozstrzygnąć, blokuje nową pozycję; nie ma fallbacku.
-
-Przy pierwszym provisioningu świeżego środowiska administrator ustawia `ID_PZK_HIGH_WATER_S3_*` i jawnie uruchamia `npm run id-pzk-allocator:initialize` z głównym `DATABASE_URL`, runtime URL-em alokatora oraz osobnym `ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL`. Skrypt tworzy bazę/sekwencję tylko dla nowego alokatora, a następnie tworzy obiekt high-water tylko przez `If-None-Match: *`; istniejący obiekt nigdy nie jest nadpisywany. Wartość początkowa uwzględnia legacy sekwencję i maksimum istniejących `order_positions.ID_PZK`. Zwykły bootstrap i restore nie inicjalizują ani nie cofają obiektu; przywracanie wymaga zatrzymania writerów i sprawdzenia high-water przed startem.
-
-S3-compatible rejestr jest poza domeną backupów PostgreSQL, więc nie cofa się razem z odtworzeniem klastra. Gwarancja obowiązuje tylko dla wybranego dostawcy, który rzeczywiście zapewnia trwały zapis i atomowe `If-Match`/`If-None-Match`; ogólna etykieta S3-compatible nie potwierdza zgodności. Uprawnienia aplikacji ogranicz do odczytu i warunkowego zapisu jednego klucza, bez `DeleteObject`; skonfiguruj wersjonowanie/retencję i ochronę przed usunięciem po stronie dostawcy. Jeśli obiekt zaginie albo dostawca przywróci starszą wersję, wstrzymaj zapisy, odtwórz najwyższą wartość z wiarygodnego źródła, a potem wykonaj kontrolę i restore drill. Nie uruchamiaj ponownie inicjalizatora.
-
-Generator musi przerwać alokację po `Number.MAX_SAFE_INTEGER`; nie wolno zawijać, resetować ani konwertować większego `BIGINT` na niebezpieczną liczbę JavaScript. Osobna baza alokatora, zewnętrzny rejestr CAS, polityka instalatora i testy aplikacyjne są zaimplementowane. Nie wykonano migracji ani restore drillu produkcyjnej bazy.
-
-Implementacja CAS i testowy S3-compatible endpoint są w repozytorium; testowy endpoint nie dowodzi zgodności produkcyjnego dostawcy. Produkcyjny GO pozostaje **NO-GO** do czasu wskazania konkretnej usługi, bucketu/endpointu, IAM/credentials, polityki nieusuwalności obiektu i wykonania testu zgodności oraz restore drill na celu.
+Ta archiwalna wersja używała S3/CAS i wymagała konfiguracji zewnętrznego
+dostawcy. Została zastąpiona lokalnym alokatorem opisywanym na początku pliku;
+historyczne checkpointy poniżej pozostają wyłącznie śladem wcześniejszych
+prac i nie są instrukcją wdrożenia.
 
 ## Mierzalne kryteria GO dla modułów
 
@@ -123,7 +134,7 @@ Ten checkpoint potwierdza odtwarzalność kopii cenników, ale nie oznacza jeszc
 - Bezpieczeństwo rollbacku: automatyczne odtwarzanie starego dumpa było ryzykowne; rollback jest teraz fail-closed do czasu implementacji odwróconej projekcji oraz zaliczenia drillu. Baza nie jest cofana automatycznie.
 - Weryfikacja: 12 testów ID_PZK (backend i frontend: batch rur/studni, PATCH, single PUT, projekcja legacy i ponowny zapis), 4 testy zgodności GET oraz 13 testów share-runtime przechodzą razem (29/29). Backend/frontend typecheck, lint zmienionych plików, Prettier, `git diff --check` i `version:check` przechodzą. Lokalny `sok_test` zastosował 16 migracji w izolowanych schematach. Nie wykonano migracji/backfillu ani zapisu do produkcyjnej bazy.
 - CI/CD dla `3e09d81428ccb3bd33e15ac37b1af599818dda93` zakończył się statusem `success`; wszystkie joby blokujące, w tym pełny Jest, przeszły, CodeQL też przeszedł, a produkcyjny deploy został pominięty. Raportowy `E2E — extended regressions` zakończył się błędem w `draftLoopProof`: po F5 szkic nie zawiera części pustych pól formularza (`clientAddress`, `clientEmail` itd.), które zwraca bieżący formularz. Pierwsza różnica jest w `fields`, przed porównaniem `wells`; wymaga osobnego sprawdzenia draft recovery i nie wskazuje na błąd ID_PZK.
-- Pozostaje NO-GO: potwierdzenie dostawcy i restore drill trwałego high-water w docelowym środowisku, odwrócona projekcja i rollback drill oraz pełne kryteria parytetu/cutoveru. Ryzyka precyzji XLSX i autoryzacji źródłowego zamówienia opisano i zweryfikowano w uzupełnieniu poniżej.
+- Pozostaje NO-GO: restore drill lokalnego alokatora w docelowym środowisku, odwrócona projekcja i rollback drill oraz pełne kryteria parytetu/cutoveru. Ryzyka precyzji XLSX i autoryzacji źródłowego zamówienia opisano i zweryfikowano w uzupełnieniu poniżej.
 
 ### Uzupełnienie audytu ID_PZK — 2026-12-04
 
@@ -134,7 +145,7 @@ Ten checkpoint potwierdza odtwarzalność kopii cenników, ale nie oznacza jeszc
 - Zmiany wykonano bezpośrednio na lokalnym `main` w `I:\GitHub\Oferty_PV`; istniejące `docs/AUDIT.md` i `deliverables/` pozostają nietknięte. Baza użyta w testach to izolowane schematy `sok_test`; nie uruchamiano migracji/backfillu na produkcji.
 - Weryfikacja deployu: repozytoryjne i środowiskowe listy GitHub Actions Variables są puste, właściciel repozytorium jest kontem użytkownika, a workflow uruchamia produkcyjny deploy wyłącznie dla `vars.RENDER_DEPLOY_ENABLED == 'true'`; push etapu nie uruchomił produkcyjnego deployu.
 
-#### Checkpoint trwałego high-water S3 (2026-12-04)
+#### Archiwalny checkpoint S3 (2026-12-04; wycofany 2026-12-06)
 
 - Runtime używa CAS przez S3-compatible object store i PostgreSQL SECURITY DEFINER; rola runtime nie ma bezpośredniego USAGE do sekwencji. Jednorazowy initializer bierze maksimum legacy sekwencji i istniejących ID, zapisuje obiekt przez If-None-Match: * i odrzuca jego nadpisanie. Niepełna para kluczy S3 jest błędem konfiguracji, a utrata odpowiedzi po przyjętym PUT pozostawia high-water podniesiony.
 - Weryfikacja etapu: 5 zestawów, 48 testów PASS (idPzkAllocator.postgres, idPzkHighWaterS3, orderOfferLinkAccess, backfillOrderPositionIds, workflowStatus); obejmuje dwa równoległe procesy alokatora, 48 równoczesnych żądań, zakaz bezpośredniego nextval, MAX_SAFE_INTEGER, stale sequence recovery, jednorazową inicjalizację, CAS oraz utraconą odpowiedź. typecheck, lint zmienionych plików, Prettier, licencje, testy instalatora i version:check PASS.

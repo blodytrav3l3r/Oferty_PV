@@ -24,7 +24,7 @@
 const { execFileSync, spawn } = require('child_process');
 const { join, resolve } = require('path');
 const { createIsolatedPostgresSchema } = require('./isolatedPostgres.cjs');
-const { startIdPzkHighWaterFixture } = require('./idPzkHighWaterFixture.cjs');
+const { startIdPzkAllocatorFixture } = require('./idPzkAllocatorFixture.cjs');
 
 const ROOT = resolve(__dirname, '..', '..');
 const SPAWN = process.argv.includes('--spawn');
@@ -71,7 +71,7 @@ async function startServer() {
     const { existsSync, symlinkSync } = require('fs');
     const { delimiter } = require('path');
     const { databaseUrl: dbUrl } = await createIsolatedPostgresSchema('draft_loop');
-    const idPzkFixture = await startIdPzkHighWaterFixture(dbUrl);
+    const idPzkFixture = await startIdPzkAllocatorFixture(dbUrl);
     let server;
     try {
         const distGen = join(ROOT, 'dist', 'generated');

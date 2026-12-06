@@ -66,19 +66,12 @@ if ! run_database_command env DATABASE_URL="$MIGRATION_DATABASE_URL" npx prisma 
     exit 1
 fi
 
-echo '[INFO] Checking the independent ID_PZK allocator high-water.'
+echo '[INFO] Checking the local ID_PZK allocator sequence.'
 allocator_mode=''
 if [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then allocator_mode='--initialize'; fi
 if ! run_database_command env DATABASE_URL="$MIGRATION_DATABASE_URL" node scripts/bootstrap-id-pzk-allocator.mjs $allocator_mode; then
     echo '[ERROR] ID_PZK allocator is unavailable or behind the restored database.' >&2
     exit 1
-fi
-
-if [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then
-    if ! run_database_command env DATABASE_URL="$MIGRATION_DATABASE_URL" node scripts/initialize-id-pzk-highwater.mjs; then
-        echo '[ERROR] Durable ID_PZK high-water initialization failed.' >&2
-        exit 1
-    fi
 fi
 
 if [ "$BOOTSTRAP_MODE" = 'migrate-only' ] || [ "$BOOTSTRAP_MODE" = 'initialize-id-pzk' ]; then

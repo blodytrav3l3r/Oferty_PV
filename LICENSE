@@ -2,6 +2,8 @@
 
 Copyright (c) 2026 Łukasz Kobyłka. Wszelkie prawa zastrzeżone / All rights reserved.
 
+Właściciel praw / Rights Holder: Łukasz Kobyłka. Uprawnieni dystrybutorzy mogą udzielać licencji w jego imieniu.
+
 ---
 
 ## PL — Licencja (polska wersja)
@@ -12,18 +14,20 @@ Niniejsze oprogramowanie (zwane dalej "Oprogramowaniem") jest udostępniane na p
 
 ## 2. Dozwolony użytek
 
-Bez zgody Autora wolno:
+Na podstawie niniejszej licencji wolno:
 - Przeglądać, analizować i studiować kod źródłowy
-- Instalować i uruchamiać Oprogramowanie na własne potrzeby (użytek własny, niekomercyjny)
+- Instalować i uruchamiać Oprogramowanie na własne potrzeby, w tym w działalności gospodarczej, po uzyskaniu ważnej licencji komercyjnej od Uprawnionego
 - Tworzyć kopie zapasowe Oprogramowania
 
-## 3. Ograniczenia — wymagana zgoda Autora
+Uprawniony zachowuje prawo do używania, modyfikowania, oferowania, sprzedaży i licencjonowania Oprogramowania. Uprawnieni dystrybutorzy mogą udostępniać kopie i udzielać licencji klientom w imieniu Uprawnionego. Klient może korzystać z Oprogramowania komercyjnie w zakresie określonym w zakupionej licencji. Dalsza sprzedaż, sublicencjonowanie lub publiczna redystrybucja przez klienta wymagają odrębnej pisemnej zgody Uprawnionego.
 
-**Zabronione jest bez wyraźnej pisemnej zgody Autora:**
+## 3. Ograniczenia — wymagana zgoda Uprawnionego
+
+**Zabronione jest bez wyraźnej pisemnej zgody Uprawnionego:**
 
 - Wykorzystywanie Oprogramowania do celów komercyjnych, w tym:
   - Sprzedaż, dzierżawa, wypożyczanie lub udostępnianie odpłatne
-  - Używanie w działalności gospodarczej, firmie, instytucji
+  - Używanie w działalności gospodarczej bez ważnej licencji komercyjnej
   - Świadczenie usług z użyciem Oprogramowania na rzecz osób trzecich
 - Modyfikowanie, tworzenie dzieł pochodnych i ich dystrybucja
 - Publiczne udostępnianie kopii Oprogramowania (w tym w repozytoriach publicznych)
@@ -31,7 +35,7 @@ Bez zgody Autora wolno:
 
 ## 4. Kontakt w sprawie licencji komercyjnych
 
-Aby uzyskać licencję komercyjną, skontaktuj się:
+Licencję komercyjną klient uzyskuje od Uprawnionego na podstawie osobnej umowy lub potwierdzenia zakupu. Kontakt:
 
 Email: blodytrav3l3r@gmail.com
 
@@ -49,18 +53,20 @@ This software (the "Software") is made available under the following terms. Usin
 
 ## 2. Permitted use
 
-Without the Author's consent, you may:
+Under this license, you may:
 - View, analyze, and study the source code
-- Install and run the Software for your own personal, non-commercial use
+- Install and run the Software for your own purposes, including business use, under a valid commercial license from the Rights Holder
 - Create backup copies of the Software
 
-## 3. Restrictions — Author's consent required
+The Rights Holder retains the right to use, modify, offer, sell, and license the Software. Authorized distributors may provide copies and grant customer licenses on behalf of the Rights Holder. A customer may use the Software commercially within the scope of the purchased license. Further sale, sublicensing, or public redistribution by a customer requires separate written permission from the Rights Holder.
 
-**The following is strictly prohibited without the Author's express written consent:**
+## 3. Restrictions — Rights Holder's consent required
+
+**The following is strictly prohibited without the Rights Holder's express written consent:**
 
 - Using the Software for commercial purposes, including:
   - Selling, leasing, renting, or paid distribution
-  - Use in a business, company, or institution
+  - Use in a business without a valid commercial license
   - Providing services using the Software to third parties
 - Modifying, creating derivative works, or distributing them
 - Publicly distributing copies of the Software (including in public repositories)
@@ -68,7 +74,7 @@ Without the Author's consent, you may:
 
 ## 4. Commercial licensing inquiries
 
-To obtain a commercial license, contact:
+Customers obtain a commercial license from the Rights Holder under a separate agreement or proof of purchase. Contact:
 
 Email: blodytrav3l3r@gmail.com
 

@@ -128,36 +128,34 @@ async function main() {
                 );
             }
             await allocatorClient.query(
-                `CREATE OR REPLACE FUNCTION "${runtime.schema}".allocate_order_position_id(p_high_water BIGINT)
-                 RETURNS BIGINT
+                `CREATE OR REPLACE FUNCTION "${runtime.schema}".allocate_order_position_ids(p_count INTEGER)
+                 RETURNS SETOF BIGINT
                  LANGUAGE plpgsql
                  SECURITY DEFINER
                  SET search_path = pg_catalog, "${runtime.schema}"
                  AS $function$
                  DECLARE
-                    sequence_value BIGINT;
-                    sequence_called BOOLEAN;
                  BEGIN
-                    IF p_high_water < 0 OR p_high_water > ${MAX_ID} THEN
-                        RAISE EXCEPTION 'Invalid ID_PZK high-water';
+                    IF p_count < 1 OR p_count > 100000 THEN
+                        RAISE EXCEPTION 'Invalid ID_PZK reservation size';
                     END IF;
-                    SELECT last_value, is_called INTO sequence_value, sequence_called
-                    FROM "${runtime.schema}"."${SEQUENCE}";
-                    IF (CASE WHEN sequence_called THEN sequence_value ELSE sequence_value - 1 END) < p_high_water THEN
-                        PERFORM setval('"${runtime.schema}"."${SEQUENCE}"'::regclass, p_high_water, true);
-                    END IF;
-                    RETURN nextval('"${runtime.schema}"."${SEQUENCE}"'::regclass);
+                    RETURN QUERY
+                    SELECT nextval('"${runtime.schema}"."${SEQUENCE}"'::regclass)
+                    FROM generate_series(1, p_count);
                  END;
                  $function$`
+            );
+            await allocatorClient.query(
+                `DROP FUNCTION IF EXISTS "${runtime.schema}".allocate_order_position_id(BIGINT)`
             );
             await allocatorClient.query(
                 `REVOKE ALL ON SEQUENCE "${runtime.schema}"."${SEQUENCE}" FROM PUBLIC, "${runtimeRole}"`
             );
             await allocatorClient.query(
-                `REVOKE ALL ON FUNCTION "${runtime.schema}".allocate_order_position_id(BIGINT) FROM PUBLIC`
+                `REVOKE ALL ON FUNCTION "${runtime.schema}".allocate_order_position_ids(INTEGER) FROM PUBLIC`
             );
             await allocatorClient.query(
-                `GRANT EXECUTE ON FUNCTION "${runtime.schema}".allocate_order_position_id(BIGINT) TO "${runtimeRole}"`
+                `GRANT EXECUTE ON FUNCTION "${runtime.schema}".allocate_order_position_ids(INTEGER) TO "${runtimeRole}"`
             );
             const privileges = await allocatorClient.query(
                 `SELECT has_sequence_privilege($1, $2, 'USAGE') AS can_use_sequence,
@@ -165,7 +163,7 @@ async function main() {
                 [
                     runtimeRole,
                     `"${runtime.schema}"."${SEQUENCE}"`,
-                    `${runtime.schema}.allocate_order_position_id(bigint)`
+                    `${runtime.schema}.allocate_order_position_ids(integer)`
                 ]
             );
             if (privileges.rows[0].can_use_sequence || !privileges.rows[0].can_allocate) {

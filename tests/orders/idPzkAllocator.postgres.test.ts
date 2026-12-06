@@ -5,12 +5,10 @@ import path from 'node:path';
 import { Client, Pool } from 'pg';
 import { createRequire } from 'node:module';
 import {
-    allocateOrderPositionId,
+    allocateOrderPositionIds,
     createOrderPositionIdAllocator,
     IdPzkAllocatorError
 } from '../../src/services/idPzkAllocator';
-import { IdPzkHighWaterStore } from '../../src/services/idPzkHighWater';
-import { createS3CompatibleTestServer, S3CompatibleTestServer } from './s3CompatibleTestServer';
 
 const ROOT = path.join(__dirname, '..', '..');
 const CLEANUP_SYMBOL = Symbol.for('sok.jest.registerPrismaCleanup');
@@ -26,14 +24,10 @@ let adminUrl = '';
 let allocatorPoolCleanup;
 let previousCleanupRegistrar;
 let runtimeRole = '';
-let runtimePassword = '';
 let allocatorAdminUrl = '';
-let s3Server: S3CompatibleTestServer;
-let highWaterStore: IdPzkHighWaterStore;
-let secondAllocator;
 let secondPool: Pool;
-const previousEnvironment = new Map<string, string | undefined>();
-previousEnvironment.set('ID_PZK_ALLOCATOR_DATABASE_URL', process.env.ID_PZK_ALLOCATOR_DATABASE_URL);
+let secondAllocator;
+const previousAllocatorUrl = process.env.ID_PZK_ALLOCATOR_DATABASE_URL;
 
 function runBootstrap(args = []) {
     return spawnSync(process.execPath, [BOOTSTRAP, ...args], {
@@ -50,7 +44,7 @@ function runBootstrap(args = []) {
     });
 }
 
-describe('ID_PZK allocator — separate PostgreSQL 18 database', () => {
+describe('ID_PZK allocator — local PostgreSQL database', () => {
     beforeAll(async () => {
         if (process.env.NODE_ENV !== 'test' || !process.env.POSTGRES_TEST_URL) {
             throw new Error('Allocator integration test requires isolated PostgreSQL test URLs');
@@ -62,7 +56,7 @@ describe('ID_PZK allocator — separate PostgreSQL 18 database', () => {
         sourceDatabase = `sok_idpzk_main_${suffix}_test`;
         allocatorDatabase = `sok_idpzk_allocator_${suffix}_test`;
         runtimeRole = `sok_idpzk_app_${suffix}`;
-        runtimePassword = randomUUID().replaceAll('-', '');
+        const runtimePassword = randomUUID().replaceAll('-', '');
         const sourceTargetUrl = new URL(testUrl);
         sourceTargetUrl.pathname = `/${sourceDatabase}`;
         sourceDatabaseUrl = sourceTargetUrl.toString();
@@ -102,7 +96,6 @@ describe('ID_PZK allocator — separate PostgreSQL 18 database', () => {
         globalThis[CLEANUP_SYMBOL] = (cleanup) => {
             allocatorPoolCleanup = cleanup;
         };
-
         const initialized = runBootstrap(['--initialize']);
         if (initialized.status !== 0) {
             throw new Error(
@@ -110,40 +103,14 @@ describe('ID_PZK allocator — separate PostgreSQL 18 database', () => {
             );
         }
         process.env.ID_PZK_ALLOCATOR_DATABASE_URL = allocatorUrl;
-        const s3Environment = {
-            ID_PZK_HIGH_WATER_S3_BUCKET: 'sok-test',
-            ID_PZK_HIGH_WATER_S3_KEY: `id-pzk/${suffix}.json`,
-            ID_PZK_HIGH_WATER_S3_REGION: 'us-east-1',
-            ID_PZK_HIGH_WATER_S3_ENDPOINT: '',
-            ID_PZK_HIGH_WATER_S3_FORCE_PATH_STYLE: 'true',
-            ID_PZK_HIGH_WATER_S3_ACCESS_KEY_ID: 'test',
-            ID_PZK_HIGH_WATER_S3_SECRET_ACCESS_KEY: 'test-secret'
-        };
-        for (const [name, value] of Object.entries(s3Environment)) {
-            previousEnvironment.set(name, process.env[name]);
-            process.env[name] = value;
-        }
-        s3Server = await createS3CompatibleTestServer();
-        process.env.ID_PZK_HIGH_WATER_S3_ENDPOINT = s3Server.endpoint;
-        highWaterStore = new IdPzkHighWaterStore({
-            endpoint: s3Server.endpoint,
-            region: 'us-east-1',
-            bucket: 'sok-test',
-            key: `id-pzk/${suffix}.json`,
-            forcePathStyle: true,
-            credentials: { accessKeyId: 'test', secretAccessKey: 'test-secret' }
-        });
-        await expect(highWaterStore.initialize(1500n)).resolves.toBe(true);
         secondPool = new Pool({ connectionString: allocatorUrl, max: 8 });
-        secondAllocator = createOrderPositionIdAllocator(secondPool, highWaterStore);
+        secondAllocator = createOrderPositionIdAllocator(secondPool);
     }, 60_000);
 
     afterAll(async () => {
         try {
             await allocatorPoolCleanup?.();
             await secondPool?.end();
-            highWaterStore?.close();
-            await s3Server?.close();
             if (!adminUrl) return;
             const admin = new Client({ connectionString: adminUrl });
             await admin.connect();
@@ -164,38 +131,34 @@ describe('ID_PZK allocator — separate PostgreSQL 18 database', () => {
             }
         } finally {
             globalThis[CLEANUP_SYMBOL] = previousCleanupRegistrar;
-            for (const [name, value] of previousEnvironment) {
-                if (value === undefined) delete process.env[name];
-                else process.env[name] = value;
-            }
+            if (previousAllocatorUrl === undefined)
+                delete process.env.ID_PZK_ALLOCATOR_DATABASE_URL;
+            else process.env.ID_PZK_ALLOCATOR_DATABASE_URL = previousAllocatorUrl;
         }
     }, 60_000);
 
-    it('allocates unique concurrent IDs, enforces the safe boundary, and rejects stale high-water', async () => {
+    it('reserves large batches with one call, handles concurrency, enforces range, and detects stale restore', async () => {
         const firstInstanceIds = await Promise.all(
-            Array.from({ length: 24 }, () => allocateOrderPositionId())
+            Array.from({ length: 24 }, () => allocateOrderPositionIds(1))
         );
         const secondInstanceIds = await Promise.all(
-            Array.from({ length: 24 }, () => secondAllocator.allocate())
+            Array.from({ length: 24 }, () => secondAllocator.allocateMany(1))
         );
-
-        const allocated = [...firstInstanceIds, ...secondInstanceIds].map(Number);
-        expect(new Set(allocated).size).toBe(48);
-        expect(allocated.every((id) => Number.isSafeInteger(id) && id > 0)).toBe(true);
+        const bulkIds = await allocateOrderPositionIds(1038);
+        const allocated = [...firstInstanceIds.flat(), ...secondInstanceIds.flat(), ...bulkIds].map(
+            Number
+        );
+        expect(new Set(allocated).size).toBe(1086);
+        expect(bulkIds).toHaveLength(1038);
+        expect(allocated.every((id) => Number.isSafeInteger(id) && id > 1500)).toBe(true);
         await expect(
             secondPool.query(`SELECT nextval('"order_positions_ID_PZK_seq"'::regclass)`)
         ).rejects.toThrow(/permission denied for sequence/);
+        await expect(secondAllocator.allocateMany(100_001)).rejects.toBeInstanceOf(
+            IdPzkAllocatorError
+        );
 
-        const allocator = new Client({ connectionString: allocatorAdminUrl });
         const source = new Client({ connectionString: sourceDatabaseUrl });
-        try {
-            await allocator.connect();
-            await allocator.query(
-                'ALTER SEQUENCE "order_positions_ID_PZK_seq" RESTART WITH 9007199254740991'
-            );
-        } finally {
-            await allocator.end();
-        }
         await source.connect();
         try {
             await source.query(`SELECT setval('"order_positions_ID_PZK_seq"', 1500, true)`);
@@ -210,22 +173,19 @@ describe('ID_PZK allocator — separate PostgreSQL 18 database', () => {
         } finally {
             await source.end();
         }
+
         const staleAllocator = new Client({ connectionString: allocatorAdminUrl });
+        await staleAllocator.connect();
         try {
-            await staleAllocator.connect();
             await staleAllocator.query(
                 'ALTER SEQUENCE "order_positions_ID_PZK_seq" RESTART WITH 1000'
             );
         } finally {
             await staleAllocator.end();
         }
-
         const verification = runBootstrap();
         expect(verification.status).not.toBe(0);
         expect(verification.stderr).toContain('Allocator high-water is below the main database');
-
-        const repairedId = await secondAllocator.allocate();
-        expect(repairedId).toBeGreaterThan(1500n);
 
         const boundaryAdmin = new Client({ connectionString: allocatorAdminUrl });
         await boundaryAdmin.connect();
@@ -236,7 +196,9 @@ describe('ID_PZK allocator — separate PostgreSQL 18 database', () => {
         } finally {
             await boundaryAdmin.end();
         }
-        await expect(allocateOrderPositionId()).resolves.toBe(BigInt(Number.MAX_SAFE_INTEGER));
-        await expect(allocateOrderPositionId()).rejects.toBeInstanceOf(IdPzkAllocatorError);
+        await expect(allocateOrderPositionIds(1)).resolves.toEqual([
+            BigInt(Number.MAX_SAFE_INTEGER)
+        ]);
+        await expect(allocateOrderPositionIds(1)).rejects.toBeInstanceOf(IdPzkAllocatorError);
     }, 60_000);
 });

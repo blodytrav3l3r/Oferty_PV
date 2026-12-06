@@ -190,14 +190,12 @@ sequenceDiagram
     participant API as PUT /api/orders-rury lub /api/orders-studnie
     participant Id as orderPositionIds
     participant Allocator as Osobna baza alokatora PostgreSQL
-    participant HighWater as Zewnętrzny magazyn S3-compatible
     participant DB as PostgreSQL aplikacji
 
     UI->>API: Zamówienie z items[] albo wells[]
     API->>Id: Dopasuj pozycje do istniejącego nagłówka
     Id->>DB: Zachowaj ID_PZK dopasowanych pozycji
-    Id->>Allocator: Zarezerwuj numer dla nowej pozycji
-    Allocator->>HighWater: Zapisz monotoniczny high-water warunkowo
+    Id->>Allocator: Zarezerwuj batch numerów jednym wywołaniem SQL
     Id->>DB: Zapisz wspólną tożsamość i właściwy szczegół
     DB->>DB: Zapisz config[]/przejscia[] studni z ordinalem
     DB-->>API: Scal JSON z relacyjną projekcją pozycji
@@ -207,10 +205,10 @@ sequenceDiagram
 `ID_PZK` jest przydzielany tylko po stronie serwera. Edycja zachowuje numer
 pozycji dopasowanej po `uid`/`well.id`; dodanie nowej pozycji rezerwuje nowy
 numer. `config[]` i `przejscia[]` są podpozycjami studni bez własnych `ID_PZK`.
-Jeśli allocator lub zewnętrzny high-water jest niedostępny, nadanie nowego
-numeru i zapis pozycji kończą się błędem. Rzeczywista konfiguracja S3, pełny
-produkcyjny restore drill i rollback zapisów po cutoverze nie zostały
-potwierdzone tym snapshotem. Źródła: [model danych](../ORDER_DATA_MODEL.md),
+Jeśli lokalny PostgreSQL alokatora jest niedostępny, nadanie nowych numerów
+kończy się błędem. Zwykły restore głównej bazy nie cofa alokatora; przy
+odtwarzaniu całego klastra należy zachować jego najnowszy stan. Źródła:
+[model danych](../ORDER_DATA_MODEL.md),
 [usługa tożsamości](../../src/services/orderPositionIds.ts),
-[alokator i high-water](../../src/services/idPzkAllocator.ts),
+[lokalny alokator](../../src/services/idPzkAllocator.ts),
 [runbook](../cutover/order-position-ids.md).

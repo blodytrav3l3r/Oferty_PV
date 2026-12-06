@@ -98,8 +98,7 @@ assert.match(linuxInstaller, /MIGRATE AND SEED/);
 assert.match(linuxInstaller, /compose run --rm --no-deps db-bootstrap/);
 assert.match(linuxInstaller, /ID_PZK_ALLOCATOR_DATABASE_URL/);
 assert.match(linuxInstaller, /ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL/);
-assert.match(linuxInstaller, /ID_PZK_HIGH_WATER_S3_BUCKET/);
-assert.match(linuxInstaller, /ID_PZK_HIGH_WATER_S3_REGION/);
+assert.doesNotMatch(linuxInstaller, /ID_PZK_HIGH_WATER_S3/);
 assert.match(linuxInstaller, /compose run --rm --no-deps db-bootstrap initialize-id-pzk/);
 assert.match(linuxInstaller, /\$volume_exists" == false/);
 assert.ok(

@@ -5,6 +5,8 @@ import prisma from '../../src/prismaClient';
 import { logAudit } from '../../src/services/auditService';
 
 const mockedLogAudit = logAudit as unknown as jest.Mock;
+const mockedAllocateOrderPositionIds = jest.requireMock('../../src/services/idPzkAllocator')
+    .allocateOrderPositionIds as jest.Mock;
 
 const mockUser: any = { id: 'user-id', role: 'user', subUsers: [] };
 
@@ -21,6 +23,13 @@ jest.mock('../../src/middleware/rateLimiters', () => ({
 
 jest.mock('../../src/services/auditService', () => ({
     logAudit: jest.fn()
+}));
+
+jest.mock('../../src/services/idPzkAllocator', () => ({
+    allocateOrderPositionIds: jest.fn(async (count: number) =>
+        Array.from({ length: count }, (_value, index) => BigInt(index + 1))
+    ),
+    IdPzkAllocatorError: class IdPzkAllocatorError extends Error {}
 }));
 
 jest.mock('../../src/utils/logger', () => ({
@@ -94,6 +103,9 @@ function createApp() {
 
 beforeEach(() => {
     jest.resetAllMocks();
+    mockedAllocateOrderPositionIds.mockImplementation(async (count: number) =>
+        Array.from({ length: count }, (_value, index) => BigInt(index + 1))
+    );
     let nextIdPzk = 1n;
     (prisma.pricelistVersion.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.settings.findUnique as jest.Mock).mockResolvedValue(null);
@@ -126,6 +138,21 @@ beforeEach(() => {
 });
 
 describe('P1 HIGH — single-order save + optimistic concurrency', () => {
+    test('PUT create reserves IDs for a large well list in one batch', async () => {
+        const wells = Array.from({ length: 1038 }, (_value, index) => ({
+            id: `well-${index + 1}`
+        }));
+        mockedPrisma.orders_studnie_rel.findUnique.mockResolvedValue(null);
+        const res = await request(createApp())
+            .put('/api/orders-studnie')
+            .send({ data: [{ id: 'o-bulk', wells, updatedAt: 't1' }] });
+
+        expect(res.status).toBe(200);
+        expect(mockedAllocateOrderPositionIds).toHaveBeenCalledTimes(1);
+        expect(mockedAllocateOrderPositionIds).toHaveBeenCalledWith(1038);
+        expect(res.body.positionIdsByOrder[0].positions).toHaveLength(1038);
+    });
+
     test('PUT create (brak rekordu) przechodzi bez baseUpdatedAt', async () => {
         mockedPrisma.orders_studnie_rel.findUnique.mockResolvedValue(null);
         const res = await request(createApp())
