@@ -263,15 +263,23 @@ describe('excel patch undo — B+ fuzz oracle', () => {
             config: [{ value: 'x'.repeat(25_000) }]
         }));
         ctx._excelBuildWellIndex();
+        let cloneCount = 0;
+        const originalClone = ctx.structuredClone;
+        ctx.structuredClone = (value: any) => {
+            cloneCount += 1;
+            return originalClone(value);
+        };
 
         const entry = ctx._excelSavePasteUndo(
             ctx.wells.map((_: any, i: number) => i),
             ['config']
         );
+        ctx.structuredClone = originalClone;
 
         expect(entry.type).toBe('paste-batch');
         expect(entry.undoable).toBe(false);
         expect(entry.properties).toHaveLength(0);
+        expect(cloneCount).toBe(0);
         expect(
             ctx._excelAppendUndoPropertySnapshot(
                 'przejscia',

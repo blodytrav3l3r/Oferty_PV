@@ -67,20 +67,47 @@ function _excelSavePasteUndo(wellIndexes, property) {
         : pasteUndoProperties.includes(property)
           ? [property]
           : pasteUndoProperties;
+    if (compactProperties.length === 0) return false;
+    const maxBytes =
+        typeof _EXCEL_UNDO_MAX_BYTES === 'number' ? _EXCEL_UNDO_MAX_BYTES : 12 * 1024 * 1024;
+    let estimatedBytes = 128;
+    let exceedsBudget = false;
     for (const idx of wellIndexes) {
         if (!Number.isInteger(idx) || seen.has(idx) || !wells[idx]) continue;
         seen.add(idx);
         for (const compactProperty of compactProperties) {
-            propertySnapshots.push({
-                idx,
-                id: wells[idx].id,
-                property: compactProperty,
-                hadProperty: Object.prototype.hasOwnProperty.call(wells[idx], compactProperty),
-                before: structuredClone(wells[idx][compactProperty])
-            });
+            const well = wells[idx];
+            estimatedBytes += 96 + String(idx).length;
+            estimatedBytes += _excelEstimateUndoValueBytes(well.id, maxBytes - estimatedBytes);
+            estimatedBytes += _excelEstimateUndoValueBytes(
+                compactProperty,
+                maxBytes - estimatedBytes
+            );
+            estimatedBytes += _excelEstimateUndoValueBytes(
+                well[compactProperty],
+                maxBytes - estimatedBytes
+            );
+            if (estimatedBytes > maxBytes) {
+                exceedsBudget = true;
+                break;
+            }
+        }
+        if (exceedsBudget) break;
+    }
+    if (snapshots.length === 0 && propertySnapshots.length === 0 && seen.size === 0) return false;
+    if (!exceedsBudget) {
+        for (const idx of seen) {
+            for (const compactProperty of compactProperties) {
+                propertySnapshots.push({
+                    idx,
+                    id: wells[idx].id,
+                    property: compactProperty,
+                    hadProperty: Object.prototype.hasOwnProperty.call(wells[idx], compactProperty),
+                    before: structuredClone(wells[idx][compactProperty])
+                });
+            }
         }
     }
-    if (snapshots.length === 0 && propertySnapshots.length === 0) return false;
     let entry = {
         type: 'paste-batch',
         batchId: 'paste-' + Date.now() + '-' + ++_excelPasteUndoCounter,
@@ -88,9 +115,7 @@ function _excelSavePasteUndo(wellIndexes, property) {
         properties: propertySnapshots,
         addedIds: []
     };
-    const maxBytes =
-        typeof _EXCEL_UNDO_MAX_BYTES === 'number' ? _EXCEL_UNDO_MAX_BYTES : 12 * 1024 * 1024;
-    if (_excelEstimateUndoBytes(entry) > maxBytes) {
+    if (exceedsBudget) {
         _excelNotifyUndoRejected(
             'wklejanie będzie kontynuowane bez cofania — wpis przekracza budżet pamięci'
         );
@@ -117,11 +142,90 @@ if (typeof window !== 'undefined') {
 }
 
 function _excelEstimateUndoBytes(entry) {
-    try {
-        return JSON.stringify(entry).length;
-    } catch (_e) {
-        return 0;
+    return _excelEstimateUndoValueBytes(entry, Number.POSITIVE_INFINITY);
+}
+
+function _excelEstimateUndoValueBytes(root, maxBytes) {
+    const pending = [{ value: root, exit: false }];
+    const active = new WeakSet();
+    let bytes = 0;
+    while (pending.length > 0) {
+        const current = pending.pop();
+        const value = current.value;
+        if (current.exit) {
+            active.delete(value);
+            continue;
+        }
+        if (value === null) {
+            bytes += 4;
+        } else if (typeof value === 'string') {
+            bytes += _excelEstimateJsonStringLength(value, maxBytes - bytes);
+        } else if (typeof value === 'number') {
+            bytes += Number.isFinite(value) ? String(value).length : 4;
+        } else if (typeof value === 'boolean') {
+            bytes += value ? 4 : 5;
+        } else if (
+            typeof value === 'bigint' ||
+            typeof value === 'function' ||
+            typeof value === 'symbol'
+        ) {
+            return Number.POSITIVE_INFINITY;
+        } else if (typeof value === 'undefined') {
+            bytes += 4;
+        } else if (typeof value === 'object') {
+            if (active.has(value)) return Number.POSITIVE_INFINITY;
+            active.add(value);
+            pending.push({ value, exit: true });
+            if (Array.isArray(value)) {
+                bytes += 2 + Math.max(0, value.length - 1);
+                for (let i = value.length - 1; i >= 0; i--) {
+                    pending.push({ value: value[i], exit: false });
+                }
+            } else {
+                const keys = Object.keys(value);
+                bytes += 2 + Math.max(0, keys.length - 1);
+                for (let i = keys.length - 1; i >= 0; i--) {
+                    const key = keys[i];
+                    bytes += _excelEstimateJsonStringLength(key, maxBytes - bytes) + 1;
+                    pending.push({ value: value[key], exit: false });
+                }
+            }
+        }
+        if (bytes > maxBytes) return bytes;
     }
+    return bytes;
+}
+
+function _excelEstimateJsonStringLength(value, maxBytes) {
+    let length = 2;
+    for (let i = 0; i < value.length; i++) {
+        const code = value.charCodeAt(i);
+        if (
+            code === 34 ||
+            code === 92 ||
+            code === 8 ||
+            code === 9 ||
+            code === 10 ||
+            code === 12 ||
+            code === 13
+        ) {
+            length += 2;
+        } else if (code < 32 || (code >= 0xdc00 && code <= 0xdfff)) {
+            length += 6;
+        } else if (code >= 0xd800 && code <= 0xdbff) {
+            const next = value.charCodeAt(i + 1);
+            if (next >= 0xdc00 && next <= 0xdfff) {
+                length += 2;
+                i++;
+            } else {
+                length += 6;
+            }
+        } else {
+            length++;
+        }
+        if (length > maxBytes) return length;
+    }
+    return length;
 }
 function _excelUndoTotalBytes(stack) {
     let s = 0;
