@@ -1,6 +1,6 @@
 # Katalog Komponentów — S.O.K. — System Ofert i Kalkulacji
 
-> Wersja: 1.68.4 | Katalog: 2026-10-24 | Weryfikacja tokenów: 2026-11-29 | Źródło: analiza CSS (`public/css/` — 13 arkuszy źródłowych)
+> Wersja: 1.68.5 | Katalog: 2026-10-24 | Weryfikacja tokenów: 2026-11-29 | Źródło: analiza CSS (`public/css/` — 13 arkuszy źródłowych)
 
 > **SSoT UI/UX, HTML i CSS: `docs/UI_GUIDELINES.md`.** Ten dokument to katalog komponentów
 > (kto/co definiuje); szczegółowe reguły projektowania znajdziesz w wytycznych.

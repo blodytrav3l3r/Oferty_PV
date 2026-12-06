@@ -1,58 +1,85 @@
-# Aktualizacja wdrożenia S.O.K.
+# Aktualizacja wdrożenia produkcyjnego S.O.K.
 
-**Wersja:** 1.68.4<br>
-**Status:** PostgreSQL 18 jest jedynym backendem S.O.K. Najnowsze opublikowane
-wydanie na 2026-12-03 to `v1.68.1`. Historyczny wynik walidacji wydania 1.56.4
-nie jest dowodem dla bieżącego release ani dla konkretnego hosta. Wdrożenie
-produkcyjne wymaga zatwierdzenia, planu backup/restore dla środowiska oraz
-walidacji serwera Linux.
+**Wersja dokumentacji:** 1.68.5
 
-Ten dokument zastępuje dawną procedurę opartą o lokalny plik bazy. Kanoniczna
-instrukcja wdrożeń i bramek migracji znajduje się w
-[docs/DEPLOYMENT.md](DEPLOYMENT.md). Nie stosuj zachowanych historycznych
-komend deployu i rollbacku opartych o kopiowanie lokalnego pliku ani `db push`.
+**Stan repozytorium:** 2026-12-06. Szczegóły architektury i ograniczeń znajdują
+się w [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## Aktualizacja istniejącego hosta Linux + Docker
+## Zakres
 
-Do zwykłej aktualizacji używaj kanonicznego skryptu wdrożeniowego, nie ręcznego
-zestawu poleceń migracyjnych:
+Instrukcja dotyczy istniejącego serwera Ubuntu/Debian z lokalnym PostgreSQL 18
+i aplikacją w Docker Compose. Zwykła aktualizacja używa taga release przez
+`scripts/deploy.mjs`. Nie używaj `install-linux-server.sh` do aktualizacji i nie
+stosuj ręcznie `git pull`, `prisma db push` ani `docker compose down -v`.
+
+## Przed aktualizacją
+
+- Ustal dokładny, zatwierdzony tag wydania dostępny na `origin`.
+- Zaplanuj okno serwisowe i powiadom użytkowników.
+- Zaloguj się na serwer i przejdź do katalogu repozytorium.
+- Upewnij się, że `.env` zawiera właściwe dane, a `git status` jest czysty.
+- Sprawdź, że usługi `app` i `postgres` działają; skrypt potrzebuje kontenera
+  aplikacji do wykonania oraz weryfikacji backupu głównej bazy.
+- Potwierdź dostępność aktualnej kopii głównej bazy oraz osobnej kopii
+  alokatora `sok_id_allocator`. Standardowy backup aplikacji nie obejmuje
+  alokatora.
 
 ```bash
 cd /ścieżka/do/Oferty_PV
-git status --short --branch   # musi być czysto
-docker compose ps              # sprawdź działające app i postgres
-npm run deploy -- docker v1.68.1 --dry-run
-npm run deploy -- docker v1.68.1
+git status --short --branch
+docker compose ps
+npm run deploy -- docker <zatwierdzony-tag> --dry-run
 ```
 
-Wersja `v1.68.1` jest bieżącym przykładem na 2026-12-03; przed aktualizacją
-sprawdź najnowszy zatwierdzony tag w
-[GitHub Releases](https://github.com/blodytrav3l3r/Oferty_PV/releases). Wymagane
-są `.env`, Git, Node.js 22.13+, npm, Docker Engine/Compose i czysty checkout.
-Skrypt sam zapisuje i weryfikuje backup głównej bazy, pobiera wskazany tag,
-buduje obraz, stosuje oczekujące migracje Prisma i uruchamia kontener z kontrolą
-gotowości, cenników i PDF. Nie importuje ponownie cenników do istniejącej bazy.
+Obecny checkout wskazuje tag `v1.68.4`; to przykład odpowiadający tej wersji
+repozytorium, a nie gwarancja, że jest to najnowszy tag opublikowany na
+`origin`. W produkcyjnych komendach zawsze podaj tag, który administrator
+sprawdził i zatwierdził.
 
-Backup automatyczny nie obejmuje oddzielnego alokatora `ID_PZK`. Przed
-produkcyjnym wdrożeniem zweryfikuj jego niezależny backup i restore drill zgodnie
-z [runbookiem ID_PZK](cutover/order-position-ids.md). Szczegóły kolejności,
-warunków przerwania i ograniczeń rollbacku opisuje
-[kanoniczny runbook](DEPLOYMENT.md).
+## Wykonanie aktualizacji
 
-Nie używaj instalatora wznowieniowego jako zwykłego aktualizatora. Nie
-przywracaj starego backupu nad nowszymi zapisami; po nieudanym smoke skrypt
-zatrzymuje aplikację, a decyzja o restore wymaga sprawdzenia danych i osobnej
-procedury odzyskiwania. Aktualizacja wydania nie wykonuje cutoveru ze starej
-bazy, importu historii ani ponownego importu aktywnych cenników; zmiana
-środowiska lub źródła danych wymaga osobnego planu i zgody.
+Po sprawdzeniu dry-run uruchom tę samą komendę bez `--dry-run`:
 
-## Diagnostyka
+```bash
+npm run deploy -- docker <zatwierdzony-tag>
+```
 
-- Sprawdź status PostgreSQL i migracji: `npx prisma migrate status`.
-- Sprawdź gotowość aplikacji: `GET /health/ready`.
-- Zweryfikuj cenniki: `npm run prices:verify`.
-- Backup i restore: [docs/DATABASE.md](DATABASE.md) oraz
-  [docs/instalacja-przenoszenie-systemu.md](instalacja-przenoszenie-systemu.md).
+Skrypt wykonuje kolejno: kontrolę czystego checkoutu, gotowości PostgreSQL,
+backup i weryfikację głównej bazy, pobranie oraz checkout taga, build obrazu,
+zatrzymanie `app`, jednorazowe uruchomienie `db-migrate`, start `app`, kontrolę
+readiness, `prices:verify` i smoke PDF. Nie uruchamia `db-bootstrap`, nie
+resetuje wolumenów i nie importuje cenników do istniejącej bazy. Po zakończeniu
+checkout pozostaje na wdrożonym tagu.
 
-Jeśli te procedury różnią się od [docs/DEPLOYMENT.md](DEPLOYMENT.md), stosuj
-kanoniczny dokument wdrożenia.
+Po sukcesie sprawdź:
+
+```bash
+docker compose ps
+curl -fsS http://127.0.0.1:3000/health/ready
+curl -fsS http://127.0.0.1:3000/api/version
+```
+
+Zewnętrzny reverse proxy HTTPS pozostaje uruchomiony niezależnie od Compose.
+Sprawdź też logowanie i podstawowy odczyt/zapis oferty z przeglądarki.
+
+## Przerwanie i odzyskiwanie
+
+- Błąd migracji przerywa deploy przed startem aplikacji.
+- Błąd smoke po starcie zatrzymuje `app`; skrypt nie przywraca automatycznie
+  backupu.
+- `npm run rollback` jest fail-closed i obecnie zwraca `Rollback NO-GO`.
+  Odwrócona projekcja danych relacyjnych do formatu poprzedniej wersji nie jest
+  zaimplementowana.
+- Nie cofaj samej wersji aplikacji ani nie odtwarzaj starej kopii bazy po
+  zapisach wykonanych przez nową wersję. Najpierw zabezpiecz obecne dane,
+  sprawdź migracje i logi oraz przygotuj naprawę do przodu. Restore może usunąć
+  nowsze zapisy i wymaga osobnego, uzgodnionego planu.
+- Przy odtworzeniu całego PostgreSQL zachowaj najnowszą kopię głównej bazy i
+  alokatora. Po odtworzeniu uruchom `npm run id-pzk-allocator:verify` przed
+  dopuszczeniem zapisów. Jeśli alokator jest cofnięty lub nieznany, pozostaw
+  zapisy nowych pozycji zablokowane; nie odtwarzaj jego high-water z samego
+  `MAX(ID_PZK)`.
+
+Backup/restore, instalację i architekturę opisuje kanoniczny
+[runbook produkcyjny](DEPLOYMENT.md). Ta procedura nie potwierdza wdrożenia na
+konkretnym serwerze ani nie zastępuje walidacji kopii i procedury awaryjnej.

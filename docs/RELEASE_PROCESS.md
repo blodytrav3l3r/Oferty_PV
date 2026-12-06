@@ -1,7 +1,7 @@
 # Proces wydawniczy (Release Process)
 
-**Wersja:** 1.68.4  
-**Ostatnia aktualizacja:** 2026-11-29 — ponownie sprawdzono komendy release i zakres propagacji.
+**Wersja:** 1.68.5  
+**Ostatnia aktualizacja:** 2026-12-06 — sprawdzono bieżący tag oraz rozdzielono release aplikacji od wdrożenia serwera.
 
 Marker `Wersja` jest automatycznie synchronizowany z bieżącą wersją projektu i
 nie oznacza daty weryfikacji treści.
@@ -81,6 +81,16 @@ Push taga automatycznie uruchamia workflow `.github/workflows/release.yml`, któ
 
 - Uruchamia typecheck (`npm run typecheck`) i testy (`npm run test:quick`)
 - Generuje GitHub Release z automatycznie wygenerowanymi notatkami (`generate_release_notes: true`)
+
+## Wdrożenie produkcyjne
+
+Publikacja taga nie jest sama w sobie wdrożeniem na serwer. Aktualizację
+self-hosted Linux + Docker wykonuje administrator osobno przez
+`npm run deploy -- docker <zatwierdzony-tag>`. Skrypt robi backup głównej bazy,
+migracje i smoke; standardowy backup nie obejmuje lokalnej bazy alokatora
+ID_PZK. Szczegóły: [DEPLOYMENT.md](DEPLOYMENT.md) i
+[DEPLOY_UPDATE.md](DEPLOY_UPDATE.md). `npm run rollback` jest obecnie
+zablokowane fail-closed; po wdrożeniu stosuj naprawę do przodu.
 
 ## Zasady
 

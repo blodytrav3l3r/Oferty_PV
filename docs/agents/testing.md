@@ -4,7 +4,7 @@
 
 ## Kierunek bazy i status migracji
 
-PostgreSQL 18 jest jedynym providerem runtime i aktywnych testów. Testy integracyjne oraz migracyjne korzystają z jawnego `POSTGRES_TEST_URL`, a harness izoluje workerów w osobnych schematach. Testy cenników weryfikują checksum pakietu `data/pricelists/active-pricelists.json` i import do izolowanego PostgreSQL. **Historyczny wynik:** pełna walidacja release 1.56.4 wykazała 5 734 testy PASS i 23 testy Git safety PASS (szczegóły i data w `docs/DATABASE.md`); nie jest to wynik dla aktualnego HEAD. Bieżące bramki opisuje `AGENTS.md`.
+PostgreSQL 18 jest jedynym providerem runtime i aktywnych testów. Testy integracyjne oraz migracyjne korzystają z jawnego `POSTGRES_TEST_URL`, a harness izoluje workerów w osobnych schematach. Testy cenników weryfikują checksum pakietu `data/pricelists/active-pricelists.json` i import do izolowanego PostgreSQL. **Ostatnia potwierdzona walidacja:** `npm run validate` przeszło 2026-12-06 na commicie `93c018f2`; `prices:verify` zgłosiło różnice danych testowej bazy względem pakietu startowego, ale nie zakończyło się błędem. To nie jest wynik testu instalacji ani wdrożenia produkcyjnego. Bieżące bramki opisuje `AGENTS.md`.
 
 ## Poziomy i izolacja
 

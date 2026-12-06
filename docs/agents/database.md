@@ -4,7 +4,7 @@
 
 ## Kierunek i status
 
-PostgreSQL 18 jest jedynym wspieranym silnikiem danych runtime i aktywnych testów. Schemat i kanoniczna historia migracji są w `prisma/schema.prisma` i `prisma/migrations-postgresql/`; klient, runtime, narzędzia operacyjne, CI, instalatory Windows/Linux i Compose używają PostgreSQL. Nowe instalacje importują zatwierdzony pakiet `data/pricelists/active-pricelists.json`. Wydanie 1.56.4 przeszło lokalne walidacje na PostgreSQL 18.6. To nie oznacza produkcyjnego cutoveru: przed live wymagane są osobny GO, zatwierdzenie planu backup/restore oraz weryfikacja docelowego środowiska.
+PostgreSQL 18 jest jedynym wspieranym silnikiem danych runtime i aktywnych testów. Schemat i kanoniczna historia migracji są w `prisma/schema.prisma` i `prisma/migrations-postgresql/`; klient, runtime, narzędzia operacyjne, CI, instalatory Windows/Linux i Compose używają PostgreSQL. Produkcyjny wariant Linux uruchamia aplikację i PostgreSQL lokalnie przez Docker Compose. Lokalny alokator ID_PZK to osobna baza logiczna w tym samym klastrze i wolumenie, a nie niezależna replika ani kopia. Nowe instalacje importują zatwierdzony pakiet `data/pricelists/active-pricelists.json`. Pełne `npm run validate` przeszło lokalnie 2026-12-06 na commicie `93c018f2`; nie potwierdza to produkcyjnego cutoveru ani instalacji na serwerze.
 
 ## Standard schematu
 
@@ -24,7 +24,7 @@ PostgreSQL 18 jest jedynym wspieranym silnikiem danych runtime i aktywnych test�
 
 ## Operacje i bezpieczeństwo
 
-- Aplikacja, migrator i backup używają oddzielnych ról o minimalnych uprawnieniach. Runtime nie otrzymuje superusera ani uprawnień DDL. Połączenia zdalne używają zweryfikowanego TLS; URL-e i sekrety pochodzą z secret managera/env, nigdy z kodu, logów ani argumentów procesu.
+- Aplikacja, migrator i backup używają oddzielnych ról o minimalnych uprawnieniach. Runtime nie otrzymuje superusera ani uprawnień DDL. W self-hosted Compose połączenia do lokalnego PostgreSQL pozostają w prywatnej sieci kontenerów. Chroniony lokalny `.env` wystarcza do sekretów; secret manager nie jest wymagany. Jeśli administrator wybierze zdalną bazę, wymaga ona zweryfikowanego TLS. URL-e i sekrety nigdy nie trafiają do kodu, logów ani argumentów procesu.
 - Backup/restore opieraj na `pg_dump`/`pg_restore` lub oficjalnym API wybranego hosta; nie kopiuj plików bazy. Restore drill wykonuj na izolowanym celu, sprawdzając checksum, migracje, aktywne cenniki i health/smoke.
 - `/health/ready` sprawdza osiągalność DB i zwraca odpowiedź bez szczegółów hosta, SQL ani sekretów. Monitoruj pulę, latency, błędy połączeń, deadlocki, miejsce, backup i restore.
 - Przed migracją/seedem lub operacją na live DB sprawdź kontrakt autonomii w `AGENTS.md`; plan migracji nie jest zgodą na produkcyjny cutover.

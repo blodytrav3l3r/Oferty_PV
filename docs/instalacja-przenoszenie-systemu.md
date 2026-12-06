@@ -1,5 +1,9 @@
 # Instalacja i przeniesienie S.O.K. na PostgreSQL 18
 
+Procedura produkcyjna dla Linux + Docker oraz aktualizacje wydań są opisane w
+[runbooku wdrożeniowym](DEPLOYMENT.md) i [instrukcji aktualizacji](DEPLOY_UPDATE.md).
+Poniższa część dotyczy świeżej instalacji i przenoszenia zatwierdzonych danych.
+
 ## Świeża instalacja
 
 S.O.K. przenosi między komputerami tylko zatwierdzone, aktywne cenniki rur,
@@ -18,6 +22,11 @@ importują trzy aktywne cenniki do pustego zakresu bazy, a potem uruchamiają
 aplikację i czekają na gotowość. Nie wymagają przenoszenia poprzedniej
 instalacji ani ręcznego eksportu. Nie usuwają
 istniejących wolumenów PostgreSQL.
+
+Główna baza aplikacji i alokator `ID_PZK` są osobnymi bazami logicznymi tego
+samego lokalnego klastra PostgreSQL. Standardowy backup aplikacji nie obejmuje
+alokatora; przed produkcją skonfiguruj oraz sprawdź kopie i restore obu baz.
+Szczegóły ograniczeń są w [runbooku ID_PZK](cutover/order-position-ids.md).
 
 ## Kontrola pakietu cenowego
 

@@ -4,7 +4,7 @@
     <img src="public/images/logo-sok.svg" alt="S.O.K. — System Ofert i Kalkulacji" width="480" />
 </div>
 
-**Wersja:** 1.68.4  
+**Wersja:** 1.68.5  
 **Stack:** Express + Prisma 7 + PostgreSQL 18 + VanillaJS SPA + ML Pipeline<br>
 **Licencja:** Własnościowa — szczegóły w pliku [LICENSE](LICENSE)  
 **Autor:** Łukasz Kobyłka
@@ -17,7 +17,7 @@ S.O.K. — System Ofert i Kalkulacji to aplikacja webowa do generowania ofert ha
 
 Nazwa aplikacji wyświetlana na pulpicie i stronie logowania: **S.O.K. (System Ofert i Kalkulacji)** (rebranding z 2026-08-09, commit `a4b853f`).
 
-Aplikacja działa jako **Single Page Application (SPA)** z backendem Express.js i PostgreSQL 18 jako jedyną bazą runtime oraz testów. Historyczna walidacja wydania 1.56.4 potwierdziła lokalne bramki PostgreSQL i health check; nie jest to wynik dla obecnego HEAD. Wdrożenie produkcyjne wymaga osobnej akceptacji, planu backup/restore oraz walidacji docelowego serwera Linux. Szczegóły: [docs/DATABASE.md](docs/DATABASE.md) i [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Aplikacja działa jako **Single Page Application (SPA)** z backendem Express.js i PostgreSQL 18 jako jedyną bazą runtime oraz testów. Pełne `npm run validate` przeszło lokalnie 2026-12-06 na commitcie `93c018f2`; `prices:verify` zgłosiło różnice między aktywnymi cennikami testowej bazy a pakietem startowym, ale zakończyło się poprawnie. Nie wykonano instalacji ani wdrożenia na produkcyjnym serwerze. Instalacja self-hosted, aktualizacja i ograniczenia odzyskiwania: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) oraz [docs/DEPLOY_UPDATE.md](docs/DEPLOY_UPDATE.md).
 
 ---
 
@@ -162,9 +162,12 @@ Aplikacja będzie dostępna pod adresem: **http://localhost:3000**
       jest puste lub równe domyślnej wartości `CHANGE_ME_PLEASE`)
 3. Po zalogowaniu możesz zmienić hasło w ustawieniach profilu
 
-### Instalacja na Linux / VPS
+### Linux — instalacja developerska
 
-**Wariant A — instalator bash (zalecany):**
+Poniższe warianty developerskie nie są procedurą instalacji produkcyjnej.
+Instrukcja serwerowa jest w [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+**Wariant A — instalator developerski:**
 
 ```bash
 # 1. Zainstaluj Node.js 22.x (LTS, >= 22.13)
@@ -209,10 +212,15 @@ cd Oferty_PV
 npm ci
 cp .env.example .env
 nano .env  # ustaw URL-e ról PostgreSQL i DEFAULT_ADMIN_PASSWORD
+set -a
+. ./.env
+set +a
 npx prisma generate
-# Wyeksportuj MIGRATION_DATABASE_URL z secret managera do środowiska procesu.
+# Wczytaj MIGRATION_DATABASE_URL z chronionego .env lub lokalnego źródła sekretów.
 DATABASE_URL="$MIGRATION_DATABASE_URL" npx prisma migrate deploy
 node scripts/grant-postgres-roles.mjs
+# Jednorazowo, tylko dla świeżej instalacji: utwórz lokalną bazę alokatora ID_PZK.
+npm run id-pzk-allocator:initialize
 
 # 4. Baza danych — opcje:
 #    a) Zasiej dane początkowe (nowa instalacja):
@@ -232,20 +240,20 @@ pm2 startup
 
 Aplikacja: **http://TWOJ_ADRES_IP:3000**
 
-### Instalacja przez Docker
+### Docker Compose na serwerze
 
 ```bash
-export APP_GIT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-docker compose build app
-docker compose up -d postgres
-docker compose run --rm db-bootstrap
-docker compose up -d app
-unset APP_GIT_BRANCH
+sudo bash install-linux-server.sh
 ```
 
-Dockerfile pobiera SHA commita z checkoutu automatycznie. `APP_COMMIT_SHA` można ustawić ręcznie na zweryfikowany SHA. Przy budowaniu z ZIP bez metadanych Git i bez podanego SHA aplikacja raportuje commit jako `unknown`.
+Instalator konfiguruje PostgreSQL 18 i osobną bazę lokalnego alokatora ID_PZK,
+stosuje migracje, seed oraz aktywne cenniki, po czym uruchamia aplikację i
+sprawdza readiness. Nie zastępuj go ręcznymi komendami Compose; szczegóły,
+wznowienie instalacji i wymagane kopie opisuje
+[runbook produkcyjny](docs/DEPLOYMENT.md).
 
-Aplikacja: **http://localhost:3000** (port zgodny z konfiguracją w `.env`)
+Aplikacja nasłuchuje na serwerze pod **http://127.0.0.1:3000**. Dostęp
+pracowników skonfiguruj przez reverse proxy HTTPS.
 
 ---
 
@@ -263,24 +271,26 @@ Aplikacja używa wersjonowanych migracji PostgreSQL. Dla istniejącego hosta Lin
 
 ## Konfiguracja (.env)
 
-| Zmienna                  | Opis                                                                                                              | Domyślnie                                                   | Wymagane        |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------- |
-| `PORT`                   | Port serwera                                                                                                      | `3000`                                                      | Nie             |
-| `HOST`                   | Adres nasłuchiwania. W produkcji domyślnie `127.0.0.1` (tylko loopback); `0.0.0.0` tylko w Dockerze/osobnym proxy | `127.0.0.1` (prod) / `0.0.0.0` (dev)                        | Nie             |
-| `NODE_ENV`               | Środowisko: `development` / `production` (production ustawiają skrypty startowe)                                  | `development`                                               | Nie             |
-| `DEFAULT_ADMIN_PASSWORD` | Hasło administratora (przy pierwszym uruchomieniu)                                                                | —                                                           | **Tak**         |
-| `DATABASE_URL`           | Jawny URL roli runtime PostgreSQL 18; wymagany przez runtime i CLI                                                | `postgresql://user:secret@localhost:5432/sok?schema=public` | **Tak**         |
-| `MIGRATION_DATABASE_URL` | Połączenie PostgreSQL roli migratora; tylko migracje i kontrolowane granty                                        | Z secret managera / `.env`                                  | **Tak**         |
-| `BACKUP_DATABASE_URL`    | Połączenie PostgreSQL roli backupu z prawami odczytu                                                              | Z secret managera / `.env`                                  | **Tak**         |
-| `POSTGRES_DB`            | Nazwa bazy w Docker Compose                                                                                       | `sok`                                                       | Tak dla Compose |
-| `POSTGRES_USER`          | Rola inicjalizacyjna PostgreSQL; nie używaj jej jako roli runtime produkcji                                       | `sok_bootstrap`                                             | Tak dla Compose |
-| `POSTGRES_PASSWORD`      | Hasło roli inicjalizacyjnej PostgreSQL                                                                            | z secret managera                                           | Tak dla Compose |
-| `SENTRY_DSN`             | DSN Sentry do monitorowania błędów (opcjonalnie)                                                                  | —                                                           | Nie             |
-| `COOKIE_SECURE`          | Przy `HTTPS_ENABLED` innym niż `false`, wartość `true` wymusza flagę `Secure` na ciastku sesji                    | Flaga zależy od `req.secure`                                | Nie             |
-| `TRUST_PROXY`            | Liczba zaufanych proxy: bezpośredni dostęp = 0, Caddy/Nginx = 1, Cloudflare→Nginx→App = 2                         | `1`                                                         | Nie             |
-| `PUBLIC_BASE_URL`        | Publiczny origin (np. `https://oferty.example.pl`) używany przy przekierowaniu HTTP→HTTPS                         | — (fallback: zwalidowany `Host`)                            | Nie             |
-| `APP_NAME`               | Nazwa aplikacji (tytuły stron, branding)                                                                          | `S.O.K.`                                                    | Nie             |
-| `APP_SUBTITLE`           | Podtytuł aplikacji (aria-label logo, wydruki)                                                                     | `System Ofert i Kalkulacji`                                 | Nie             |
+| Zmienna                               | Opis                                                                                                              | Domyślnie                                                   | Wymagane        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------- |
+| `PORT`                                | Port serwera                                                                                                      | `3000`                                                      | Nie             |
+| `HOST`                                | Adres nasłuchiwania. W produkcji domyślnie `127.0.0.1` (tylko loopback); `0.0.0.0` tylko w Dockerze/osobnym proxy | `127.0.0.1` (prod) / `0.0.0.0` (dev)                        | Nie             |
+| `NODE_ENV`                            | Środowisko: `development` / `production` (production ustawiają skrypty startowe)                                  | `development`                                               | Nie             |
+| `DEFAULT_ADMIN_PASSWORD`              | Hasło administratora (przy pierwszym uruchomieniu)                                                                | —                                                           | **Tak**         |
+| `DATABASE_URL`                        | Jawny URL roli runtime PostgreSQL 18; wymagany przez runtime i CLI                                                | `postgresql://user:secret@localhost:5432/sok?schema=public` | **Tak**         |
+| `MIGRATION_DATABASE_URL`              | Połączenie PostgreSQL roli migratora; tylko migracje i kontrolowane granty                                        | Chroniony lokalny `.env` lub inne źródło sekretów           | **Tak**         |
+| `BACKUP_DATABASE_URL`                 | Połączenie PostgreSQL roli backupu z prawami odczytu                                                              | Chroniony lokalny `.env` lub inne źródło sekretów           | **Tak**         |
+| `ID_PZK_ALLOCATOR_DATABASE_URL`       | Osobna lokalna baza sekwencji ID_PZK, rola runtime `sok_app`                                                      | Chroniony lokalny `.env`                                    | **Tak**         |
+| `ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL` | Bootstrap i weryfikacja bazy ID_PZK; nie przekazuj do procesu aplikacji                                           | Chroniony lokalny `.env`                                    | **Tak**         |
+| `POSTGRES_DB`                         | Nazwa bazy w Docker Compose                                                                                       | `sok`                                                       | Tak dla Compose |
+| `POSTGRES_USER`                       | Rola inicjalizacyjna PostgreSQL; nie używaj jej jako roli runtime produkcji                                       | `sok_bootstrap`                                             | Tak dla Compose |
+| `POSTGRES_PASSWORD`                   | Hasło roli inicjalizacyjnej PostgreSQL                                                                            | losowy sekret lokalnego `.env`                              | Tak dla Compose |
+| `SENTRY_DSN`                          | DSN Sentry do monitorowania błędów (opcjonalnie)                                                                  | —                                                           | Nie             |
+| `COOKIE_SECURE`                       | Przy `HTTPS_ENABLED` innym niż `false`, wartość `true` wymusza flagę `Secure` na ciastku sesji                    | Flaga zależy od `req.secure`                                | Nie             |
+| `TRUST_PROXY`                         | Liczba zaufanych proxy: bezpośredni dostęp = 0, Caddy/Nginx = 1, Cloudflare→Nginx→App = 2                         | `1`                                                         | Nie             |
+| `PUBLIC_BASE_URL`                     | Publiczny origin (np. `https://oferty.example.pl`) używany przy przekierowaniu HTTP→HTTPS                         | — (fallback: zwalidowany `Host`)                            | Nie             |
+| `APP_NAME`                            | Nazwa aplikacji (tytuły stron, branding)                                                                          | `S.O.K.`                                                    | Nie             |
+| `APP_SUBTITLE`                        | Podtytuł aplikacji (aria-label logo, wydruki)                                                                     | `System Ofert i Kalkulacji`                                 | Nie             |
 
 > **Ważne:** `DEFAULT_ADMIN_PASSWORD` jest wymagane tylko przy **pierwszym** uruchomieniu. Po utworzeniu konta admina zmiana hasła w `.env` nie wpływa na istniejące konto.
 
@@ -288,7 +298,7 @@ Aplikacja używa wersjonowanych migracji PostgreSQL. Dla istniejącego hosta Lin
 
 W środowisku produkcyjnym aplikacja jest serwowana przez **HTTPS** za pośrednictwem reverse proxy (Caddy/Nginx z certyfikatem Let's Encrypt). Node/Express pozostaje wewnętrznym serwerem HTTP nasłuchującym na `127.0.0.1:3000` (w trybie `production` bind do `127.0.0.1` jest domyślny — port nie jest dostępny z sieci).
 
-- Przykładowa konfiguracja Caddy: [`Caddyfile`](Caddyfile) (produkcja) i [`Caddyfile.dev`](Caddyfile.dev) (lokalny HTTPS z mkcert).
+- Przykładowa konfiguracja Caddy: [`Caddyfile`](Caddyfile) (produkcja) i [`Caddyfile.dev`](Caddyfile.dev) (lokalny HTTPS z mkcert). Certyfikat może pochodzić z firmowego CA; zewnętrzna usługa certyfikatów nie jest wymagana.
 - Przy serwowaniu przez HTTPS ustaw `COOKIE_SECURE=true` w `.env`, aby wymusić flagę `Secure`. Bez tego ustawienia zależy ona od `req.secure`, dlatego za proxy skonfiguruj odpowiednio `TRUST_PROXY`. W awaryjnym trybie `HTTPS_ENABLED=false` flaga nie jest ustawiana.
 - W trybie `production` aktywne są automatycznie: HSTS, przekierowanie HTTP→HTTPS (na podstawie `X-Forwarded-Proto`), nagłówki bezpieczeństwa Helmet.
 - Przekierowanie HTTP→HTTPS buduje adres z `PUBLIC_BASE_URL` (jeśli ustawione), inaczej z nagłówka `Host` po walidacji — nieprawidłowy `Host` bez `PUBLIC_BASE_URL` skutkuje pominięciem przekierowania (ochrona przed open-redirect).
@@ -344,23 +354,24 @@ Aplikacja: domyślnie `http://localhost:3000`; `start-dev.bat` wybierze port 300
 
 ## Aktualizacja aplikacji (deploy)
 
-Aktualizacje produkcyjnej wersji (na której pracują pracownicy) wykonuje się w **oknie
-serwisowym** — bezpieczny proces z backupem, migracjami addytywnymi i rollbackiem opisuje
-**[docs/DEPLOY_UPDATE.md](docs/DEPLOY_UPDATE.md)**.
+Aktualizacje produkcyjnej wersji wykonuje się w **oknie serwisowym**. Kanoniczny
+proces backupu głównej bazy, migracji i weryfikacji opisuje
+**[docs/DEPLOY_UPDATE.md](docs/DEPLOY_UPDATE.md)**. Automatyczny rollback jest
+obecnie zablokowany; po błędzie użyj naprawy do przodu.
 
 Skrót:
 
 ```powershell
 node scripts/deploy.mjs <windows|linux|docker> vX.Y.Z --dry-run   # podgląd
 node scripts/deploy.mjs <windows|linux|docker> vX.Y.Z              # deploy
-node scripts/rollback.mjs <windows|linux|docker> vX.Y.Z            # powrót do poprzedniej wersji
 npm run deploy:check                                               # smoke check /health
 ```
 
 ### Linux + Docker — aktualizacja serwera
 
-Wdrożenie wykonuj w oknie serwisowym z zatwierdzonego tagu release. Najnowsze
-opublikowane wydanie na 2026-12-03 to [`v1.68.1`](https://github.com/blodytrav3l3r/Oferty_PV/releases/tag/v1.68.1); przed kolejną aktualizacją sprawdź stronę GitHub Releases. Serwer musi mieć
+Wdrożenie wykonuj w oknie serwisowym z zatwierdzonego tagu release. Bieżący
+checkout wskazuje `v1.68.4`; przed aktualizacją sprawdź, który tag jest
+zatwierdzony i dostępny na skonfigurowanym `origin`. Serwer musi mieć
 checkout repozytorium z zachowanym `.env`, Git, Docker Engine/Compose, Node.js
 22.13+ i npm. Usługi aplikacji oraz PostgreSQL powinny działać przed startem
 procedury, ponieważ backup jest wykonywany z działającego kontenera `app`.
@@ -383,8 +394,8 @@ docker compose ps
 git status --short --branch
 
 # Najpierw obejrzyj plan, potem podstaw dokładny, zatwierdzony tag release.
-npm run deploy -- docker v1.68.1 --dry-run
-npm run deploy -- docker v1.68.1
+npm run deploy -- docker v1.68.4 --dry-run
+npm run deploy -- docker v1.68.4
 
 # Potwierdź gotowość i numer wdrożonej wersji.
 docker compose ps
@@ -411,12 +422,12 @@ potwierdzonej ochrony najwyższego wydanego numeru.
 
 Jeśli host nie używa adresu `http://127.0.0.1:3000`, ustaw `APP_URL` na lokalny
 adres i port opublikowany przez Compose przed uruchomieniem wdrożenia, np.
-`APP_URL=http://127.0.0.1:3100 npm run deploy -- docker v1.68.1`.
+`APP_URL=http://127.0.0.1:3100 npm run deploy -- docker <zatwierdzony-tag>`.
 Nie wykonuj `docker compose down -v` ani nie usuwaj wolumenów — wolumen
 `sok_postgres-data` zawiera bazę. Czysta instalacja Linux na Ubuntu/Debian nie
 została jeszcze potwierdzona end-to-end; przed produkcją sprawdź proces na
 stagingu i potwierdź możliwość odtworzenia kopii. Szczegóły okna serwisowego
-i rollbacku opisuje [docs/DEPLOY_UPDATE.md](docs/DEPLOY_UPDATE.md).
+i ograniczeń odzyskiwania opisuje [docs/DEPLOY_UPDATE.md](docs/DEPLOY_UPDATE.md).
 
 ---
 
@@ -437,7 +448,7 @@ i rollbacku opisuje [docs/DEPLOY_UPDATE.md](docs/DEPLOY_UPDATE.md).
 | Wewnętrznie przez `start.bat`        | `scripts/ensure-db.bat`          | L3      | Sprawdza starą instancję serwera, `check-db.js`, `prisma migrate deploy` lub seed (do 3 prób).                         | Migruje lub seeduje bazę.                                                                |
 | Build produkcyjny                    | `build.bat`                      | L1      | Wywołuje `npm run build` i weryfikuje `dist\server.js`.                                                                | Usuwa i odtwarza `dist`.                                                                 |
 | Wdrożenie wersji                     | `deploy.bat`                     | L1      | Wywołuje `scripts/deploy.mjs`; `--dry-run` pokazuje plan.                                                              | Zmienia wskazane wdrożenie.                                                              |
-| Powrót do poprzedniej wersji         | `rollback.bat`                   | L1      | Wywołuje `scripts/rollback.mjs`.                                                                                       | Przywraca wersję; może odtworzyć bazę z kopii.                                           |
+| Próba rollbacku wersji               | `rollback.bat`                   | L1      | Zwraca `Rollback NO-GO`; operacja jest zablokowana do czasu obsługi odwróconej projekcji ID_PZK.                       | Nie zmienia wersji ani bazy.                                                             |
 | Utwardzenie lokalnych uprawnień      | `scripts/harden-local-perms.bat` | L3      | Ogranicza ACL `.env` i `data\` do właściciela, SYSTEM i Administratorów; `--restore-dir` przywraca snapshot.           | Zmienia ACL plików.                                                                      |
 
 Launchery `start-docker.bat`, `start-native.bat` i `start.bat` pokazują lokalny commit oraz aktualny `origin/main`, gdy metadane są dostępne. Docker buduje kod z lokalnego folderu i zapisuje SHA obrazu, gdy zna commit źródłowy. Launchery uruchamiają kod z lokalnego folderu.
@@ -596,13 +607,13 @@ Wersja jest synchronizowana automatycznie podczas release (hook `postbump` w `.v
 
 ### Deploy i aktualizacje
 
-| Komenda                | Opis                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| `npm run deploy`       | Bezpieczny deploy produkcji (`node scripts/deploy.mjs <windows\|linux\|docker> vX.Y.Z`)    |
-| `npm run rollback`     | Powrót do poprzedniej wersji (`node scripts/rollback.mjs <windows\|linux\|docker> vX.Y.Z`) |
-| `npm run deploy:check` | Smoke check /health po deploy (`node scripts/post-deploy-check.mjs`)                       |
+| Komenda                | Opis                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| `npm run deploy`       | Bezpieczny deploy produkcji (`node scripts/deploy.mjs <windows\|linux\|docker> vX.Y.Z`) |
+| `npm run rollback`     | Zablokowane fail-closed; obecnie rollback kończy się `Rollback NO-GO`                   |
+| `npm run deploy:check` | Smoke check /health po deploy (`node scripts/post-deploy-check.mjs`)                    |
 
-Szczegóły procesu aktualizacji produkcyjnej (backup, migracje addytywne, rollback): [docs/DEPLOY_UPDATE.md](docs/DEPLOY_UPDATE.md).
+Szczegóły procesu aktualizacji produkcyjnej (backup, migracje addytywne i odzyskiwanie): [docs/DEPLOY_UPDATE.md](docs/DEPLOY_UPDATE.md).
 
 ### Licencje
 

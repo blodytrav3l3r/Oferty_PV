@@ -1,7 +1,7 @@
 # Tech Stack — stos technologiczny
 
-**Wersja:** 1.68.4  
-**Ostatnia aktualizacja pełnego wykazu:** 2026-11-05
+**Wersja:** 1.68.5  
+**Ostatnia aktualizacja pełnego wykazu:** 2026-12-06
 
 **Korekta statusu walidacji:** 2026-11-24
 
@@ -71,7 +71,7 @@ pliku `LICENSE` w dystrybucji: [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES
 
 PostgreSQL 18 jest jedynym wspieranym silnikiem runtime, testów i instalatorów.
 Świeże instalacje importują aktywne cenniki z wersjonowanego pakietu S.O.K.
-**Historyczny wynik walidacji (2026-11-05, wydanie 1.56.4):** lokalna walidacja PostgreSQL 18 jest zakończona. Nie jest to wynik walidacji aktualnego HEAD; ograniczenia produkcyjnego rollout’u i Linux opisuje [DEPLOYMENT.md](DEPLOYMENT.md).
+**Ostatnia potwierdzona walidacja (2026-12-06):** `npm run validate` przeszło na commicie `93c018f2`. `prices:verify` zgłosiło różnice między aktywnymi cennikami testowej bazy a pakietem startowym, ale zakończyło się poprawnie. Nie wykonano instalacji ani wdrożenia na produkcyjnym serwerze; opis i ograniczenia: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Zasoby frontendowe (vendored)
 

@@ -4,6 +4,13 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.68.5](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.4...v1.68.5) (2026-12-06)
+
+### Bug Fixes
+
+- **orders:** rezerwuj lokalnie id-pzk batchami ([1f0659f](https://github.com/blodytrav3l3r/Oferty_PV/commit/1f0659f719d368390a526a73df23208557c74554))
+- **studnie:** popraw clipboard i drafty legacy ([9184645](https://github.com/blodytrav3l3r/Oferty_PV/commit/9184645f9a52e2d9db30c710573763991b871ec2))
+
 ### [1.68.4](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.3...v1.68.4) (2026-12-05)
 
 ### Bug Fixes

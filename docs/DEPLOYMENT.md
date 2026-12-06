@@ -1,193 +1,156 @@
-# Wdrożenie S.O.K. — docelowy standard PostgreSQL 18
+# Instalacja i wdrożenia produkcyjne S.O.K.
 
-**Docelowa architektura:** Node.js + Express + Prisma + PostgreSQL 18 + Vanilla JS SPA.
+**Wersja repozytorium:** 1.68.4
 
-**Status:** runtime S.O.K. używa PostgreSQL 18. Wyniki lokalne wydania 1.56.4
-na PostgreSQL 18.6 (readiness, aktywne cenniki i smoke backup/restore) są
-historycznym dowodem, nie wynikiem dla aktualnego HEAD. Dokument opisuje wspieraną architekturę i
-kontrolowany rollout. Produkcyjny cutover nie został wykonany; wymaga osobnego
-GO oraz walidacji docelowego hosta, backupu, sieci i procedury odzyskiwania.
+**Stan sprawdzony:** 2026-12-06, commit `93c018f2`.
 
-Aktualny checkout nie zawiera zapisu pozwalającego potwierdzić konfigurację
-lokalnego testu instalatora Windows na Docker Desktop. Testy kontraktu instalatora
-Linux w CI nie dowodzą pełnej instalacji na serwerze. Czysta instalacja Linux
-Ubuntu/Debian i gotowość docelowego hosta pozostają niepotwierdzone; sprawdź je
-przed produkcją.
+`npm run validate` zakończyło się kodem 0 dla tego commita. `prices:verify`
+zgłosiło różnice między aktywnymi cennikami testowej bazy a pakietem startowym,
+ale zakończyło się poprawnie. Nie wykonano instalacji ani wdrożenia na serwerze
+produkcyjnym; test lokalny nie potwierdza stanu konkretnego hosta.
 
-## 1. Celowa topologia
+## Wspierany wariant produkcyjny
 
-- Aplikacja S.O.K. działa jako usługa Node.js. PostgreSQL 18 jest osobną
-  managed usługą albo odrębną, utrzymywaną usługą bazodanową w prywatnej sieci.
-- Kontener aplikacji nie zawiera bazy ani persistent volume z danymi DB. Nie ma
-  ścieżki do lokalnego pliku bazy ani fallbacku do innego silnika.
-- Aplikacja, migrator i backup mają oddzielne role. Runtime ma tylko wymagane
-  uprawnienia DML; migrator otrzymuje DDL wyłącznie podczas kontrolowanego
-  release; backup ma wyłącznie wymagane prawa odczytu/eksportu.
-- Zdalne połączenie do PostgreSQL wymaga zweryfikowanego TLS, ograniczeń sieci
-  oraz sekretów dostarczanych przez secret manager.
-- Wybór hosta, regionu, SLA, RPO/RTO i retencji musi być opisany w ADR przed
-  konfiguracją produkcyjną. PostgreSQL 18 jest wymaganym targetem; odstępstwo
-  wersji wymaga jawnej decyzji architektonicznej.
-
-## 2. Konfiguracja środowiska
-
-| Ustawienie                                                         | Docelowe znaczenie                                    | Zasada bezpieczeństwa                                                                                   |
-| ------------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                     | Rola runtime `sok_app`, tylko wymagane DML            | Secret/env; TLS dla połączeń zdalnych; nigdy nie logować ani commitować.                                |
-| `MIGRATION_DATABASE_URL`                                           | Rola migratora `sok_migrator`, uprawnienia DDL        | Używana wyłącznie w kontrolowanym deploy/import; nie przekazuj do runtime serwera.                      |
-| `BACKUP_DATABASE_URL`                                              | Rola backupu `sok_backup`, prawa odczytu              | Secret/env; używana przez backup; nigdy nie logować ani commitować.                                     |
-| `ID_PZK_ALLOCATOR_DATABASE_URL`                                    | Rola runtime `sok_app` do lokalnej bazy sekwencji     | Sekwencja dostępna tylko przez batchową funkcję SECURITY DEFINER; brak połączenia blokuje nowe pozycje. |
-| `ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL`                              | Rola bootstrap do weryfikacji/provisioningu alokatora | Tylko migrator/operacje; nie przekazywać do procesu aplikacji.                                          |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`                               | Rola bootstrapowa kontenera PostgreSQL                | Superuser inicjalizacyjny; tylko provisioning, nie używać jako roli runtime aplikacji.                  |
-| `SOK_MIGRATOR_PASSWORD`, `SOK_APP_PASSWORD`, `SOK_BACKUP_PASSWORD` | Hasła ról aplikacyjnych                               | Wstrzykiwane wyłącznie do init PostgreSQL/Compose z secret managera albo lokalnego `.env`.              |
-| `DEFAULT_ADMIN_PASSWORD`                                           | Sekret startowego administratora pustej instalacji    | Wstrzykiwany tylko na czas utworzenia konta; nie zapisuj w obrazie ani pliku przykładowym.              |
-| `HOST`, `PORT`                                                     | Adres i port procesu HTTP                             | Domyślnie bind lokalny za reverse proxy; publiczny dostęp przez HTTPS.                                  |
-| `TRUST_PROXY`, `PUBLIC_BASE_URL`, `COOKIE_SECURE`                  | Granica reverse proxy i bezpieczne cookie             | Ustaw zgodnie z faktycznym łańcuchem proxy; w produkcji HTTPS i Secure cookies.                         |
-| `SENTRY_DSN`                                                       | Endpoint telemetryczny błędów, jeśli używany          | Tylko sekret/env; scrub danych klienta i connection stringów.                                           |
-
-Aktualny `DATABASE_URL` runtime musi używać jawnego URL PostgreSQL. Nie ma
-fallbacku do innego silnika. Brak, błąd TLS lub brak połączenia blokuje
-readiness bez ujawnienia szczegółów w publicznej odpowiedzi.
-
-Compose inicjalizuje role `sok_migrator`, `sok_app` i `sok_backup` przez
-`docker/postgres/init-roles.sh`; `POSTGRES_USER` jest superuserem jednorazowej
-inicjalizacji wolumenu i nie może być użyty jako konto aplikacji. Migracje
-wykonuje `MIGRATION_DATABASE_URL`. Po migracjach `node scripts/grant-postgres-roles.mjs`
-nadaje role runtime/backup do istniejących tabel i ustawia default privileges;
-następnie seed/import używa
-`DATABASE_URL` roli `sok_app`. Backup używa `BACKUP_DATABASE_URL`. Zwykły
-Compose wymaga `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, haseł ról
-`SOK_*_PASSWORD` oraz URL-i `DATABASE_URL`, `MIGRATION_DATABASE_URL`,
-`BACKUP_DATABASE_URL`, `ID_PZK_ALLOCATOR_DATABASE_URL`,
-`ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL`. Alokator działa wyłącznie w lokalnym
-PostgreSQL. Każdy batch rezerwuje ID jednym wywołaniem SQL; rola aplikacji nie
-ma bezpośredniego dostępu do sekwencji.
-`SENTRY_DSN` jest opcjonalny; `DEFAULT_ADMIN_PASSWORD`
-jest wymagane tylko dla jednorazowego serwisu `db-bootstrap` z profilem `ops`.
-Pozostałe ustawienia z wartościami domyślnymi w `docker-compose.yml` nie są
-wymagane do zwykłego startu.
-
-## 3. Sekwencja wdrożenia release
-
-Po zatwierdzeniu wdrożenia release przebiega w następującej kolejności:
-
-1. Provision PostgreSQL 18 w prywatnej sieci; ustaw TLS, retencję, monitoring,
-   połączenia/pool limits oraz role runtime, migration i backup.
-2. Utwórz pustą bazę i zweryfikuj endpoint, wersję serwera, TLS oraz uprawnienia
-   przez izolowany preflight. Nie używaj produkcyjnych danych w CI.
-   Przy pierwszym provisioningu alokatora (nowa instalacja lub pierwsze
-   kontrolowane przełączenie istniejącej bazy), przy zatrzymanych writerach
-   wykonaj
-   jednorazowe `docker compose --profile ops run --rm db-bootstrap initialize-id-pzk`.
-   Alokatorowa baza musi jeszcze nie istnieć; skrypt utworzy ją i sekwencję
-   powyżej stanu sekwencji i istniejących pozycji. Rola bootstrapowa potrzebuje
-   `CREATEDB`.
-   Komenda stosuje także migracje głównej bazy.
-   Nie uruchamiaj jej ponownie dla już istniejącego alokatora ani po utracie jego
-   historii; wtedy odzyskaj najnowszą wiarygodną kopię. Zapewnij alokatorowi
-   niezależną kopię/retencję i przećwicz restore tej bazy.
-3. Zatwierdzony release job wykonuje PostgreSQL migration deploy jako osobny,
-   jednorazowy krok przed uruchomieniem aplikacji. Compose blokuje start serwera
-   na ukończenie migratora; migracje są odtwarzalne od pustej bazy. Po nich
-   sprawdź status i brak driftu.
-4. Po migracjach wykonaj granty dla runtime/backup, następnie seeduj tylko
-   brakujące dane startowe i bezpieczne konto administratora rolą runtime.
-   W osobnym, audytowalnym kroku importuj tylko aktywne cenniki z artefaktu
-   allowlistowanego z bazy źródłowej; potwierdź count/hash oraz
-   `prices:verify`.
-5. Uruchom aplikację po gotowej bazie. Readiness sprawdza połączenie i
-   wymagane schematyczne warunki, nie wykonuje DDL i nie zwraca hosta/SQL.
-6. Na stagingu przejdź smoke i E2E dla logowania, ofert Rury/Studnie, zapisów,
-   wyszukiwania, importów/eksportów CSV/XLSX/PDF/DOCX, zamówień, aktywnych
-   cenników, CAS/ownership oraz obsługi błędów bazy.
-7. Dopiero po zielonych CI, testach migracji i backup/restore drill oraz osobnym
-   GO na live przełącz ruch. Nie wykonuj dual-write.
-
-**Historyczny stan walidacji:** commit `2ef5d907` (1.56.4) przeszedł lokalne bramki
-pre-push: wersja, kodowanie, licencje, collisions, ratchet i cenniki; backend i
-frontend lint/typecheck; 573 zestawy / 5 734 testy oraz 23 testy Git safety.
-Lokalna aplikacja PostgreSQL 18.6 zwraca `/health/ready` HTTP 200; import
-aktywnego zestawu i backup/restore smoke zostały sprawdzone. To nie zastępuje
-produkcyjnej zgody, testu czystej instalacji Linux ani restore drillu
-dopasowanego do wymaganego RPO/RTO.
-
-## 4. Aktualizacja istniejącego hosta Docker
-
-Na przygotowanym hoście Linux aktualizację wydania uruchamia jedna komenda z
-repozytorium i skonfigurowanym `.env`:
-
-```bash
-npm run deploy -- docker v1.68.1
-```
-
-`v1.68.1` jest najnowszym opublikowanym wydaniem na 2026-12-03; przed
-wdrożeniem kolejnego sprawdź [GitHub Releases](https://github.com/blodytrav3l3r/Oferty_PV/releases).
-Skrypt wymaga czystego checkoutu, działającej usługi `app`, skonfigurowanego
-`.env` oraz taga wydania dostępnego na `origin`. `--dry-run` wyświetla kolejność
-kroków bez wykonania deployu. Właściwa komenda automatycznie sprawdza
-konfigurację, PostgreSQL, wykonuje i weryfikuje backup głównej bazy, pobiera tag,
-buduje obraz, zatrzymuje aplikację, uruchamia wyłącznie `db-migrate`, startuje
-aplikację i sprawdza readiness, aktywny cennik oraz PDF. Nie uruchamia
-`db-bootstrap` ani nie importuje pakietu cenników do istniejącej bazy.
-Lekki check PDF jest obowiązkowy; render testowy z logowaniem admina jest
-pomijany, jeżeli proces nie ma `SOK_ADMIN_PASSWORD` lub `DEFAULT_ADMIN_PASSWORD`.
-
-Zwykły restore głównej bazy pozostawia lokalną bazę alokatora bez zmian.
-Przy restore lub przenoszeniu całego klastra zachowaj najnowszy stan obu baz;
-jeśli stan alokatora jest cofnięty albo niepewny, wstrzymaj zapisy i nie
-inicjalizuj go ponownie z samego `MAX(ID_PZK)`. Utrata wszystkich aktualnych
-kopii alokatora może uniemożliwić odzyskanie numerów zużytych przez usunięte
-pozycje lub wycofane transakcje. Procedurę opisuje
-[`docs/cutover/order-position-ids.md`](cutover/order-position-ids.md).
-
-Jeśli migracja nie powiedzie się, aplikacja pozostaje zatrzymana. Jeśli kontrola
-po starcie zawiedzie, skrypt zatrzyma aplikację; nie odtworzy automatycznie
-backupu, bo mogłoby to usunąć zapisy wykonane po wdrożeniu. Recovery wymaga
-sprawdzenia stanu migracji oraz uzgodnionej procedury dla tej bazy.
-
-Ta komenda automatyzuje kroki na hoście po ręcznym uruchomieniu. Automatyczny
-trigger z CI wymaga skonfigurowania konkretnego hosta/runnera i sekretów dla tego
-środowiska; ten checkout nie konfiguruje jeszcze docelowego runnera.
-
-## 5. Backup, restore i rollback
-
-- Backup używa `pg_dump` custom archive i dedykowanej roli backupu; checksum i
-  archiwum są weryfikowane przed restore. Lokalny round-trip smoke przeszedł;
-  przed live wymagane są restore drill oraz zatwierdzenie retencji, świeżości,
-  monitoringu i RPO/RTO dla serwera docelowego.
-- Restore najpierw do izolowanego celu; sprawdź checksum, PostgreSQL/schema
-  version, `migrate deploy`, `prices:verify` i aplikacyjne smoke. Restore do
-  live wymaga osobnego GO.
-- Rollback aplikacji jest dozwolony tylko przy zgodności wersji schematu. Nie
-  odtwarzaj równoległych zapisów do dwóch baz. Stare źródło pozostaje
-  read-only wyłącznie przez uzgodniony okres przejściowy i zgodnie z polityką
-  retencji.
-- Restore wymaga jawnego celu przez zmienną środowiskową `RESTORE_DB_URL` — nigdy
-  nie przekazuj URL ani hasła jako argumentu procesu. Ustaw zmienną w bieżącym
-  procesie z bezpiecznego źródła sekretów. Przykład PowerShell dla izolowanej
-  lokalnej bazy testowej (zastąp nazwę pliku nazwą swojej kopii):
-
-    ```powershell
-    if (-not $env:RESTORE_DB_URL) { throw 'Brak RESTORE_DB_URL' }
-    node scripts/restore-db.js 'data/backups/backup_YYYY-MM-DD_TIMESTAMP.dump'
-    Remove-Item Env:RESTORE_DB_URL
-    ```
-
-    Przywrócenie do bazy runtime wymaga jawnego `--live` i celu `RESTORE_DB_URL`
-    używającego osobnej roli wskazanej przez `MIGRATION_DATABASE_URL`. Rola
-    runtime `DATABASE_URL` jest odrzucana. Po odtworzeniu migracje i granty
-    uruchamia rola migracyjna. Produkcyjny restore nadal wymaga osobnego GO.
-    Nie umieszczaj sekretnego URL w historii shella ani logach.
-
-## 5. Sieć HTTP i reverse proxy
-
-S.O.K. nadal udostępnia HTTP aplikacji za reverse proxy. W produkcji proxy
-obsługuje TLS/certyfikaty, przekierowanie HTTP→HTTPS i nagłówki proxy; port
-procesu aplikacji nie powinien być publicznie dostępny. Ustaw
-`TRUST_PROXY` i `PUBLIC_BASE_URL` zgodnie z topologią, a `COOKIE_SECURE` dla
+Zalecany wariant self-hosted to serwer Ubuntu lub Debian z systemd i Docker
+Engine. `docker-compose.yml` uruchamia aplikację i PostgreSQL 18 lokalnie na
+tym samym hoście. PostgreSQL przechowuje dane w wolumenie `postgres-data`, a
+backupy aplikacji w oddzielnym wolumenie `sok-backups`. Baza nie ma
+opublikowanego portu hosta; aplikacja jest wystawiona wyłącznie na
+`127.0.0.1:3000` i powinna być dostępna dla użytkowników przez reverse proxy
 HTTPS.
 
-Po wdrożeniu sprawdź `/health`, `/health/ready`, logowanie, bezpieczne cookie,
-iframe modułów, import XLSX, eksport/druk PDF-DOCX, clipboard i podstawowe
-przepływy w obsługiwanych przeglądarkach. Publiczne health endpoints nie
-ujawniają connection stringu, SQL, hosta ani sekretów.
+Nie jest wymagany AWS, S3 ani zarządzana usługa zewnętrzna. Runtime korzysta z
+lokalnego PostgreSQL. Pierwsza instalacja i budowanie obrazów wymagają jednak
+dostępu do źródeł pakietów lub przygotowanego lokalnego mirroru/cache (m.in.
+repozytorium Docker, obrazy bazowe i npm). Sam runtime aplikacji nie wymaga tych
+źródeł.
+
+Instalator Linux wymaga Ubuntu/Debian, systemd, uprawnień administratora oraz
+Docker Engine i wtyczki Compose. Jeśli Docker nie jest zainstalowany, skrypt
+pobiera pakiety z oficjalnego repozytorium Docker. Czysta instalacja na
+docelowym serwerze nadal wymaga wykonania i odbioru przez administratora.
+
+## Świeża instalacja produkcyjna
+
+1. Przygotuj zaufany, kompletny checkout lub pakiet wydania S.O.K. na serwerze.
+   Nie umieszczaj `.env` ani plików sekretów w Git.
+2. Na Ubuntu/Debian uruchom z katalogu repozytorium:
+
+    ```bash
+    sudo bash install-linux-server.sh
+    ```
+
+3. Instalator zbuduje obraz, uruchomi lokalny PostgreSQL 18, utworzy `.env` z
+   losowymi sekretami, zastosuje migracje, zainicjalizuje osobną bazę
+   `sok_id_allocator`, wykona seed, skonfiguruje konto administratora i
+   zaimportuje zatwierdzony pakiet aktywnych cenników. Na końcu czeka na
+   gotowość aplikacji.
+4. Pierwsze hasło administratora jest zapisane z uprawnieniami `0600` w
+   `~/.config/sok/install-admin-password.txt` dla konta, które uruchomiło
+   instalator przez `sudo`. Zmień je po pierwszym logowaniu.
+5. Skonfiguruj firmowy DNS i reverse proxy HTTPS do `127.0.0.1:3000`. Nie
+   wystawiaj portu PostgreSQL ani socketu Dockera do sieci użytkowników.
+6. Zweryfikuj `/health/ready`, `/api/version`, logowanie, zapis testowej oferty,
+   eksport PDF oraz backup i odtworzenie obu baz przed dopuszczeniem danych
+   produkcyjnych.
+
+Instalator odmawia pracy na istniejącym wolumenie bez opcji
+`--resume-existing-volume`, wpisania `RESUME` i osobnego potwierdzenia
+`MIGRATE AND SEED`. Wymaga wtedy zachowanego `.env` z dotychczasowymi danymi
+dostępowymi. Ta ścieżka służy wyłącznie do wznowienia przerwanej instalacji po
+sprawdzeniu kopii. Nie używaj jej do aktualizacji wersji.
+
+## Konfiguracja i dane lokalne
+
+Instalator Linux generuje poświadczenia do lokalnego `.env`. Główna baza oraz
+alokator są osobnymi bazami logicznymi tego samego lokalnego kontenera
+PostgreSQL. `ID_PZK_ALLOCATOR_DATABASE_URL` wskazuje rolę runtime do funkcji
+rezerwującej zakres; `ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL` służy wyłącznie do
+kontrolowanych operacji administracyjnych. Nie przekazuj roli bootstrapowej do
+procesu aplikacji.
+
+| Ustawienie                                                         | Użycie                                                               |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `DATABASE_URL`                                                     | Główna baza aplikacji, rola `sok_app`.                               |
+| `MIGRATION_DATABASE_URL`                                           | Migracje i kontrolowane granty, rola `sok_migrator`.                 |
+| `BACKUP_DATABASE_URL`                                              | Backup głównej bazy, rola `sok_backup`.                              |
+| `ID_PZK_ALLOCATOR_DATABASE_URL`                                    | Lokalny alokator ID_PZK, rola `sok_app`.                             |
+| `ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL`                              | Bootstrap/weryfikacja alokatora; sekret administracyjny.             |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`                               | Inicjalizacja PostgreSQL; konto bootstrapowe, nie konto runtime.     |
+| `SOK_MIGRATOR_PASSWORD`, `SOK_APP_PASSWORD`, `SOK_BACKUP_PASSWORD` | Lokalne role PostgreSQL.                                             |
+| `DEFAULT_ADMIN_PASSWORD`                                           | Hasło początkowe; instalator tworzy je i zapisuje poza repozytorium. |
+| `TRUST_PROXY`, `COOKIE_SECURE`                                     | Ustawienia reverse proxy HTTPS; instalator wymaga `1` i `true`.      |
+| `SENTRY_DSN`                                                       | Opcjonalna integracja zewnętrzna; puste pole nie blokuje działania.  |
+
+Właściciel może przechowywać sekrety lokalnie w chronionym `.env`; secret
+manager nie jest wymagany. Zabezpiecz dostęp systemowy do `.env`, backupów,
+wolumenów i socketu Dockera.
+
+### Backup i ograniczenia alokatora ID_PZK
+
+Standardowe `npm run backup` / backup wykonywany przez aktualizator obejmuje
+główną bazę aplikacji, ale nie osobną bazę `sok_id_allocator`. Obie bazy są w
+tym samym klastrze PostgreSQL i tym samym wolumenie Docker, więc rozdzielenie
+logiczne nie stanowi niezależnej kopii ani niezależnej domeny awarii. Przed
+produkcją administrator musi skonfigurować i sprawdzić kopię alokatora razem z
+kopią głównej bazy oraz przećwiczyć ich odtwarzanie.
+
+Zwykły restore głównej bazy pozostawia alokator bez zmian. Przy odtworzeniu
+całego klastra zachowaj najnowszy stan obu baz. Jeśli stan alokatora jest
+cofnięty albo nieznany, zatrzymaj zapisy nowych pozycji i uruchom
+`npm run id-pzk-allocator:verify`; nie inicjalizuj sekwencji ponownie z
+`MAX(ID_PZK)`. Utrata wszystkich kopii alokatora może uniemożliwić odzyskanie
+numerów zużytych przez usunięte rekordy i wycofane transakcje. Szczegóły:
+[`cutover/order-position-ids.md`](cutover/order-position-ids.md).
+
+## Aktualizacja istniejącej instalacji Linux + Docker
+
+Używaj wskazanego taga wydania przez `scripts/deploy.mjs`. Zwykła aktualizacja
+nie uruchamia instalatora, nie resetuje wolumenów i nie importuje ponownie
+cenników.
+
+Wymagania: `.env` i checkout produkcyjny z czystym `git status`, działające
+usługi `app` i `postgres`, Git, Node.js `>=22.13`, npm, Docker Engine i Compose.
+Backup jest wykonywany z działającego kontenera `app`, dlatego nie zatrzymuj
+tych usług przed rozpoczęciem.
+
+```bash
+cd /ścieżka/do/Oferty_PV
+git status --short --branch
+docker compose ps
+npm run deploy -- docker v1.68.4 --dry-run
+npm run deploy -- docker v1.68.4
+
+docker compose ps
+curl -fsS http://127.0.0.1:3000/health/ready
+curl -fsS http://127.0.0.1:3000/api/version
+```
+
+`v1.68.4` to bieżący tag w tym repozytorium na 2026-12-06. Przed aktualizacją
+wybierz zatwierdzony tag dostępny na skonfigurowanym `origin` i podstaw go w obu
+komendach. Skrypt wymaga czystego checkoutu, tworzy i sprawdza backup głównej
+bazy, pobiera tag, buduje obraz, zatrzymuje aplikację, uruchamia tylko
+`db-migrate`, ponownie startuje aplikację i sprawdza readiness, aktywne cenniki
+oraz PDF. Checkout pozostaje na wdrożonym tagu.
+
+Jeśli migracja zawiedzie, aplikacja nie zostanie uruchomiona. Jeśli smoke po
+starcie zawiedzie, skrypt zatrzyma aplikację i pozostawi bazy bez automatycznego
+restore. Zabezpiecza to przed utratą zapisów powstałych po wdrożeniu; administrator
+diagnozuje przyczynę i wykonuje naprawę do przodu zgodnie z uzgodnioną procedurą.
+
+### Rollback
+
+`npm run rollback` jest obecnie celowo zablokowane: wykonanie kończy się
+`Rollback NO-GO`. Kod nie wykonuje odwróconej projekcji relacyjnych pozycji do
+JSON i nie odtwarza automatycznie starego backupu. Nie cofaj samej wersji
+aplikacji po zapisach nowej wersji. Po błędzie wdrażaj poprawkę do przodu;
+odtworzenie backupu wymaga osobnego planu, bo może usunąć nowsze dane.
+
+## Granice weryfikacji
+
+Kontraktowe testy instalatora i pełna lokalna walidacja nie dowodzą czystej
+instalacji na serwerze ani działania konkretnego środowiska produkcyjnego.
+Przed uruchomieniem sprzedażowym zweryfikuj host, reverse proxy, retencję
+backupów, odtworzenie obu baz i procedurę awaryjną. Instalacja runtime nie
+wymaga zewnętrznego AWS/S3 ani monitoringu SaaS; sieć, DNS, certyfikaty i kopie
+mogą pozostać wewnątrz infrastruktury właściciela.

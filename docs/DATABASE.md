@@ -5,16 +5,17 @@
 **ORM:** Prisma ORM 7
 
 **Status:** PostgreSQL 18 jest jedynym providerem runtime, development, CI i
-aktywnych testów. Szczegóły aktywnej konfiguracji opisują `prisma/schema.prisma`,
-`prisma.config.ts`, `docker-compose.yml` i aktualne skrypty. Poniższe liczby i
-wyniki są historyczną walidacją wydania 1.56.4, a nie bieżącym wynikiem testów.
+aktywnych testów. Produkcyjny wariant wspierany w repozytorium uruchamia
+PostgreSQL i aplikację lokalnie w Docker Compose na serwerze właściciela.
+Szczegóły aktywnej konfiguracji opisują `prisma/schema.prisma`,
+`prisma.config.ts`, `docker-compose.yml` i aktualne skrypty.
 
-**Potwierdzona walidacja (2026-11-05):** lokalna instancja PostgreSQL 18.6,
-aplikacja `/health/ready` HTTP 200, `prices:verify` dla trzech aktywnych list
-(1 023 pozycje), smoke backup/restore oraz pełne bramki pre-push:
-573 zestawy / 5 734 testy i 23 testy Git safety. Nie wykonano produkcyjnego
-cutoveru ani czystej instalacji na Ubuntu/Debian; są to odrębne działania
-operacyjne i nie wynikają z lokalnej walidacji.
+**Potwierdzona walidacja (2026-12-06):** `npm run validate` zakończyło się
+kodem 0 na commicie `93c018f2`. `prices:verify` zgłosiło różnice między
+aktywnymi cennikami testowej bazy a pakietem startowym, ale zakończyło się
+poprawnie. Nie wykonano czystej instalacji ani wdrożenia na produkcyjnym
+serwerze Ubuntu/Debian; lokalna walidacja nie jest dowodem dla konkretnego
+hosta.
 
 ## 1. Zasady docelowego schematu
 
@@ -42,9 +43,10 @@ operacyjne i nie wynikają z lokalnej walidacji.
 
 ## 2. Docelowy lifecycle i migracje
 
-1. Przygotuj pustą bazę PostgreSQL 18 w prywatnej sieci oraz oddzielne role
-   runtime, migrator i backup o minimalnych uprawnieniach. Połączenia zdalne
-   wymagają zweryfikowanego TLS.
+1. Produkcyjny Docker Compose uruchamia PostgreSQL 18 na tym samym serwerze co
+   aplikację. Przygotuj chroniony `.env` i oddzielne role runtime, migrator,
+   backup oraz bootstrap o minimalnych uprawnieniach. Port PostgreSQL pozostaje
+   nieopublikowany. Zdalna baza nie jest wymagana przez wspieraną instalację.
 2. Migrator odtwarza schemat wyłącznie z zatwierdzonej historii PostgreSQL.
    `migrate dev` jest przeznaczone do izolowanej bazy developerskiej i review
    wygenerowanego SQL; release używa `migrate deploy` jako kontrolowanego,
@@ -63,7 +65,8 @@ operacyjne i nie wynikają z lokalnej walidacji.
 
 **Status wykonania:** schemat PostgreSQL, kanoniczne migracje, bootstrap ról,
 importer aktywnych cenników, preflight oraz narzędzia operacyjne są
-zaimplementowane i przeszły lokalną walidację na PostgreSQL 18. Runbook
+zaimplementowane; pełne `npm run validate` przeszło lokalnie 2026-12-06.
+Runbook
 [`cutover/active-pricelists.md`](cutover/active-pricelists.md) opisuje pakiet
 cen i jego automatyczny import przez instalatory. Produkcyjny rollout nie został
 wykonany i wymaga osobnej akceptacji oraz walidacji konkretnego środowiska.
@@ -86,11 +89,11 @@ wykonany i wymaga osobnej akceptacji oraz walidacji konkretnego środowiska.
 
 ## 4. Backup i restore
 
-Docelowy backup korzysta z `pg_dump` w formacie umożliwiającym kontrolowany
-restore albo z oficjalnej usługi backupu wybranego hosta. Proces powinien
-uruchamiać dedykowana rola backupu, niezależna od runtime. Connection stringi,
-hasła i certyfikaty pobieraj z secret managera; nie umieszczaj ich w repo,
-logach, dokumentacji ani argv widocznym dla innych procesów.
+Backup głównej bazy korzysta z `pg_dump` w formacie umożliwiającym kontrolowany
+restore i uruchamia go dedykowana rola backupu, niezależna od runtime. Sekrety
+mogą być przechowywane w chronionym lokalnym `.env`; secret manager nie jest
+wymagany. Nie umieszczaj ich w repo, logach, dokumentacji ani argv widocznym
+dla innych procesów.
 
 Backup otrzymuje plik SHA-256; po weryfikacji archiwum skrypt próbuje zapisać marker
 ostatniej poprawnej kopii z czasem, nazwą, rozmiarem, sumą i statusem. Marker
