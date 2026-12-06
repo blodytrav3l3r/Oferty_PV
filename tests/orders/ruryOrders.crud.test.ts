@@ -2,7 +2,7 @@ import request from 'supertest';
 import express from 'express';
 import ruryOrdersRouter from '../../src/routes/orders/ruryOrders.crud';
 import prisma from '../../src/prismaClient';
-import { allocateOrderPositionId, IdPzkAllocatorError } from '../../src/services/idPzkAllocator';
+import { allocateOrderPositionIds, IdPzkAllocatorError } from '../../src/services/idPzkAllocator';
 import { getNumberingYear } from '../../src/utils/numberingYear';
 
 const mockUser: any = { id: 'user-id', role: 'user', subUsers: [] };
@@ -28,7 +28,9 @@ jest.mock('../../src/utils/logger', () => ({
 }));
 
 jest.mock('../../src/services/idPzkAllocator', () => ({
-    allocateOrderPositionId: jest.fn().mockResolvedValue(123n),
+    allocateOrderPositionIds: jest.fn(async (count: number) =>
+        Array.from({ length: count }, (_value, index) => BigInt(123 + index))
+    ),
     IdPzkAllocatorError: class IdPzkAllocatorError extends Error {}
 }));
 
@@ -118,7 +120,9 @@ beforeEach(() => {
     ]);
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
     mockPositionDelegates();
-    (allocateOrderPositionId as jest.Mock).mockResolvedValue(123n);
+    (allocateOrderPositionIds as jest.Mock).mockImplementation(async (count: number) =>
+        Array.from({ length: count }, (_value, index) => BigInt(123 + index))
+    );
 });
 
 describe('Rury Orders CRUD', () => {
@@ -140,7 +144,9 @@ describe('Rury Orders CRUD', () => {
         ]);
         (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
         mockPositionDelegates();
-        (allocateOrderPositionId as jest.Mock).mockResolvedValue(123n);
+        (allocateOrderPositionIds as jest.Mock).mockImplementation(async (count: number) =>
+            Array.from({ length: count }, (_value, index) => BigInt(123 + index))
+        );
         app = createApp();
     });
 
@@ -293,7 +299,7 @@ describe('Rury Orders CRUD', () => {
         });
 
         it('fail-closed gdy alokator ID_PZK jest niedostępny', async () => {
-            (allocateOrderPositionId as jest.Mock).mockRejectedValue(
+            (allocateOrderPositionIds as jest.Mock).mockRejectedValue(
                 new IdPzkAllocatorError('allocator unavailable')
             );
 
