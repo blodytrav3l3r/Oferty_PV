@@ -23,6 +23,7 @@
 const { execFileSync, spawn } = require('child_process');
 const { join, resolve } = require('path');
 const { createIsolatedPostgresSchema } = require('./isolatedPostgres.cjs');
+const { startIdPzkHighWaterFixture } = require('./idPzkHighWaterFixture.cjs');
 
 const ROOT = resolve(__dirname, '..', '..');
 const SPAWN = process.argv.includes('--spawn');
@@ -61,46 +62,61 @@ const ORDER_ID = 'e2e-qe-switch-1';
 
 async function startServer() {
     const dbUrl = (await createIsolatedPostgresSchema('qe_switch')).databaseUrl;
-    const { existsSync, symlinkSync } = require('fs');
-    const distGen = join(ROOT, 'dist', 'generated');
-    if (!existsSync(distGen)) {
-        symlinkSync(join(ROOT, 'generated'), distGen, 'junction');
-    }
-    const server = spawn(process.execPath, [join(ROOT, 'dist', 'server.js')], {
-        cwd: ROOT,
-        env: {
-            ...process.env,
-            PORT: '3177',
-            DATABASE_URL: dbUrl,
-            ID_PZK_ALLOCATOR_DATABASE_URL: dbUrl,
-            DEFAULT_ADMIN_PASSWORD: ADMIN_PASSWORD,
-            NODE_ENV: 'development'
-        },
-        stdio: 'pipe'
-    });
-    server.stderr.on('data', (d) => {
-        if (SPAWN_VERBOSE) process.stderr.write(d);
-    });
-    server.stdout.on('data', (d) => {
-        if (SPAWN_VERBOSE) process.stdout.write(d);
-    });
-    const deadline = Date.now() + 30000;
-    let ok = false;
-    while (Date.now() < deadline) {
-        try {
-            const r = await fetch(`${BASE}/health`);
-            if (r.status === 200) {
-                ok = true;
-                break;
+    const idPzkFixture = await startIdPzkHighWaterFixture(dbUrl);
+    let server;
+    try {
+        const { existsSync, symlinkSync } = require('fs');
+        const distGen = join(ROOT, 'dist', 'generated');
+        if (!existsSync(distGen)) {
+            symlinkSync(join(ROOT, 'generated'), distGen, 'junction');
+        }
+        server = spawn(process.execPath, [join(ROOT, 'dist', 'server.js')], {
+            cwd: ROOT,
+            env: {
+                ...process.env,
+                PORT: '3177',
+                DATABASE_URL: dbUrl,
+                ID_PZK_ALLOCATOR_DATABASE_URL: dbUrl,
+                ...idPzkFixture.env,
+                DEFAULT_ADMIN_PASSWORD: ADMIN_PASSWORD,
+                NODE_ENV: 'development'
+            },
+            stdio: 'pipe'
+        });
+        server.stderr.on('data', (d) => {
+            if (SPAWN_VERBOSE) process.stderr.write(d);
+        });
+        server.stdout.on('data', (d) => {
+            if (SPAWN_VERBOSE) process.stdout.write(d);
+        });
+        const close = async () => {
+            if (server.exitCode === null && server.signalCode === null) {
+                await new Promise((resolveExit) => {
+                    server.once('exit', resolveExit);
+                    server.kill();
+                });
             }
-        } catch (_) {}
-        await new Promise((r) => setTimeout(r, 1000));
-    }
-    if (!ok) {
-        server.kill();
+            await idPzkFixture.close();
+        };
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+            try {
+                const r = await fetch(`${BASE}/health`);
+                if (r.status === 200) return { process: server, close };
+            } catch (_) {}
+            await new Promise((r) => setTimeout(r, 1000));
+        }
         throw new Error('Serwer testowy nie wystartowal (health check)');
+    } catch (error) {
+        if (server && server.exitCode === null && server.signalCode === null) {
+            await new Promise((resolveExit) => {
+                server.once('exit', resolveExit);
+                server.kill();
+            });
+        }
+        await idPzkFixture.close();
+        throw error;
     }
-    return server;
 }
 
 async function waitModuleFrame(page, mod) {
@@ -497,7 +513,10 @@ async function waitModuleFrame(page, mod) {
         console.log('FAIL [exception] ' + errors[errors.length - 1]);
     } finally {
         await browser.close();
-        if (server) server.kill();
+        if (server) {
+            server.process.kill();
+            await server.close();
+        }
     }
     console.log(`WYNIK qeQuickEditSwitch: ${failed ? 'FAIL' : 'PASS'} (${passedCount} passed)`);
     if (failed) {

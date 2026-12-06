@@ -1063,6 +1063,29 @@ function _excelVirtualHandleKeydown(e) {
     if (!document.getElementById('excel-table-overlay')) return;
     if (
         (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        String(e.key).toLowerCase() === 'c'
+    ) {
+        const active = document.activeElement;
+        const hasTextSelection =
+            active &&
+            (active.tagName === 'TEXTAREA' ||
+                (active.tagName === 'INPUT' &&
+                    ['text', 'search', 'url', 'tel', 'password'].includes(active.type))) &&
+            active.selectionStart !== active.selectionEnd;
+        const hasGridSelection =
+            (typeof _excelSelectedCells !== 'undefined' && _excelSelectedCells.length > 0) ||
+            (typeof _excelSelectedCols !== 'undefined' && _excelSelectedCols.length > 0) ||
+            (typeof window !== 'undefined' && window._excelVirtualSelectionRange);
+        if (hasGridSelection && !hasTextSelection && typeof document.execCommand === 'function') {
+            e.preventDefault();
+            document.execCommand('copy');
+            return;
+        }
+    }
+    if (
+        (e.ctrlKey || e.metaKey) &&
         !e.shiftKey &&
         !e.altKey &&
         String(e.key).toLowerCase() === 'a'

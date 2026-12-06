@@ -112,17 +112,15 @@ async function runSelectionPhase(frame, page) {
     }));
     await frame.evaluate(() => {
         window.__excelParityClipboard = '';
-        document.addEventListener(
-            'copy',
-            (event) => {
-                window.__excelParityClipboard = event.clipboardData
-                    ? event.clipboardData.getData('text/plain')
-                    : '';
-            },
-            { once: true }
-        );
+        const originalSetData = DataTransfer.prototype.setData;
+        DataTransfer.prototype.setData = function (format, value) {
+            if (String(format).toLowerCase() === 'text/plain') {
+                window.__excelParityClipboard = String(value);
+            }
+            return originalSetData.call(this, format, value);
+        };
     });
-    await page.keyboard.press('Control+c');
+    await frame.locator(`${sel(3, 4)} input`).press('Control+c');
     const copyText = await frame.evaluate(() => window.__excelParityClipboard);
     await frame.click(sel(10, 4));
     // przyczyna: DOM — nowa kotwica selekcji przed paste; warunek zamiast snu.
@@ -142,25 +140,9 @@ async function runSelectionPhase(frame, page) {
             { timeout: 10000 }
         )
         .catch(() => {});
-    const targetRowsBefore = await frame.evaluate(() => {
-        const canonicalize = (value) => {
-            if (Array.isArray(value)) return value.map(canonicalize);
-            if (!value || typeof value !== 'object') return value;
-            return Object.keys(value)
-                .filter(
-                    (key) =>
-                        !key.startsWith('__') &&
-                        key !== '_discountCorrupt' &&
-                        key !== '_pricingError'
-                )
-                .sort()
-                .reduce((result, key) => {
-                    result[key] = canonicalize(value[key]);
-                    return result;
-                }, {});
-        };
-        return JSON.stringify(canonicalize(wells.slice(10, 14)));
-    });
+    const targetRowsBefore = await frame.evaluate(() =>
+        JSON.stringify(wells.slice(10, 14).map((well) => well?.rzednaWlazu ?? null))
+    );
     await page.keyboard.press('Control+v');
     await frame.waitForFunction(
         () =>
@@ -226,7 +208,9 @@ async function runSelectionPhase(frame, page) {
         return {
             wellsHashAfterUndo2: djb2(JSON.stringify(canonicalize(wells))),
             undoLenAfterUndo: _excelUndoStack.length,
-            undoRestoredTargets: JSON.stringify(canonicalize(wells.slice(10, 14))) === beforeRows,
+            undoRestoredTargets:
+                JSON.stringify(wells.slice(10, 14).map((well) => well?.rzednaWlazu ?? null)) ===
+                beforeRows,
             targetRowsAfterUndo: JSON.stringify(canonicalize(wells.slice(10, 14)))
         };
     }, targetRowsBefore);

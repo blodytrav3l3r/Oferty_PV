@@ -660,6 +660,22 @@ function _draftStripEphemeralItem(item) {
 }
 
 /**
+ * Legacy przejścia dostają techniczne id w pamięci podczas ładowania.
+ * Identyfikator nie oznacza niezapisanej zmiany treści zamówienia.
+ * @param {*} item
+ * @returns {*}
+ */
+function _draftStripOrderTransition(item) {
+    var copy = _draftStripEphemeralItem(item);
+    if (!copy || typeof copy !== 'object' || Array.isArray(copy)) return copy;
+    var comparable = {};
+    Object.keys(copy).forEach(function (key) {
+        if (key !== 'id') comparable[key] = copy[key];
+    });
+    return comparable;
+}
+
+/**
  * Czyści kopię studni z pól efemerycznych well-level + item-level (nie mutuje).
  * @param {*} well
  * @returns {*}
@@ -856,7 +872,7 @@ function _draftComparablePayload(kind, payload) {
                 if (k === 'config' && Array.isArray(w.config))
                     copy.config = w.config.map(_draftStripEphemeralItem);
                 else if (k === 'przejscia' && Array.isArray(w.przejscia))
-                    copy.przejscia = w.przejscia.map(_draftStripEphemeralItem);
+                    copy.przejscia = w.przejscia.map(_draftStripOrderTransition);
                 else copy[k] = w[k];
             });
             return copy;

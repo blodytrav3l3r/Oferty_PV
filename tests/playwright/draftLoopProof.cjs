@@ -24,6 +24,7 @@
 const { execFileSync, spawn } = require('child_process');
 const { join, resolve } = require('path');
 const { createIsolatedPostgresSchema } = require('./isolatedPostgres.cjs');
+const { startIdPzkHighWaterFixture } = require('./idPzkHighWaterFixture.cjs');
 
 const ROOT = resolve(__dirname, '..', '..');
 const SPAWN = process.argv.includes('--spawn');
@@ -70,50 +71,61 @@ async function startServer() {
     const { existsSync, symlinkSync } = require('fs');
     const { delimiter } = require('path');
     const { databaseUrl: dbUrl } = await createIsolatedPostgresSchema('draft_loop');
-    const distGen = join(ROOT, 'dist', 'generated');
-    if (!existsSync(distGen)) {
-        symlinkSync(join(ROOT, 'generated'), distGen, 'junction');
-    }
-    const withBin = (extra) => ({
-        ...process.env,
-        PATH: join(ROOT, 'node_modules', '.bin') + delimiter + (process.env.PATH || ''),
-        ...extra
-    });
-    const server = spawn(process.execPath, [join(ROOT, 'dist', 'server.js')], {
-        cwd: ROOT,
-        env: {
-            ...process.env,
-            PORT: '3177',
-            DATABASE_URL: dbUrl,
-            ID_PZK_ALLOCATOR_DATABASE_URL: dbUrl,
-            DEFAULT_ADMIN_PASSWORD: ADMIN_PASSWORD,
-            NODE_ENV: 'development'
-        },
-        stdio: 'pipe'
-    });
-    server.stderr.on('data', (d) => {
-        if (SPAWN_VERBOSE) process.stderr.write(d);
-    });
-    server.stdout.on('data', (d) => {
-        if (SPAWN_VERBOSE) process.stdout.write(d);
-    });
-    const deadline = Date.now() + 30000;
-    let ok = false;
-    while (Date.now() < deadline) {
-        try {
-            const r = await fetch(`${BASE}/health`);
-            if (r.status === 200) {
-                ok = true;
-                break;
+    const idPzkFixture = await startIdPzkHighWaterFixture(dbUrl);
+    let server;
+    try {
+        const distGen = join(ROOT, 'dist', 'generated');
+        if (!existsSync(distGen)) {
+            symlinkSync(join(ROOT, 'generated'), distGen, 'junction');
+        }
+        server = spawn(process.execPath, [join(ROOT, 'dist', 'server.js')], {
+            cwd: ROOT,
+            env: {
+                ...process.env,
+                PATH: join(ROOT, 'node_modules', '.bin') + delimiter + (process.env.PATH || ''),
+                PORT: '3177',
+                DATABASE_URL: dbUrl,
+                ID_PZK_ALLOCATOR_DATABASE_URL: dbUrl,
+                ...idPzkFixture.env,
+                DEFAULT_ADMIN_PASSWORD: ADMIN_PASSWORD,
+                NODE_ENV: 'development'
+            },
+            stdio: 'pipe'
+        });
+        server.stderr.on('data', (d) => {
+            if (SPAWN_VERBOSE) process.stderr.write(d);
+        });
+        server.stdout.on('data', (d) => {
+            if (SPAWN_VERBOSE) process.stdout.write(d);
+        });
+        const close = async () => {
+            if (server.exitCode === null && server.signalCode === null) {
+                await new Promise((resolveExit) => {
+                    server.once('exit', resolveExit);
+                    server.kill();
+                });
             }
-        } catch (_) {}
-        await new Promise((r) => setTimeout(r, 1000));
-    }
-    if (!ok) {
-        server.kill();
+            await idPzkFixture.close();
+        };
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+            try {
+                const r = await fetch(`${BASE}/health`);
+                if (r.status === 200) return { process: server, close };
+            } catch (_) {}
+            await new Promise((r) => setTimeout(r, 1000));
+        }
         throw new Error('Serwer testowy nie wystartowal (health check)');
+    } catch (error) {
+        if (server && server.exitCode === null && server.signalCode === null) {
+            await new Promise((resolveExit) => {
+                server.once('exit', resolveExit);
+                server.kill();
+            });
+        }
+        await idPzkFixture.close();
+        throw error;
     }
-    return server;
 }
 
 /* ── Helpery modulowe (wzorzec draftRecovery.cjs) ── */
@@ -247,30 +259,26 @@ async function enterOrder(frame, orderId) {
         });
         check('A cennik ma przejscie', !!runtime.productId, JSON.stringify(runtime).slice(0, 120));
 
+        const orderWell = await frame.evaluate((transition) => {
+            const well = createNewWell('S-LOOP', '1000');
+            well.id = 'w-loop-1';
+            well.rzednaDna = 0;
+            well.przejscia = [transition];
+            return toWellOrderDTO(well);
+        }, {
+            productId: runtime.productId,
+            angle: 90,
+            rzednaWlaczenia: 1.5,
+            flowType: runtime.wlot
+        });
         const orderDoc = {
             id: ORDER_ID,
             clientName: 'E2E-LOOP',
             number: 'E2E/LOOP-1',
             date: '2026-09-16',
-            wells: [
-                {
-                    id: 'w-loop-1',
-                    name: 'S-LOOP',
-                    dn: '1000',
-                    rzednaDna: 0,
-                    config: [],
-                    przejscia: [
-                        {
-                            productId: runtime.productId,
-                            angle: 90,
-                            rzednaWlaczenia: 1.5,
-                            flowType: runtime.wlot
-                        }
-                    ]
-                }
-            ],
+            wells: [orderWell],
             wellDiscounts: {},
-            visiblePrzejsciaTypes: [],
+            visiblePrzejsciaTypes: ['GRP'],
             transportMode: 'full',
             wizard: { globalParams: {}, currentStep: 5 }
         };
@@ -449,30 +457,21 @@ async function enterOrder(frame, orderId) {
         if (bModal !== 0) {
             bDump = await frame.evaluate((orderId) => {
                 try {
-                    const canon = function (v) {
-                        if (v === null || typeof v !== 'object') return JSON.stringify(v);
-                        if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
-                        const ks = Object.keys(v).sort();
-                        return (
-                            '{' +
-                            ks.map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') +
-                            '}'
-                        );
-                    };
                     const uid = window.currentUser && window.currentUser.id;
                     const raw = localStorage.getItem(
                         window.draftStore.buildDraftKey(uid, 'order_studnie', orderId)
                     );
                     const draft = raw ? JSON.parse(raw) : null;
-                    const dp = draft ? canon(draft.payload) : 'brak-draftu';
-                    const lp = canon({
-                        fields: window.getOfferFormFields ? window.getOfferFormFields() : null,
-                        wells: window.wells
-                    });
-                    // Pierwsza roznica draft vs live (skrot do 400 znakow kontekstu).
-                    let i = 0;
-                    while (i < dp.length && i < lp.length && dp[i] === lp[i]) i++;
-                    return `draftLen=${dp.length} liveLen=${lp.length} firstDiff@${i}: ...${dp.slice(Math.max(0, i - 120), i + 280)}`;
+                    const cfg = window._draftKindConfig && window._draftKindConfig.order_studnie;
+                    const saved = cfg
+                        ? window.draftAutosave.currentSaved('order_studnie', cfg, orderId)
+                        : null;
+                    const savedDiff = draft && draft.payload && saved && saved.payload
+                        ? window.draftAutosave.describeDiff(
+                              'order_studnie', draft.payload, saved.payload, saved.isNew, { ignorePii: true }
+                          )
+                        : null;
+                    return JSON.stringify({ savedSlim: saved && saved.slim, savedDiff });
                 } catch (e) {
                     return 'dump error: ' + String((e && e.message) || e);
                 }
@@ -582,7 +581,10 @@ async function enterOrder(frame, orderId) {
         errors.push('FATAL: ' + (e && e.message ? e.message : String(e)));
     } finally {
         await browser.close();
-        if (server) server.kill();
+        if (server) {
+            server.process.kill();
+            await server.close();
+        }
         if (failed) {
             console.error('\n❌ FAILED:');
             errors.forEach((e) => console.error('  ' + e));
