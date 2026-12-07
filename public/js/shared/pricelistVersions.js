@@ -3529,10 +3529,14 @@
                             '</div>'
                     );
                 }
-                // Podgląd (moduł oferty) = cennik obowiązujący; szkic widać tylko
-                // w edycji (hub #/cennik) — inaczej pasek kłamałby o źródle siatki.
+                // Środek jest konfiguracją, nie siatką produktów; pozostałe osie
+                // w module oferty pokazują wersję obowiązującą.
                 var editingGrid =
-                    stripType === 'studnie' ? isEditing(stripType) : isPricelistEditing(stripType);
+                    stripType === 'lubricant'
+                        ? false
+                        : stripType === 'studnie'
+                          ? isEditing(stripType)
+                          : isPricelistEditing(stripType);
                 // A5: siatka pokazuje szkic, nie cennik obowiązujący — musi to być widoczne.
                 if (data.draft && editingGrid) {
                     parts.push(
@@ -3547,7 +3551,14 @@
                 }
                 // Etap 1: zapis do LIVE jest wyłączony (zawsze szkic/wersja) —
                 // badge trybu LIVE nie ma już stanu, który mógłby go zapalić.
-                if (data.draft && editingGrid) {
+                if (data.draft && stripType === 'lubricant') {
+                    parts.push(
+                        '<span class="badge badge-muted" title="Konfiguracja robocza nie trafia do ofert do publikacji.">✎ Konfiguracja robocza ' +
+                            esc(data.draft.version) +
+                            esc(lastChange(data.draft)) +
+                            '</span>'
+                    );
+                } else if (data.draft && editingGrid) {
                     parts.push(
                         '<span class="badge badge-muted" title="Szkic nie trafia do ofert do publikacji.">✎ Szkic ' +
                             esc(data.draft.version) +
@@ -3555,7 +3566,7 @@
                             '</span>'
                     );
                 }
-                if (!editingGrid) {
+                if (stripType !== 'lubricant' && !editingGrid) {
                     // W ofercie siatka pokazuje cennik wersji pieczątki oferty
                     // (oferta odtwarza własne ceny), a nie zawsze ACTIVE.
                     var stampId = offerStamp(stripType);

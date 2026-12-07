@@ -53,8 +53,8 @@ describe('cennik w ofercie: podgląd z cennika oferty', () => {
         expect(panel).toContain('function isPricelistEditing(type)');
         expect(panel).toContain('return isEditing(type) || isCennikHost();');
         expect(panel).toContain('isPricelistEditing: isPricelistEditing');
-        expect(panel).toContain(
-            "stripType === 'studnie' ? isEditing(stripType) : isPricelistEditing(stripType);"
+        expect(panel).toMatch(
+            /stripType === 'studnie'\s*\?\s*isEditing\(stripType\)\s*:\s*isPricelistEditing\(stripType\)/
         );
         expect(panel).toMatch(/if \(data\.draft && editingGrid\) \{/);
         expect(panel).toContain('Podgląd cennika oferty');

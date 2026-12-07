@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pl">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta
+            name="description"
+            content="Niezależny cennik środka poślizgowego z własnym cyklem wersji."
+        />
+        <title>{{APP_NAME}} — Cennik środka poślizgowego</title>
+        <link rel="stylesheet" href="css/style.base.css?v=1.68.5" />
+        <link rel="stylesheet" href="css/style.cards.css?v=1.68.5" />
+        <link rel="stylesheet" href="css/style.responsive.css?v=1.68.5" />
+        <link rel="stylesheet" href="css/style.utilities.css?v=1.68.5" />
+        <link rel="stylesheet" href="css/rury.css?v=1.68.5" />
+        <link rel="stylesheet" href="css/cennik.css?v=1.68.5" />
+        <link rel="stylesheet" href="css/pricelist-panel.css?v=1.68.5" />
+    </head>
+    <body class="cennik-module">
+        <main class="main">
+            <section class="section active" id="section-pricelist">
+                <div class="toolbar">
+                    <h2 class="pricelist-toolbar-title">
+                        <i data-lucide="clipboard-list" aria-hidden="true"></i>
+                        <span id="pv-title-text">Cennik środka poślizgowego</span>
+                        <span id="pv-title-version" class="pv-title-version" hidden></span>
+                    </h2>
+                    <div class="toolbar-spacer"></div>
+                    <div
+                        id="pricelist-status-strip"
+                        class="pv-status-strip"
+                        aria-live="polite"
+                    ></div>
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        id="pv-lubricant-panel-toggle"
+                        data-pv-dock-toggle
+                        aria-controls="pv-dock"
+                        aria-expanded="true"
+                        title="Zarządzanie wersjami cennika środka poślizgowego"
+                    >
+                        <i data-lucide="panel-left" aria-hidden="true"></i> Panel wersji
+                    </button>
+                </div>
+                <div
+                    id="pv-lubricant-page"
+                    class="pv-lubricant-page"
+                    aria-labelledby="pv-title-text"
+                    hidden
+                ></div>
+            </section>
+        </main>
+        <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+        <script defer src="js/shared/formatters.js?v=1.68.5"></script>
+        <script defer src="js/shared/auth.js?v=1.68.5"></script>
+        <script defer src="js/shared/cspActions.js?v=1.68.5"></script>
+        <script defer src="js/shared/logger.js?v=1.68.5"></script>
+        <script defer src="js/shared/constants.js?v=1.68.5"></script>
+        <script type="module" src="js/shared/escapeHtml.js?v=1.68.5"></script>
+        <script type="module" src="js/shared/modalCore.js?v=1.68.5"></script>
+        <script type="module" src="js/shared/toast.js?v=1.68.5"></script>
+        <script defer src="js/shared/ui.js?v=1.68.5"></script>
+        <script defer src="js/shared/theme.js?v=1.68.5"></script>
+        <script defer src="js/shared/pricelistVersions.js?v=1.68.5"></script>
+        <script defer src="js/shared/iconsSlim.js?v=1.68.5"></script>
+        <script defer src="js/cennik/lubricant.js?v=1.68.5"></script>
+    </body>
+</html>

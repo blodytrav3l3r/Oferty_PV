@@ -53,6 +53,12 @@ describe('frontend: pasek stanu cennika w edytorze', () => {
         expect(utilities).toContain('.pv-draft-banner');
     });
 
+    it('status środka poślizgowego opisuje konfigurację, nie siatkę', () => {
+        expect(shared).toMatch(/var editingGrid =\s*stripType === 'lubricant'\s*\?\s*false/);
+        expect(shared).toContain('Konfiguracja robocza');
+        expect(shared).toContain("stripType !== 'lubricant' && !editingGrid");
+    });
+
     it('tryb edycji: banner z osią + obrys siatki (widoczny stan edycji)', () => {
         expect(shared).toContain('pv-edit-banner');
         expect(shared).toContain('TRYB EDYCJI');

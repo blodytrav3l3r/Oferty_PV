@@ -1,5 +1,13 @@
 import { PRICELIST_TYPES, validateRows } from '../src/services/pricelist/validation';
 
+const getVersionExport = jest.fn();
+jest.mock('../src/services/pricelist/export', () => ({
+    getVersionExport: (...args: unknown[]) => getVersionExport(...args),
+    pickPrecoVersionFromTimeline: jest.fn()
+}));
+
+import { pricingFromVersion } from '../src/services/pricelist/usage';
+
 const CONFIG = {
     packageKg: 5,
     pricePerKg: 45,
@@ -35,5 +43,24 @@ describe('wersjonowany cennik środka poślizgowego', () => {
                 qualifyingSealTypes: { ...CONFIG.qualifyingSealTypes, brak: true }
             })
         ).toThrow('Nieprawidłowe wiersze');
+    });
+
+    it('zwraca dane konfiguracji bez technicznych identyfikatorów wiersza', async () => {
+        getVersionExport.mockResolvedValue({
+            version: {},
+            sections: {
+                lubricant: [
+                    {
+                        id: 'item-1',
+                        versionId: 'version-1',
+                        ...CONFIG
+                    }
+                ]
+            }
+        });
+
+        const pricing = await pricingFromVersion('lubricant', { id: 'version-1' });
+
+        expect(pricing.data).toEqual(CONFIG);
     });
 });

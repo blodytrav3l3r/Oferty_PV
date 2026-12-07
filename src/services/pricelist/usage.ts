@@ -521,8 +521,13 @@ export async function pricingFromVersion(
     }
     if (type === 'lubricant') {
         const [config] = sections.lubricant ?? [];
+        const data = config
+            ? Object.fromEntries(
+                  Object.entries(config).filter(([key]) => key !== 'id' && key !== 'versionId')
+              )
+            : null;
         return {
-            data: config ?? null,
+            data,
             fallback: false,
             versionId: version.id
         };

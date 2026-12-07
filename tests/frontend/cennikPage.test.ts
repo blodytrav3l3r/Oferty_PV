@@ -34,15 +34,24 @@ describe('Cennik #/cennik — edycja na istniejących tabelach', () => {
         expect(html).not.toContain('cennik-body');
     });
 
-    it('otwiera środek poślizgowy jako stronę główną w ramce cennika rur', () => {
-        expect(page).toContain("lubricant: 'rury'");
+    it('otwiera środek poślizgowy we własnej ramce i stronie', () => {
+        expect(page).toContain("lubricant: 'lubricant'");
+        expect(page).toContain("id: 'cennik-frame-lubricant'");
+        expect(page).toContain("src: 'lubricant.html?tab=pricelist&host=cennik'");
         expect(router).toContain("const CENNIK_TYPES = ['rury', 'studnie', 'preco', 'lubricant'];");
-        expect(ruryPricelist).toContain('id="pv-lubricant-page"');
+        expect(fs.existsSync(path.join(ROOT, 'public/lubricant.html'))).toBe(true);
+        expect(ruryPricelist).not.toContain('pv-lubricant-page');
+        const lubricantPage = read('public/lubricant.html');
+        const lubricantBootstrap = read('public/js/cennik/lubricant.js');
+        expect(lubricantPage).toContain('id="section-pricelist"');
+        expect(lubricantPage).toContain('id="pv-lubricant-page"');
+        expect(lubricantPage).toContain('js/shared/pricelistVersions.js');
+        expect(lubricantPage).toContain('js/cennik/lubricant.js');
+        expect(lubricantBootstrap).toContain("toggleVersionsPanel('lubricant')");
+        expect(lubricantBootstrap).toContain('/app.html#/cennik?tab=lubricant');
         expect(versions).toContain('function setLubricantMainPage(type)');
         expect(versions).toContain('setLubricantMainPage(type);');
-        expect(versions).toContain("document.getElementById('pv-lubricant-page')");
         expect(versions).toContain('function lubricantEditorPageHtml()');
-        expect(versions).toContain("document.addEventListener('click'");
         expect(read('public/css/pricelist-panel.css')).toContain('.pv-lubricant-page__card');
     });
 
