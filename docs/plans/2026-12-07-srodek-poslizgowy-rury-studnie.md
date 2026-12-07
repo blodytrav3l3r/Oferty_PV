@@ -24,7 +24,7 @@
 | 1200 | 3,4 | 0,2941 | 13,24 |
 | 1400 | 3,3 | 0,3030 | 13,64 |
 | 1500 | 3,2 | 0,3125 | 14,06 |
-| 1600 | 3,0976 | 0,3229 | 14,53 |
+| 1600 | 3,0969 | 0,3229 | 14,53 |
 | 1800 | 3 | 0,3333 | 15,00 |
 | 2000 | 3 | 0,3333 | 15,00 |
 | 600/900 | 7 | 0,1429 | 6,43 |
@@ -32,6 +32,7 @@
 | 1000/1500 | 2 | 0,5000 | 22,50 |
 
 - **DECYZJA UŻYTKOWNIKA:** każda rura w ofercie oznacza jedno połączenie. W studni liczyć ilość uszczelek w tej studni wg DN; regułę, dla jakich rodzajów uszczelek naliczać środek, wybiera się checkboxami w cenniku środka poślizgowego. Lista wyboru ma pobierać rodzaje uszczelek z cennika ogólnego; dodanie tam nowego rodzaju ma automatycznie pokazać go na liście środka.
+- **DECYZJA UŻYTKOWNIKA:** dla DN 1500/1600/1800 źródłowe zużycie podano bezpośrednio w kg/połączenie; DN 1600 = 0,3229 kg/połączenie jest wartością wejściową, nie należy odtwarzać jej z zaokrąglonego przelicznika prezentacyjnego.
 - **INFERENCE DO POTWIERDZENIA W IMPLEMENTACJI:** zaznaczony rodzaj uszczelki podlega naliczeniu, odznaczony jest wyłączony; nowy rodzaj domyślnie zaznaczony, zgodnie z regułą „każde połączenie, chyba że uszczelka samosmarująca”. DN uszczelki mapuje się na odpowiednią stawkę z tabeli.
 
 ## Analiza promptu implementacyjnego
@@ -65,7 +66,7 @@
 - Umieścić checklistę rodzajów uszczelek w edycji cennika środka poślizgowego. Dynamicznie pobierać rodzaje z cennika ogólnego; każdy nowy rodzaj dodany do cennika ogólnego automatycznie pojawia się na liście i domyślnie jest zaznaczony. Zapisywać wybór przez stabilny ID/typ, nie nazwę wyświetlaną.
 - Dla brakujących liczbowych DN interpolować/ekstrapolować liniowo na `kg/połączenie` z dwóch najbliższych punktów; wyniku nie obcinać do zakresu tabeli. Wynik zerowy, ujemny lub niefizyczny ma zgłosić błąd do weryfikacji, bez cichej korekty.
 - Typy złożone (`600/900`, `800/1200`, `1000/1500`) obsługiwać przez dokładny wpis tabeli; brak dokładnego dopasowania zgłaszać bez liczbowej interpolacji.
-- Dla każdej wybranej stawki zachować jej pochodzenie `TABLE`/`INTERPOLATED`/`EXTRAPOLATED`; wynik szacowany ma być czytelnie oznaczony i dostępny administratorowi. Podejrzany dodatni wynik wymaga ostrzeżenia i zatwierdzenia przez administratora; wynik niepoprawny fizycznie (np. ≤ 0) jest błędem bez cichej korekty.
+- Dla każdej wybranej stawki zachować jej pochodzenie `TABLE`/`INTERPOLATED`/`EXTRAPOLATED`; każdą stawkę szacowaną oznaczyć ostrzeżeniem i wymagać zatwierdzenia przez administratora. To konserwatywna reguła dla podejrzanych interpolacji/ekstrapolacji, dopóki nie ma odrębnego progu podejrzaności. Wynik niepoprawny fizycznie (np. ≤ 0) jest błędem bez cichej korekty.
 - **Weryfikacja:** przypadki zużycia 0, 0,1, 4,99, 5, 5,01 i 10,01 kg; DN dokładne, interpolowane, ekstrapolowane, złożone i niepoprawne; ostrzeżenie, zatwierdzenie administratora i odrzucenie niepoprawnego fizycznie wyniku.
 - **Ograniczenia:** nie interpolować typów złożonych bez zatwierdzonej reguły mapowania.
 
