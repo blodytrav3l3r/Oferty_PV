@@ -32,6 +32,25 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         expect(panel).toContain('JSON.stringify({ data: config })');
     });
 
+    it('udostępnia fabryczną konfigurację w railu i wymaga jawnego zapisu', () => {
+        expect(panel).toContain('data-pv-reset="lubricant"');
+        expect(panel).toContain("'/api/lubricant-pricing/default'");
+        expect(panel).toContain('Przywróć domyślne (Środek poślizgowy)');
+        expect(panel).toContain('kliknij „Zapisz konfigurację”, aby zapisać ją w szkicu');
+        expect(panel).toContain('Szkic wymaga publikacji.');
+    });
+
+    it('ładuje uprawnienia środka przed resetem wywołanym z innej osi', () => {
+        const start = panel.indexOf('async function resetLubricantDefaults(state, button)');
+        const end = panel.indexOf('/** Po przełączeniu osi', start);
+        const reset = panel.slice(start, end);
+
+        expect(reset.indexOf("switchType('lubricant', state)")).toBeLessThan(
+            reset.indexOf('canManage.lubricant !== true')
+        );
+        expect(reset).toContain("await fetchFullList('lubricant')");
+    });
+
     it('wyświetla edytor jako treść wybranego typu w panelu cennika', () => {
         expect(panel).toContain('lubricantEditorHtml()');
         expect(panel).toContain('data-pv-lubricant-save');

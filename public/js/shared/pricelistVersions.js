@@ -1855,8 +1855,9 @@
             '<button class="btn btn-sm btn-secondary" data-pv-reset="rury" title="Przywróć domyślne wartości tylko cennika rur (pyta o potwierdzenie)"><i data-lucide="rotate-ccw"></i> Przywróć domyślne (Rury)</button>' +
             '<button class="btn btn-sm btn-secondary" data-pv-reset="studnie" title="Przywróć domyślne wartości tylko cennika studni (pyta o potwierdzenie)"><i data-lucide="rotate-ccw"></i> Przywróć domyślne (Studnie)</button>' +
             '<button class="btn btn-sm btn-secondary" data-pv-reset="preco" title="Przywróć domyślne wartości tylko cennika PRECO (pyta o potwierdzenie)"><i data-lucide="rotate-ccw"></i> Przywróć domyślne (PRECO)</button>' +
+            '<button class="btn btn-sm btn-secondary" data-pv-reset="lubricant" title="Wczytaj fabryczną konfigurację środka poślizgowego do edytora; zapis wymaga osobnego potwierdzenia"><i data-lucide="rotate-ccw"></i> Przywróć domyślne (Środek poślizgowy)</button>' +
             '</div>' +
-            '<p class="text-muted">Przywrócenie dotyczy wybranego cennika i wczytuje wartości fabryczne (pliki seed).</p>'
+            '<p class="text-muted">Przywrócenie wczytuje wartości fabryczne (pliki seed) do edytora. Zapis aktualizuje szkic albo jawnie edytowaną wersję; szkic zaczyna obowiązywać po publikacji.</p>'
         );
     }
 
@@ -1979,7 +1980,11 @@
     var DEFAULTS_RESET_TTL_MS = 15000;
 
     /** Przywraca domyślne tylko wybranej osi; poza jej modułem przełącza tab. */
-    function requestDefaultsReset(type) {
+    function requestDefaultsReset(type, state, button) {
+        if (type === 'lubricant') {
+            resetLubricantDefaults(state, button);
+            return;
+        }
         var fn = DEFAULTS_RESET_FNS[type];
         if (!fn) return;
         var callable = /** @type {any} */ (window)[fn];
@@ -2001,6 +2006,51 @@
                 ', aby przywrócić jego domyślne',
             'info'
         );
+    }
+
+    async function resetLubricantDefaults(state, button) {
+        if (button) button.disabled = true;
+        var status = null;
+        try {
+            if (state && state.current !== 'lubricant') await switchType('lubricant', state);
+            if (canManage.lubricant === undefined) await fetchFullList('lubricant');
+            if (canManage.lubricant !== true) {
+                toast('Brak uprawnień do edycji cennika środka poślizgowego.', 'warning');
+                return;
+            }
+            var confirmed = await pvConfirm(
+                'Wczytać fabryczną konfigurację środka poślizgowego do edytora? Bieżące wartości edytora zostaną zastąpione. Zapis zaktualizuje szkic albo jawnie edytowaną wersję; szkic zacznie obowiązywać po publikacji.'
+            );
+            if (!confirmed) return;
+            var response = await fetch('/api/lubricant-pricing/default', {
+                headers: typeof window.authHeaders === 'function' ? window.authHeaders() : {},
+                cache: 'no-store'
+            });
+            var payload = await response.json();
+            if (!response.ok) {
+                throw new Error(payload.error || 'Nie udało się pobrać domyślnej konfiguracji.');
+            }
+            availableSealTypes = Array.isArray(payload.availableSealTypes)
+                ? payload.availableSealTypes.map(String)
+                : [];
+            lubricantConfig = normalizeLubricantConfig(payload.data);
+            setEditing('lubricant', true);
+            renderLubricantEditor();
+            await syncEditor('lubricant');
+            status = document.getElementById('pv-lubricant-status');
+            if (status) {
+                status.textContent =
+                    'Domyślna konfiguracja wczytana — kliknij „Zapisz konfigurację”, aby zapisać ją w szkicu lub edytowanej wersji. Szkic wymaga publikacji.';
+            }
+            toast('Domyślna konfiguracja wczytana do edytora.', 'success');
+        } catch (error) {
+            status = document.getElementById('pv-lubricant-status');
+            var message = error instanceof Error ? error.message : 'Błąd wczytywania konfiguracji.';
+            if (status) status.textContent = message;
+            toast(message, 'error');
+        } finally {
+            if (button) button.disabled = false;
+        }
     }
 
     /** Po przełączeniu osi w #/cennik dokańcza reset zlecony z innego modułu. */
@@ -2760,7 +2810,7 @@
             var resetBtn =
                 e.target && e.target.closest ? e.target.closest('[data-pv-reset]') : null;
             if (resetBtn) {
-                requestDefaultsReset(resetBtn.getAttribute('data-pv-reset'));
+                requestDefaultsReset(resetBtn.getAttribute('data-pv-reset'), state, resetBtn);
                 return;
             }
             var tab = e.target && e.target.closest ? e.target.closest('[data-pv-tab]') : null;
@@ -3725,7 +3775,7 @@
                 '<section><h4>Jak utworzyć nowy cennik</h4><ul>' +
                 '<li><strong>Kopia jako szkic</strong> — kopia dowolnej opublikowanej wersji do swobodnej edycji; obowiązujący cennik się nie zmienia.</li>' +
                 '<li><strong>Transfer plików</strong> — eksport i import XLSX działają na wersji zaznaczonej na osi (bez zaznaczenia: szkic, a gdy szkicu nie ma — obowiązująca). Plik zawiera numer wersji; import wczytuje ceny do tej wersji i podmienia je po kliknięciu <strong>Zapisz</strong>.</li>' +
-                '<li><strong>Cenniki domyślne</strong> — zapis obejmuje wszystkie osie naraz; przywrócenie domyślnych działa na jednej wybranej osi (Rury / Studnie / PRECO).</li>' +
+                '<li><strong>Cenniki domyślne</strong> — przywrócenie wczytuje seed do jednej wybranej osi (Rury / Studnie / PRECO / Środek poślizgowy) i wymaga osobnego zapisu. Zapis aktualizuje szkic lub jawnie edytowaną wersję; szkic zaczyna obowiązywać po publikacji.</li>' +
                 '</ul></section>' +
                 '<section><h4>Daty publikacji</h4><ul>' +
                 '<li><strong>Data przyszła</strong> — wersja trafia do <em>Do wdrożenia</em> i obowiązuje od tej daty.</li>' +
@@ -3742,7 +3792,7 @@
                 '<section><h4>Oferty a cennik</h4><p>Nowa oferta dostaje pieczęć obowiązującej wersji. Zamówienie dziedziczy pieczęć z powiązanej oferty, a bez oferty bierze wersję obowiązującą. Istniejące oferty i zamówienia nie przeliczają się po zmianie cennika — przeliczenie na aktywną wersję jest osobną, jawną akcją („Przelicz do aktywnego”).</p></section>' +
                 '<section><h4>Bezpieczeństwo zapisu</h4><ul>' +
                 '<li>Zapis jest chroniony sumą kontrolną SHA-256 wczytanej treści — równoległa zmiana kończy się komunikatem, że szkic lub wersja zmieniły się od czasu wczytania; odśwież dane i zapisz ponownie.</li>' +
-                '<li>Może istnieć tylko jeden szkic na oś (Rury / Studnie / PRECO).</li>' +
+                '<li>Może istnieć tylko jeden szkic na oś (Rury / Studnie / PRECO / Środek poślizgowy).</li>' +
                 '<li>Wersji PRECO używanej przez wersję studni nie da się usunąć.</li>' +
                 '<li>Zarządzanie wersjami wymaga roli administratora.</li>' +
                 '</ul></section>' +

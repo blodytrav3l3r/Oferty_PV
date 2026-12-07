@@ -205,13 +205,14 @@ describe('frontend: panel Zarządzanie cennikiem (3 przyciski + 3 sekcje)', () =
         expect(preco).not.toContain('import-preco-excel');
         expect(preco).toContain('window.exportPrecoToExcel = exportPrecoToExcel');
     });
-    it('panel: domyślne z resetem każdej osi osobno (rury / studnie / PRECO)', () => {
-        for (const type of ['rury', 'studnie', 'preco']) {
+    it('panel: domyślne z resetem każdej osi osobno', () => {
+        for (const type of ['rury', 'studnie', 'preco', 'lubricant']) {
             expect(panel).toContain(`data-pv-reset="${type}"`);
         }
         expect(panel).toContain('> Przywróć domyślne (PRECO)');
-        expect(panel).toContain('function requestDefaultsReset(type)');
+        expect(panel).toContain('function requestDefaultsReset(type, state, button)');
         expect(panel).toContain('function consumePendingDefaultsReset(type)');
+        expect(panel).toContain('Rury / Studnie / PRECO / Środek poślizgowy');
         const css = fs.readFileSync(
             path.join(process.cwd(), 'public/css/pricelist-panel.css'),
             'utf-8'
