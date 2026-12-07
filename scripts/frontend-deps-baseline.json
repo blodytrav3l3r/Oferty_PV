@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-05",
-    "totalEdges": 3018,
+    "generatedAt": "2026-12-07",
+    "totalEdges": 3024,
     "edges": [
         {
             "page": "public/app.html",
@@ -2598,6 +2598,14 @@
         {
             "page": "public/rury.html",
             "name": "getProductDiameter",
+            "userFile": "public/js/rury/offerLubricant.js",
+            "defFile": "public/js/rury/productHelpers.js",
+            "defKind": "lexical",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/rury.html",
+            "name": "getProductDiameter",
             "userFile": "public/js/rury/offerOrderSelection.js",
             "defFile": "public/js/rury/productHelpers.js",
             "defKind": "lexical",
@@ -2727,6 +2735,14 @@
             "page": "public/rury.html",
             "name": "getRuryProductById",
             "userFile": "public/js/rury/offerExports.js",
+            "defFile": "public/js/rury/productHelpers.js",
+            "defKind": "window",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/rury.html",
+            "name": "getRuryProductById",
+            "userFile": "public/js/rury/offerLubricant.js",
             "defFile": "public/js/rury/productHelpers.js",
             "defKind": "window",
             "confidence": "CONFIRMED"
@@ -3111,6 +3127,14 @@
             "page": "public/rury.html",
             "name": "logger",
             "userFile": "public/js/rury/offerPrintManager.js",
+            "defFile": "public/js/shared/logger.js",
+            "defKind": "window",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/rury.html",
+            "name": "logger",
+            "userFile": "public/js/rury/offerRendering.js",
             "defFile": "public/js/shared/logger.js",
             "defKind": "window",
             "confidence": "CONFIRMED"
@@ -3895,6 +3919,14 @@
             "page": "public/rury.html",
             "name": "showToast",
             "userFile": "public/js/rury/offerExports.js",
+            "defFile": "public/js/shared/toast.js",
+            "defKind": "window-module",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/rury.html",
+            "name": "showToast",
+            "userFile": "public/js/rury/offerLubricant.js",
             "defFile": "public/js/shared/toast.js",
             "defKind": "window-module",
             "confidence": "CONFIRMED"
@@ -16966,7 +16998,23 @@
         {
             "page": "public/studnie.html",
             "name": "logger",
+            "userFile": "public/js/studnie/offerRendering.js",
+            "defFile": "public/js/shared/logger.js",
+            "defKind": "window",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/studnie.html",
+            "name": "logger",
             "userFile": "public/js/studnie/offerSave.js",
+            "defFile": "public/js/shared/logger.js",
+            "defKind": "window",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/studnie.html",
+            "name": "logger",
+            "userFile": "public/js/studnie/offerSummaryUI.js",
             "defFile": "public/js/shared/logger.js",
             "defKind": "window",
             "confidence": "CONFIRMED"

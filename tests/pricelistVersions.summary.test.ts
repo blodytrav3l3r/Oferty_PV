@@ -266,7 +266,12 @@ describe('GET /api/pricelist-versions/summary — kształt', () => {
         expect(Object.keys(res.body).sort()).toEqual(['generatedAt', 'types']);
         expect(typeof res.body.generatedAt).toBe('string');
         expect(Number.isNaN(Date.parse(res.body.generatedAt))).toBe(false);
-        expect(Object.keys(res.body.types).sort()).toEqual(['preco', 'rury', 'studnie']);
+        expect(Object.keys(res.body.types).sort()).toEqual([
+            'lubricant',
+            'preco',
+            'rury',
+            'studnie'
+        ]);
 
         expect(res.body.types.rury.active).toEqual({
             id: 'r-new',
@@ -407,14 +412,14 @@ describe('GET /api/pricelist-versions/summary — kształt', () => {
         expect(res.body.types.rury.archivedCount).toBe(1);
     });
 
-    test('dokładnie 9 findFirst (3× active + 3× scheduled + 3× draft), brak N+1', async () => {
+    test('dokładnie 12 findFirst (4× active + 4× scheduled + 4× draft), brak N+1', async () => {
         versions = [
             version({ id: 'r1', type: 'rury' }),
             version({ id: 's1', type: 'studnie' }),
             version({ id: 'p1', type: 'preco' })
         ];
         await request(app).get('/api/pricelist-versions/summary').set(ADMIN);
-        expect(versionDelegate.findFirst).toHaveBeenCalledTimes(9);
+        expect(versionDelegate.findFirst).toHaveBeenCalledTimes(12);
     });
 });
 

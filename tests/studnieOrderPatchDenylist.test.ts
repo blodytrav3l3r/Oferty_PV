@@ -39,6 +39,9 @@ const updateManyMock = jest.fn();
 jest.mock('../src/prismaClient', () => ({
     __esModule: true,
     default: {
+        offers_studnie_rel: {
+            findUnique: jest.fn().mockResolvedValue(null)
+        },
         orders_studnie_rel: {
             findUnique: jest.fn(),
             update: (...args: unknown[]) => updateMock(...args),

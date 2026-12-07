@@ -9,6 +9,7 @@ import vm from 'vm';
 function loadFooter() {
     const sandbox: any = {
         window: {},
+        document: { getElementById: () => null },
         fmt: (v: any) =>
             Number(v)
                 .toFixed(2)

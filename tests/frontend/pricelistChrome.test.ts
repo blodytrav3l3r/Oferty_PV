@@ -166,14 +166,19 @@ describe('frontend: panel Zarządzanie cennikiem (3 przyciski + 3 sekcje)', () =
     it('panel: globalny tytuł bez typu + taby Rury/Studnie + 3 sekcje h4.pv-section', () => {
         expect(panel).toContain('Zarządzanie cennikami');
         expect(panel).not.toContain('Zarządzanie cennikiem (');
-        for (const h of [
-            '<h4 class="pv-section">Wersje</h4>',
-            '<h4 class="pv-section">Transfer plików</h4>',
-            '<h4 class="pv-section">Cenniki domyślne</h4>'
+        expect(panel).toContain('function versionSectionTitle(type)');
+        for (const title of [
+            "rury: 'Rury'",
+            "studnie: 'Studnie'",
+            "preco: 'PRECO'",
+            "lubricant: 'Środek poślizgowy'"
         ]) {
-            expect(panel).toContain(h);
+            expect(panel).toContain(title);
         }
-        expect(panel.indexOf('>Wersje</h4>')).toBeLessThan(panel.indexOf('>Transfer plików</h4>'));
+        expect(panel).toContain('data-pv-versions-title');
+        expect(panel.indexOf('data-pv-versions-title>')).toBeLessThan(
+            panel.indexOf('>Transfer plików</h4>')
+        );
         expect(panel.indexOf('>Transfer plików</h4>')).toBeLessThan(
             panel.indexOf('>Cenniki domyślne</h4>')
         );

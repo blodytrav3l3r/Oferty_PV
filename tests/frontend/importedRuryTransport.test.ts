@@ -5,6 +5,15 @@ import vm from 'vm';
 
 const ROOT = path.join(__dirname, '..', '..');
 
+function createLubricantModuleStub() {
+    return {
+        snapshotForSave: async () => ({ enabled: false }),
+        getSnapshot: () => null,
+        restore: async () => {},
+        reset: () => {}
+    };
+}
+
 function loadTransport(context) {
     context.MAX_TRANSPORT_WEIGHT = 24000;
     context.getRuryProductById = () => null;
@@ -94,6 +103,7 @@ test('zapis edytowanej oferty zachowuje koszt importu i pozwala zastąpić go st
             }
         }
     };
+    context.__testLubricantModule = createLubricantModuleStub();
     context.window = context;
     vm.createContext(context);
     vm.runInContext(
@@ -102,7 +112,8 @@ test('zapis edytowanej oferty zachowuje koszt importu i pozwala zastąpić go st
     );
     const crud = fs
         .readFileSync(path.join(__dirname, '../../public/js/rury/offerCrud.js'), 'utf8')
-        .replace("await import('../shared/StorageService.js')", '({ storageService: storage })');
+        .replace("await import('../shared/StorageService.js')", '({ storageService: storage })')
+        .replaceAll("import('./offerLubricant.js')", 'Promise.resolve(__testLubricantModule)');
     vm.runInContext(crud, context);
     vm.runInContext(
         "currentRuryTransportSeparate = true; window.isRuryTransportSeparate.imported = { id: 'offer-1', cost: 100, count: 3 }; calculateTransports = () => ({ totalTransports: 3 }); calculateTransportDistributionStandalone = () => ({});",
@@ -181,6 +192,7 @@ test('loadOffer używa rzeczywistego formularza i nie przenosi importowanej kwot
             }
         }
     };
+    context.__testLubricantModule = createLubricantModuleStub();
     context.window = context;
     vm.createContext(context);
     vm.runInContext(
@@ -193,7 +205,8 @@ test('loadOffer używa rzeczywistego formularza i nie przenosi importowanej kwot
     );
     const crud = fs
         .readFileSync(path.join(__dirname, '../../public/js/rury/offerCrud.js'), 'utf8')
-        .replaceAll("await import('../shared/StorageService.js')", '({ storageService: storage })');
+        .replaceAll("await import('../shared/StorageService.js')", '({ storageService: storage })')
+        .replaceAll("import('./offerLubricant.js')", 'Promise.resolve(__testLubricantModule)');
     vm.runInContext(crud, context);
     vm.runInContext(
         'applyRuryOfferPricelist = async () => {}; calculateTransports = () => ({ totalTransports: 3 }); calculateTransportDistributionStandalone = () => ({});',
@@ -237,16 +250,17 @@ test('zamówienie z oferty zachowuje koszt transportu z importu', async () => {
         },
         logger: { error: () => {} }
     };
+    context.__testLubricantModule = createLubricantModuleStub();
     context.window = context;
     vm.createContext(context);
     vm.runInContext(
         fs.readFileSync(path.join(__dirname, '../../public/js/rury/transport.js'), 'utf8'),
         context
     );
-    vm.runInContext(
-        fs.readFileSync(path.join(__dirname, '../../public/js/rury/orderCrud.js'), 'utf8'),
-        context
-    );
+    const orderCrud = fs
+        .readFileSync(path.join(__dirname, '../../public/js/rury/orderCrud.js'), 'utf8')
+        .replaceAll("import('./offerLubricant.js')", 'Promise.resolve(__testLubricantModule)');
+    vm.runInContext(orderCrud, context);
     vm.runInContext(
         "currentRuryTransportSeparate = true; window.isRuryTransportSeparate.imported = { id: 'offer-1', cost: 100, count: 3 }; window.pendingOrderCreationData = { selectedItems: [{ productId: 'R1', quantity: 1 }] }; saveOrdersDataRury = async (orders) => saveOrder(orders);",
         context

@@ -191,7 +191,7 @@ describe('Rail „Zarządzanie cennikami" (lewy panel edytorów)', () => {
 
     it('sekcje raila w kolejności: Wersje → Pliki → Domyślne → Pomoc', () => {
         const order = [
-            '>Wersje</h4>',
+            'data-pv-versions-title>',
             '>Transfer plików</h4>',
             '>Cenniki domyślne</h4>',
             '>Jak to działa</h4>'

@@ -82,10 +82,10 @@ describe('bootstrap cennika: wersja bazowa z seed_*.json', () => {
         // Jeden znacznik czasu dla osi: PRECO musi być <= studnie w timeline.
         expect(new Set(versions.map((v) => v.effectiveFrom)).size).toBe(1);
         expect(versions.map((v) => v.version).sort()).toEqual([
+            'Lv1-20261028',
             'Pv1-20261028',
             'Rv1-20261028',
-            'Sv1-20261028',
-            'Lv1-20261028'
+            'Sv1-20261028'
         ]);
         // Pozycje z seeda (klucz `<versionId>:<seedId>`), bez odczytu LIVE.
         const ruryItems = items.filter((r) => String(r.id).startsWith(`${versions[0].id}:`));
@@ -115,7 +115,7 @@ describe('bootstrap cennika: wersja bazowa z seed_*.json', () => {
         };
         const { client, versions } = makeClient({ versions: [draft] });
         const created = await ensureBaselineVersions(client, NOW);
-        expect(created.map((c) => c.type)).toEqual(['studnie', 'preco']);
+        expect(created.map((c) => c.type)).toEqual(['studnie', 'preco', 'lubricant']);
         expect(versions.filter((v) => v.type === 'rury')).toHaveLength(1);
     });
 });

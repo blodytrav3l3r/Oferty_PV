@@ -19,6 +19,7 @@ describe('evaluatePricelistHealth', () => {
                 version('rury', 'r1', '2026-10-01T00:00:00.000Z'),
                 version('studnie', 's1', '2026-10-01T00:00:00.000Z'),
                 version('preco', 'p1', '2026-10-01T00:00:00.000Z'),
+                version('lubricant', 'l1', '2026-10-01T00:00:00.000Z'),
                 version('rury', 'r2', '2026-11-01T00:00:00.000Z')
             ],
             { now: NOW }
@@ -34,7 +35,8 @@ describe('evaluatePricelistHealth', () => {
             [
                 version('rury', 'r2', '2026-11-01T00:00:00.000Z'),
                 version('studnie', 's1', '2026-10-01T00:00:00.000Z'),
-                version('preco', 'p1', '2026-10-01T00:00:00.000Z')
+                version('preco', 'p1', '2026-10-01T00:00:00.000Z'),
+                version('lubricant', 'l1', '2026-10-01T00:00:00.000Z')
             ],
             { now: NOW }
         );
@@ -52,7 +54,8 @@ describe('evaluatePricelistHealth', () => {
                 version('rury', 'r1', '2026-10-01T00:00:00.000Z'),
                 version('rury', 'r2', '2026-10-01T00:00:00.000Z'),
                 version('studnie', 's1', '2026-10-01T00:00:00.000Z'),
-                version('preco', 'p1', '2026-10-01T00:00:00.000Z')
+                version('preco', 'p1', '2026-10-01T00:00:00.000Z'),
+                version('lubricant', 'l1', '2026-10-01T00:00:00.000Z')
             ],
             { now: NOW }
         );
@@ -68,7 +71,8 @@ describe('evaluatePricelistHealth', () => {
             [
                 version('rury', 'bad', 'not-a-date'),
                 version('studnie', 's1', '2026-10-01T00:00:00.000Z'),
-                version('preco', 'p1', '2026-10-01T00:00:00.000Z')
+                version('preco', 'p1', '2026-10-01T00:00:00.000Z'),
+                version('lubricant', 'l1', '2026-10-01T00:00:00.000Z')
             ],
             { now: NOW }
         );

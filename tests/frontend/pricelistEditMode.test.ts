@@ -36,7 +36,7 @@ describe('cennik: tryb edycji (podgląd ↔ szkic)', () => {
     });
 
     it('podgląd: siatka inert, „Zapisz" widoczny ale wyłączony', () => {
-        expect(shared).toContain('grid.inert = !editing && sections.length === 0');
+        expect(shared).toContain('grid.inert = !canEditGrid && sections.length === 0');
         expect(shared).toContain("saveBtn.classList.remove('hidden')");
         expect(shared).toContain('saveBtn.disabled = !editing');
         expect(shared).not.toContain('EDITOR_ADD');
@@ -59,7 +59,7 @@ describe('cennik: tryb edycji (podgląd ↔ szkic)', () => {
 
     it('podgląd PRECO: inert na rozwinięciach accordionu, nagłówek klikalny', () => {
         expect(shared).toContain("grid.querySelectorAll('.preco-accordion-body')");
-        expect(shared).toContain('el.inert = !editing');
+        expect(shared).toContain('el.inert = !canEditGrid');
         const preco = read('public/js/studnie/pricelistPreco.js');
         expect(preco).toContain("applyEditorLock('preco')");
         expect(preco).toContain('class="preco-accordion-head"');

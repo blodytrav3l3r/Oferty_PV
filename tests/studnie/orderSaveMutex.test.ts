@@ -39,6 +39,7 @@ function loadOrderCrud(patchImpl: any) {
     );
     vm.createContext(context);
     vm.runInContext(code, context);
+    context.reconcileOrderLubricantSnapshot = async () => ({ enabled: false });
     return { w: context.window, toasts, patchCalls, context };
 }
 
@@ -51,9 +52,8 @@ describe('P5 — mutex zapisu zamówienia', () => {
         const { w, patchCalls } = loadOrderCrud(() => gate);
         const p1 = w.saveCurrentOrder();
         const p2 = w.saveCurrentOrder();
-        // Mikro-tick: p1 wisi na gate, p2 przeszło przez guard bez PATCH.
-        await Promise.resolve();
-        await Promise.resolve();
+        // Daj async przygotowaniu zapisu dojść do PATCH i zatrzymać się na gate.
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(patchCalls).toHaveLength(1);
         release(true);
         await p1;

@@ -156,7 +156,11 @@ describe('draft studnie oferta — roundtrip load vs SAVED', () => {
             showSection: () => {},
             updateOfferFormHeader: () => {}
         });
-        vm.runInContext(readJs('studnie/offerManager.js'), sandbox, {
+        const offerManager = readJs('studnie/offerManager.js').replace(
+            "await import('./offerLubricant.js')",
+            'await Promise.resolve({ setStudnieLubricantSnapshot: () => {} })'
+        );
+        vm.runInContext(offerManager, sandbox, {
             filename: 'offerManager.js'
         });
         const loadOffer = sandbox.window.loadSavedOfferStudnie;

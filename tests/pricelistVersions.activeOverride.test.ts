@@ -280,7 +280,8 @@ describe('resolveActive + ręczne wskazanie', () => {
         await expect(readActiveOverrides()).resolves.toEqual({
             rury: 'v1',
             studnie: null,
-            preco: 'p1'
+            preco: 'p1',
+            lubricant: null
         });
     });
 

@@ -25,7 +25,7 @@ function count(re: RegExp, s: string): number {
 describe('CSP-A inventory ceiling', () => {
     const files = fs.readdirSync(PUB).filter((f) => f.endsWith('.html'));
 
-    it('8 wejsc HTML (kontrakt powierzchni)', () => {
+    it('9 wejsc HTML (kontrakt powierzchni)', () => {
         expect(files.sort()).toEqual(
             [
                 'app.html',
@@ -33,6 +33,7 @@ describe('CSP-A inventory ceiling', () => {
                 'cennik.html',
                 'index.html',
                 'kartoteka.html',
+                'lubricant.html',
                 'rury.html',
                 'studnie.html',
                 'zlecenia.html'

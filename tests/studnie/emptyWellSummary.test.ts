@@ -27,7 +27,10 @@ function createContext() {
         MAX_TRANSPORT_WEIGHT: 100,
         currentTransportMode: 'full',
         transportSeparate: false,
-        document: { getElementById: () => ({ value: '0' }) },
+        document: {
+            getElementById: (id: string) =>
+                id === 'studnie-lubricant-controls' ? null : { value: '0' }
+        },
         getStudnieProductById: (id: string) => products[id] || null,
         safeCalcWellStats: (well: any) => ({
             price: well.id === 'valid' ? 120 : 50,

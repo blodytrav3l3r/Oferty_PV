@@ -18,6 +18,7 @@ describe('frontend vm: rury renderOfferItems nie rusza unitPrice edycji', () => 
         const sandbox = {
             window: { orderEditMode: orderMode ? {} : null },
             console,
+            logger: { warn: () => {}, error: () => {} },
             document: {
                 getElementById: (id) =>
                     id === 'offer-items-body' ? tbody : id === 'offer-colgroup' ? colgroup : null,

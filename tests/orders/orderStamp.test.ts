@@ -177,6 +177,8 @@ describe('order stamp (rury)', () => {
                     findUnique: prisma.orders_rury_rel.findUnique,
                     updateMany
                 },
+                offers_rel: prisma.offers_rel,
+                offers_studnie_rel: prisma.offers_studnie_rel,
                 order_positions: prisma.order_positions
             })
         );
@@ -245,6 +247,8 @@ describe('order stamp (zapis — dziedziczenie z oferty)', () => {
                     findUnique: prisma.orders_rury_rel.findUnique,
                     updateMany
                 },
+                offers_rel: prisma.offers_rel,
+                offers_studnie_rel: prisma.offers_studnie_rel,
                 order_positions: prisma.order_positions
             })
         );
