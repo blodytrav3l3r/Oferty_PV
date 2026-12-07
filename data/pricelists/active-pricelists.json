@@ -65,7 +65,7 @@
             "createdBy": null,
             "note": "Bazowy cennik środka poślizgowego",
             "labelOverride": null,
-            "sha256": "1e453ecc1944977b08c60c89e1c6f1ccb19f5638b9e073c32af53a575c030add",
+            "sha256": "1bf8ad698140023c42096f8cae7f9e16ebf56f0670462511ecf33b92c906907d",
             "createdAt": "2026-11-18T22:45:32.771Z",
             "updatedAt": "2026-11-18T22:45:32.771Z",
             "approvedBy": null,
@@ -30285,7 +30285,7 @@
                     "rates": [
                         {
                             "dn": "200",
-                            "kgPerConnection": 0.06666666666666667
+                            "kgPerConnection": 0.07
                         },
                         {
                             "dn": "300",
@@ -30293,11 +30293,11 @@
                         },
                         {
                             "dn": "400",
-                            "kgPerConnection": 0.13157894736842105
+                            "kgPerConnection": 0.13
                         },
                         {
                             "dn": "500",
-                            "kgPerConnection": 0.17857142857142858
+                            "kgPerConnection": 0.18
                         },
                         {
                             "dn": "600",
@@ -30305,43 +30305,43 @@
                         },
                         {
                             "dn": "800",
-                            "kgPerConnection": 0.22727272727272727
+                            "kgPerConnection": 0.23
                         },
                         {
                             "dn": "1000",
-                            "kgPerConnection": 0.2631578947368421
+                            "kgPerConnection": 0.26
                         },
                         {
                             "dn": "1200",
-                            "kgPerConnection": 0.29411764705882354
+                            "kgPerConnection": 0.29
                         },
                         {
                             "dn": "1400",
-                            "kgPerConnection": 0.30303030303030304
+                            "kgPerConnection": 0.3
                         },
                         {
                             "dn": "1500",
-                            "kgPerConnection": 0.3125
+                            "kgPerConnection": 0.31
                         },
                         {
                             "dn": "1600",
-                            "kgPerConnection": 0.3229
+                            "kgPerConnection": 0.32
                         },
                         {
                             "dn": "1800",
-                            "kgPerConnection": 0.3333333333333333
+                            "kgPerConnection": 0.33
                         },
                         {
                             "dn": "2000",
-                            "kgPerConnection": 0.3333333333333333
+                            "kgPerConnection": 0.33
                         },
                         {
                             "dn": "600/900",
-                            "kgPerConnection": 0.14285714285714285
+                            "kgPerConnection": 0.14
                         },
                         {
                             "dn": "800/1200",
-                            "kgPerConnection": 0.3333333333333333
+                            "kgPerConnection": 0.33
                         },
                         {
                             "dn": "1000/1500",
@@ -30384,5 +30384,5 @@
         "lubricant.pricelist_item_preco_zakresy": 0,
         "lubricant.pricelist_item_lubricant": 1
     },
-    "sha256": "9515698470318cefed51ab25069a9b786a93793efca578ea95c9f58a89ca670a"
+    "sha256": "06d0f60e89d6e5fd24474cf5c2a40e7459c6e33681e330880f6a3acc0e16110e"
 }

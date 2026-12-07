@@ -1,4 +1,5 @@
 import { calculateLubricant } from '../../src/services/lubricant/calculate';
+import { getSeedLubricantConfig } from '../../src/services/pricelist/seedData';
 
 describe('calculateLubricant', () => {
     it('uses the exact DN rate and rounds total usage once to full packs', () => {
@@ -79,6 +80,18 @@ describe('calculateLubricant', () => {
 
         expect(result.rates.map((rate) => rate.kgPerConnection)).toEqual([0.3125, 0.3229, 1 / 3]);
         expect(result.rates.every((rate) => rate.source === 'TABLE')).toBe(true);
+    });
+
+    it('keeps every factory seed rate at two decimal places', () => {
+        const rates = getSeedLubricantConfig().rates;
+
+        expect(rates.map((rate) => rate.kgPerConnection)).toEqual([
+            0.07, 0.1, 0.13, 0.18, 0.2, 0.23, 0.26, 0.29, 0.3, 0.31, 0.32, 0.33, 0.33, 0.14, 0.33,
+            0.5
+        ]);
+        expect(
+            rates.every((rate) => Number(rate.kgPerConnection.toFixed(2)) === rate.kgPerConnection)
+        ).toBe(true);
     });
 
     it('uses the active version rates and package price supplied by the server adapter', () => {
