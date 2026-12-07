@@ -88,6 +88,52 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         expect(watcher).toContain("if (type === 'lubricant') return;");
     });
 
+    it('zachowuje snapshot środka poślizgowego gdy stawki są widoczne jako output', () => {
+        const gridStart = panel.indexOf('var GRID_STATE = {');
+        const gridEnd = panel.indexOf('\n    };', gridStart);
+        const grid = panel.slice(gridStart, gridEnd);
+        const lubricant =
+            /lubricant:\s*\{\s*read:\s*(function\s*\(\)\s*\{[\s\S]*?\n {12}\}),\s*write:/.exec(
+                grid
+            );
+        expect(lubricant).not.toBeNull();
+
+        const config = {
+            packageKg: 5,
+            pricePerKg: 45,
+            rates: [{ dn: '200', kgPerConnection: 0.06666666666666667 }],
+            qualifyingSealTypes: { GSG: true }
+        };
+        const editedConfig = { ...config, pricePerKg: 50 };
+        const collect = jest.fn(() => editedConfig);
+        const normalize = jest.fn((value) => JSON.parse(JSON.stringify(value)));
+        const makeReader = new Function(
+            'collectLubricantConfig',
+            'normalizeLubricantConfig',
+            'lubricantConfig',
+            'isEditing',
+            `return (${lubricant?.[1]});`
+        ) as (...args: unknown[]) => () => unknown;
+        const read = makeReader(collect, normalize, config, () => false);
+
+        expect(read()).toEqual(config);
+        expect(collect).not.toHaveBeenCalled();
+        expect(normalize).toHaveBeenCalledWith(config);
+
+        const editRead = makeReader(collect, normalize, config, () => true);
+        expect(editRead()).toEqual(editedConfig);
+        expect(collect).toHaveBeenCalledTimes(1);
+    });
+
+    it('ładuje konfigurację środka przed próbą edycji opublikowanej wersji', () => {
+        const start = panel.indexOf('async function openVersionEditor(type, v)');
+        const end = panel.indexOf('/** Odczyt konkretnej wersji', start);
+        const openVersionEditor = panel.slice(start, end);
+        expect(openVersionEditor.indexOf('await loadLubricantEditor()')).toBeLessThan(
+            openVersionEditor.indexOf('showVersionInGrid(type, v)')
+        );
+    });
+
     it('ładuje wybraną wersję z XLSX, także gdy nie obowiązuje jeszcze lub już', () => {
         const start = panel.indexOf('async function readVersionRows(type, id)');
         const end = panel.indexOf('async function fetchOfferVersionData', start);

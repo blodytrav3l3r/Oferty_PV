@@ -1190,7 +1190,12 @@
         },
         lubricant: {
             read: function () {
-                return collectLubricantConfig();
+                if (!lubricantConfig) {
+                    throw new Error('Najpierw wczytaj konfigurację środka poślizgowego.');
+                }
+                return isEditing('lubricant')
+                    ? collectLubricantConfig()
+                    : normalizeLubricantConfig(lubricantConfig);
             },
             write: function (config) {
                 lubricantConfig = normalizeLubricantConfig(config);
@@ -1338,6 +1343,13 @@
     /** Otwiera OPUBLIKOWANĄ wersję do edycji w miejscu (po ostrzeżeniu w UI). */
     async function openVersionEditor(type, v) {
         if (!document.getElementById(EDITOR_GRID[type] || '')) return;
+        if (type === 'lubricant' && !lubricantConfig) {
+            await loadLubricantEditor();
+            if (!lubricantConfig) {
+                toast('Nie udało się wczytać konfiguracji środka poślizgowego.', 'error');
+                return;
+            }
+        }
         if (type === 'preco' && typeof window.selectCennikTab === 'function') {
             var activeTab = document.querySelector('.cennik-tab.active');
             if (!activeTab || activeTab.getAttribute('data-tab') !== 'preco') {
@@ -1512,7 +1524,12 @@
         // Druga oś wraca do danych live, inaczej jej snapshot trzymałby dane wersji.
         restoreOtherAxes(type);
         if (!Object.prototype.hasOwnProperty.call(gridSnapshot, type)) {
-            gridSnapshot[type] = cfg.read();
+            try {
+                gridSnapshot[type] = cfg.read();
+            } catch (err) {
+                toast('Nie można zachować danych cennika: ' + err.message, 'error');
+                return false;
+            }
         }
         setEditing(type, false);
         try {
