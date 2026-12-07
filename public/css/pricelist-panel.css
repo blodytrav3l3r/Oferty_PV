@@ -283,8 +283,8 @@ body.pv-cennik-host #studnie-pricelist-body {
 .pv-lubricant-page__body {
     display: flex;
     flex-direction: column;
-    gap: var(--tile-gap-md);
-    padding: 1.25rem 1.4rem;
+    gap: var(--tile-gap-lg);
+    padding: 1rem 1.4rem 1.25rem;
 }
 
 .pv-lubricant-page__body h4 {
@@ -294,17 +294,181 @@ body.pv-cennik-host #studnie-pricelist-body {
 .pv-lubricant-page__fields {
     display: flex;
     flex-direction: column;
+    gap: var(--tile-gap-lg);
+}
+
+.pv-lubricant-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--tile-gap-md);
 }
 
-.pv-lubricant-page__fields .grid-auto-120 {
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+.pv-lubricant-metric {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+}
+
+.pv-lubricant-metric__label {
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+.pv-lubricant-metric__value {
+    color: var(--text-primary);
+    font-size: var(--fs-lg);
+}
+
+.pv-lubricant-metric__hint {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+}
+
+.pv-lubricant-price-field,
+.pv-lubricant-rate__value {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.pv-lubricant-price-field .form-input,
+.pv-lubricant-rate__value .form-input {
+    min-width: 0;
+    margin: 0;
+}
+
+.pv-lubricant-price-field > span,
+.pv-lubricant-rate__value > span {
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+}
+
+.pv-lubricant-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tile-gap-md);
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+}
+
+.pv-lubricant-group__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tile-gap-md);
+}
+
+.pv-lubricant-group__heading p {
+    margin: 0.2rem 0 0;
+    font-size: var(--fs-sm);
+}
+
+.pv-lubricant-count {
+    flex: 0 0 auto;
+    padding: 0.25rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--text-secondary);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-medium);
+    white-space: nowrap;
+}
+
+.pv-lubricant-rates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: var(--tile-gap-sm);
+}
+
+.pv-lubricant-rate {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.65rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+}
+
+.pv-lubricant-rate__dn {
+    color: var(--text-secondary);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.25px;
+    text-transform: uppercase;
+}
+
+.pv-lubricant-rate__value .form-input {
+    flex: 1 1 auto;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+}
+
+.pv-lubricant-rate__display {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.pv-lubricant-seals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: var(--tile-gap-sm);
+}
+
+.pv-lubricant-seal {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
+}
+
+.pv-lubricant-seal input {
+    flex: 0 0 auto;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.pv-lubricant-empty {
+    margin: 0;
 }
 
 .pv-lubricant-page__actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--tile-gap-sm);
+    padding-top: var(--tile-gap-md);
+    border-top: 1px solid var(--border);
 }
 
 .pv-lubricant-page__status {
@@ -314,6 +478,26 @@ body.pv-cennik-host #studnie-pricelist-body {
 
 .pv-lubricant-page[hidden] {
     display: none;
+}
+
+@media (max-width: 600px) {
+    .pv-lubricant-page__intro,
+    .pv-lubricant-page__body {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .pv-lubricant-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pv-lubricant-group {
+        padding: 0.75rem;
+    }
+
+    .pv-lubricant-group__heading {
+        align-items: flex-start;
+    }
 }
 
 /* #/cennik: jedna strefa przewijania dla treści cennika.
@@ -659,6 +843,7 @@ body.pv-dock-open #pricelist-status-strip {
 .pv-dock #pv-type-tabs .pv-actions {
     display: flex;
     gap: 0.35rem;
+    align-items: stretch;
 }
 
 .pv-dock #pv-type-tabs .btn {

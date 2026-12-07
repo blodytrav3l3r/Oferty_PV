@@ -963,8 +963,8 @@
         return (
             '<article class="pv-lubricant-page__card">' +
             '<header class="pv-lubricant-page__intro">' +
-            '<h3>Konfiguracja środka poślizgowego</h3>' +
-            '<p class="text-muted">Cena opakowania, zużycie według DN i typy uszczelek objęte kalkulacją.</p>' +
+            '<h3>Parametry środka poślizgowego</h3>' +
+            '<p class="text-muted">Stawka, zużycie i uszczelki uwzględniane w kalkulacji.</p>' +
             '</header>' +
             '<div class="pv-lubricant-page__body">' +
             '<div class="pv-lubricant-page__fields">' +
@@ -974,28 +974,51 @@
         );
     }
 
+    function formatLubricantRate(value) {
+        return Number(value).toLocaleString('pl-PL', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
     function renderLubricantEditor() {
         var root = document.getElementById('pv-lubricant-editor');
         if (!root || !lubricantConfig) return;
         var editable = isEditing('lubricant');
         var rates = lubricantConfig.rates
             .map(function (rate, index) {
+                var rateId = 'pv-lubricant-rate-' + index;
+                var rateName = 'DN ' + esc(rate.dn);
+                var rateLabel = editable
+                    ? '<label class="pv-lubricant-rate__dn" for="' +
+                      rateId +
+                      '">' +
+                      rateName +
+                      '</label>'
+                    : '<span class="pv-lubricant-rate__dn">' + rateName + '</span>';
+                var rateField = editable
+                    ? '<input class="form-input form-input-sm" type="number" min="0.000001" step="any" required data-pv-lubricant-rate="' +
+                      index +
+                      '" id="' +
+                      rateId +
+                      '" value="' +
+                      escAttr(rate.kgPerConnection) +
+                      '">'
+                    : '<output class="pv-lubricant-rate__display" title="Dokładna wartość: ' +
+                      escAttr(rate.kgPerConnection) +
+                      ' kg" aria-label="Dokładna wartość: ' +
+                      escAttr(rate.kgPerConnection) +
+                      ' kg">' +
+                      esc(formatLubricantRate(rate.kgPerConnection)) +
+                      '</output>';
                 return (
-                    '<label class="form-group" for="pv-lubricant-rate-' +
-                    index +
+                    '<div class="pv-lubricant-rate" role="group" aria-label="' +
+                    escAttr('DN ' + rate.dn) +
                     '">' +
-                    '<span class="form-label-sm">DN ' +
-                    esc(rate.dn) +
-                    ' · kg na połączenie</span>' +
-                    '<input class="form-input form-input-sm" type="number" min="0.000001" step="any" required data-pv-lubricant-rate="' +
-                    index +
-                    '" id="pv-lubricant-rate-' +
-                    index +
-                    '" value="' +
-                    escAttr(rate.kgPerConnection) +
-                    '"' +
-                    (editable ? '' : ' disabled') +
-                    '></label>'
+                    rateLabel +
+                    '<span class="pv-lubricant-rate__value">' +
+                    rateField +
+                    '<span>kg</span></span></div>'
                 );
             })
             .join('');
@@ -1007,36 +1030,38 @@
                   .map(function (id, index) {
                       var checked = lubricantConfig.qualifyingSealTypes[id] !== false;
                       return (
-                          '<label class="form-group" for="pv-lubricant-seal-' +
+                          '<label class="pv-lubricant-seal" for="pv-lubricant-seal-' +
                           index +
                           '">' +
-                          '<span class="form-label-sm">' +
-                          esc(id) +
-                          '</span><input type="checkbox" id="pv-lubricant-seal-' +
+                          '<input type="checkbox" id="pv-lubricant-seal-' +
                           index +
                           '" data-pv-lubricant-seal="' +
                           escAttr(id) +
                           '"' +
                           (checked ? ' checked' : '') +
                           (editable ? '' : ' disabled') +
-                          '></label>'
+                          '><span>' +
+                          esc(id) +
+                          '</span></label>'
                       );
                   })
                   .join('')
-            : '<p class="text-muted">Brak kwalifikujących typów uszczelek w aktywnym cenniku studni.</p>';
+            : '<p class="text-muted pv-lubricant-empty">Brak kwalifikujących typów uszczelek w aktywnym cenniku studni.</p>';
         root.innerHTML =
-            '<div class="form-row-2">' +
-            '<label class="form-group" for="pv-lubricant-price-per-kg"><span class="form-label">Cena za kg (PLN)</span><input class="form-input" id="pv-lubricant-price-per-kg" type="number" min="0" step="0.01" required value="' +
+            '<div class="pv-lubricant-summary">' +
+            '<label class="pv-lubricant-metric" for="pv-lubricant-price-per-kg"><span class="pv-lubricant-metric__label">Stawka za kilogram</span><span class="pv-lubricant-price-field"><input class="form-input" id="pv-lubricant-price-per-kg" type="number" min="0" step="0.01" required value="' +
             escAttr(lubricantConfig.pricePerKg) +
             '"' +
             (editable ? '' : ' disabled') +
-            '></label>' +
-            '<div class="form-group"><span class="form-label">Opakowanie</span><strong>5 kg (stała wielkość wiadra)</strong></div></div>' +
-            '<h5>Zużycie na połączenie</h5><div class="grid-auto-120">' +
+            '><span>PLN / kg</span></span></label>' +
+            '<div class="pv-lubricant-metric"><span class="pv-lubricant-metric__label">Wielkość opakowania</span><strong class="pv-lubricant-metric__value">5 kg</strong><span class="pv-lubricant-metric__hint">stała wielkość wiadra</span></div></div>' +
+            '<section class="pv-lubricant-group" aria-labelledby="pv-lubricant-rates-title"><div class="pv-lubricant-group__heading"><div><h4 id="pv-lubricant-rates-title">Zużycie na połączenie</h4><p class="text-muted">Podgląd pokazuje dwa miejsca po przecinku; edycja zachowuje pełną precyzję.</p></div><span class="pv-lubricant-count">' +
+            lubricantConfig.rates.length +
+            ' stawek DN</span></div><div class="pv-lubricant-rates">' +
             rates +
-            '</div><h5>Uszczelki kwalifikujące się do środka</h5><div class="grid-auto-120">' +
+            '</div></section><section class="pv-lubricant-group" aria-labelledby="pv-lubricant-seals-title"><div class="pv-lubricant-group__heading"><div><h4 id="pv-lubricant-seals-title">Uwzględniane typy uszczelek</h4><p class="text-muted">Wybierz rodzaje uszczelek objęte kalkulacją.</p></div></div><div class="pv-lubricant-seals">' +
             sealTypes +
-            '</div>';
+            '</div></section>';
         var save = /** @type {HTMLButtonElement|null} */ (
             document.querySelector('[data-pv-lubricant-save]')
         );
@@ -1534,6 +1559,9 @@
      */
     function watchVersionLock(type) {
         stopVersionLock();
+        // applyEditorLock rerenderuje cały formularz; obserwowanie jego childList
+        // uruchamiało rekurencyjną pętlę MutationObserver dla środka.
+        if (type === 'lubricant') return;
         var grid = document.getElementById(EDITOR_GRID[type] || '');
         if (!grid || typeof MutationObserver !== 'function') return;
         lockObserver = new MutationObserver(function () {
@@ -2215,6 +2243,16 @@
         }
     }
 
+    function versionSectionTitle(type) {
+        var labels = {
+            rury: 'Rury',
+            studnie: 'Studnie',
+            preco: 'PRECO',
+            lubricant: 'Środek poślizgowy'
+        };
+        return 'Wersje: ' + (labels[type] || type);
+    }
+
     function dockHtml(type) {
         var editorSection =
             isCennikHost() && document.getElementById('pv-lubricant-page')
@@ -2227,7 +2265,9 @@
         return (
             editorSection +
             '<details class="pv-dock__section" open>' +
-            '<summary><h4 class="pv-section">Wersje</h4></summary>' +
+            '<summary><h4 class="pv-section" data-pv-versions-title>' +
+            versionSectionTitle(type) +
+            '</h4></summary>' +
             '<div class="pv-dock__section-body">' +
             '<div id="pv-version-actions" class="pv-version-actions"></div>' +
             '<div id="pv-versions-body" class="pv-version-list"></div>' +
@@ -2826,6 +2866,8 @@
     /** Przeładowanie formularza (next seq) + transferu + tabeli po zmianie taba. */
     async function switchType(newType, state) {
         state.current = newType;
+        var versionsTitle = document.querySelector('[data-pv-versions-title]');
+        if (versionsTitle) versionsTitle.textContent = versionSectionTitle(newType);
         var lubricantSection = document.getElementById('pv-lubricant-editor-section');
         if (lubricantSection) lubricantSection.hidden = newType !== 'lubricant';
         var tabs = document.getElementById('pv-type-tabs');

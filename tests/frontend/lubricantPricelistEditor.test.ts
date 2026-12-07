@@ -19,7 +19,7 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         expect(panel).toContain('availableSealTypes');
         expect(panel).toContain("String(id).toLowerCase() !== 'brak'");
         expect(panel).toContain('qualifyingSealTypes[id] !== false');
-        expect(panel).toContain('Opakowanie');
+        expect(panel).toContain('Wielkość opakowania');
         expect(panel).toContain('packageKg: 5');
         expect(panel).toContain('pv-lubricant-price-per-kg');
         expect(panel).toContain('kgPerConnection');
@@ -79,6 +79,13 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         const reload = panel.slice(start, end);
         expect(reload).toContain("if (type === 'lubricant')");
         expect(reload).toContain('loadLubricantEditor()');
+    });
+
+    it('nie zakłada obserwatora DOM na formularzu który renderuje się w applyEditorLock', () => {
+        const start = panel.indexOf('function watchVersionLock(type)');
+        const end = panel.indexOf('/** Zwalnia wersję osi', start);
+        const watcher = panel.slice(start, end);
+        expect(watcher).toContain("if (type === 'lubricant') return;");
     });
 
     it('ładuje wybraną wersję z XLSX, także gdy nie obowiązuje jeszcze lub już', () => {
