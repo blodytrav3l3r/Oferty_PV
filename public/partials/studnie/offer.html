@@ -216,15 +216,8 @@
     <!-- Summary Foot -->
     <div id="offer-summary-footer-fixed" class="offer-summary-footer-fixed">
         <div
-            class="summary-grid gap-4"
-            style="
-                margin: 0 auto;
-                max-width: 100%;
-                display: grid;
-                grid-template-columns: 0.85fr 1.05fr 0.95fr 3fr 1.6fr;
-                align-items: stretch;
-                text-align: center;
-            "
+            class="summary-grid studnie-offer-summary-grid gap-4"
+            style="margin: 0 auto; max-width: 100%"
         >
             <!-- CENA NETTO -->
             <div class="summary-card" style="align-items: center; text-align: center">
@@ -304,37 +297,53 @@
                 <div id="offer-active-discounts-info" style="width: 100%; min-height: 22px">
                     <!-- Populated by updateOfferSummaryUI -->
                 </div>
-                <div id="studnie-lubricant-controls" class="studnie-lubricant-controls">
-                    <label class="studnie-lubricant-toggle">
-                        <input id="studnie-lubricant-enabled" type="checkbox" />
-                        Środek poślizgowy
-                    </label>
-                    <label
-                        class="studnie-lubricant-quantity-label"
-                        for="studnie-lubricant-quantity"
-                    >
-                        Korekta ilości (kg, co 5 kg)
-                        <input
-                            id="studnie-lubricant-quantity"
-                            type="number"
-                            min="0"
-                            step="5"
-                            inputmode="numeric"
-                            aria-label="Ręczna ilość środka poślizgowego w kilogramach"
-                        />
-                    </label>
-                    <button
-                        type="button"
-                        class="btn btn-secondary btn-sm studnie-lubricant-recalculate"
-                        data-studnie-lubricant-recalculate
-                    >
-                        Przelicz wg aktualnego cennika
-                    </button>
-                    <span id="studnie-lubricant-details" class="studnie-lubricant-details">
-                        Pozycja wyłączona
-                    </span>
-                </div>
             </div>
+            <!-- ŚRODEK POŚLIZGOWY -->
+            <section
+                class="summary-card studnie-lubricant-card"
+                aria-labelledby="studnie-lubricant-title"
+            >
+                <h3 id="studnie-lubricant-title" class="studnie-summary-label">
+                    Środek poślizgowy
+                </h3>
+                <fieldset
+                    class="studnie-lubricant-choices"
+                    aria-describedby="studnie-lubricant-details"
+                >
+                    <legend class="sr-only">Doliczyć środek poślizgowy do oferty?</legend>
+                    <label class="studnie-lubricant-toggle" for="studnie-lubricant-disabled">
+                        <input
+                            id="studnie-lubricant-disabled"
+                            type="radio"
+                            name="studnie-lubricant-choice"
+                            value="no"
+                            checked
+                        />
+                        Nie
+                    </label>
+                    <label class="studnie-lubricant-toggle" for="studnie-lubricant-enabled">
+                        <input
+                            id="studnie-lubricant-enabled"
+                            type="radio"
+                            name="studnie-lubricant-choice"
+                            value="yes"
+                        />
+                        Tak
+                    </label>
+                </fieldset>
+                <span
+                    id="studnie-lubricant-details"
+                    class="studnie-lubricant-details"
+                    aria-live="polite"
+                >
+                    Dodaj uszczelkę, aby sprawdzić cennik.
+                </span>
+                <div
+                    id="studnie-lubricant-controls"
+                    class="studnie-lubricant-controls"
+                    hidden
+                ></div>
+            </section>
             <!-- AKCJE -->
             <div class="summary-card summary-card-actions">
                 <div class="summary-card-actions-grid">

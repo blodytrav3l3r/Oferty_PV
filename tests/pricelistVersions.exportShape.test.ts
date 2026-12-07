@@ -228,6 +228,16 @@ describe('Etap A: projectVersionToLiveShape — RURY', () => {
     });
 });
 
+describe('projekcja eksportu środka poślizgowego', () => {
+    it('zachowuje indeks produktu w arkuszu wersji', () => {
+        const out = projectVersionToLiveShape('lubricant', {
+            lubricant: [{ id: 'config', productIndex: 'Y-S-ADHP-V2' }]
+        });
+
+        expect(out['Środek poślizgowy']).toEqual([{ id: 'config', productIndex: 'Y-S-ADHP-V2' }]);
+    });
+});
+
 describe('Etap A: projectVersionToLiveShape — STUDNIE', () => {
     it('stałe kolumn == nagłówki LIVE 1:1 (nazwy + kolejność)', () => {
         expect(STUDNIE_LIVE_COLUMNS.map((c) => c.header)).toEqual(EXPECTED_STUDNIE_HEADERS);

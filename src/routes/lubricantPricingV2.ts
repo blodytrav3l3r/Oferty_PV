@@ -103,7 +103,15 @@ router.post(
             if (calculation.adminApprovalRequired && !userIsAdmin) {
                 res.status(403).json({
                     error: 'Interpolowana lub ekstrapolowana stawka wymaga zatwierdzenia administratora',
-                    code: 'ADMIN_APPROVAL_REQUIRED'
+                    code: 'ADMIN_APPROVAL_REQUIRED',
+                    version: {
+                        id: selected.id,
+                        version: selected.version,
+                        sha256: selected.sha256
+                    },
+                    productIndex: config.productIndex,
+                    countedConnections,
+                    excludedConnections
                 });
                 return;
             }
@@ -116,6 +124,9 @@ router.post(
                         version: selected.version,
                         sha256: selected.sha256
                     },
+                    productIndex: config.productIndex,
+                    countedConnections,
+                    excludedConnections,
                     calculation
                 });
                 return;
@@ -126,6 +137,7 @@ router.post(
             };
             res.json({
                 version: { id: selected.id, version: selected.version, sha256: selected.sha256 },
+                productIndex: config.productIndex,
                 connections: req.body.connections,
                 countedConnections,
                 excludedConnections,

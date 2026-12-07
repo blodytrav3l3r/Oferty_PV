@@ -916,20 +916,54 @@
     var lubricantConfig = null;
     var availableSealTypes = [];
 
+    function sortLubricantRates(rates) {
+        return rates
+            .map(function (rate, index) {
+                var parts = rate.dn.split('/').map(Number);
+                return { rate: rate, index: index, firstDn: parts[0], secondDn: parts[1] || 0 };
+            })
+            .sort(function (left, right) {
+                return (
+                    left.firstDn - right.firstDn ||
+                    left.secondDn - right.secondDn ||
+                    left.index - right.index
+                );
+            })
+            .map(function (entry) {
+                return entry.rate;
+            });
+    }
+
+    function normalizeLubricantDn(value) {
+        var dn = String(value || '').trim();
+        if (!/^\d+(?:\/\d+)?$/.test(dn)) {
+            throw new Error('Podaj średnicę jako liczbę lub zakres, np. 200 albo 600/900.');
+        }
+        return dn
+            .split('/')
+            .map(function (part) {
+                return String(Number(part));
+            })
+            .join('/');
+    }
+
     function normalizeLubricantConfig(config) {
         var source = config && typeof config === 'object' ? config : {};
         var configuredTypes = source.qualifyingSealTypes || {};
         return {
             packageKg: Number(source.packageKg) || 5,
             pricePerKg: Number(source.pricePerKg) || 0,
-            rates: Array.isArray(source.rates)
-                ? source.rates.map(function (rate) {
-                      return {
-                          dn: String(rate.dn || ''),
-                          kgPerConnection: Number(rate.kgPerConnection) || 0
-                      };
-                  })
-                : [],
+            productIndex: String(source.productIndex || 'Y-S-ADHP'),
+            rates: sortLubricantRates(
+                Array.isArray(source.rates)
+                    ? source.rates.map(function (rate) {
+                          return {
+                              dn: String(rate.dn || ''),
+                              kgPerConnection: Number(rate.kgPerConnection) || 0
+                          };
+                      })
+                    : []
+            ),
             qualifyingSealTypes: Object.fromEntries(
                 availableSealTypes.map(function (id) {
                     return [id, configuredTypes[id] !== false];
@@ -940,7 +974,7 @@
 
     function lubricantEditorContentHtml() {
         return (
-            '<div id="pv-lubricant-editor" aria-live="polite">Ładowanie konfiguracji…</div>' +
+            '<div id="pv-lubricant-editor" class="pv-lubricant-editor" aria-live="polite">Ładowanie konfiguracji…</div>' +
             '<div class="pv-lubricant-editor-actions pv-lubricant-page__actions pv-actions">' +
             '<button type="button" class="btn btn-secondary btn-sm" data-pv-lubricant-edit>Edytuj konfigurację</button>' +
             '</div>' +
@@ -984,7 +1018,7 @@
         var root = document.getElementById('pv-lubricant-editor');
         if (!root || !lubricantConfig) return;
         var editable = isEditing('lubricant');
-        var rates = lubricantConfig.rates
+        var rates = sortLubricantRates(lubricantConfig.rates)
             .map(function (rate, index) {
                 var rateId = 'pv-lubricant-rate-' + index;
                 var rateName = 'DN ' + esc(rate.dn);
@@ -1010,6 +1044,13 @@
                       ' kg">' +
                       esc(formatLubricantRate(rate.kgPerConnection)) +
                       '</output>';
+                var removeRate = editable
+                    ? '<button type="button" class="btn btn-secondary btn-sm pv-lubricant-rate__remove" data-pv-lubricant-rate-remove="' +
+                      index +
+                      '" aria-label="Usuń DN ' +
+                      escAttr(rate.dn) +
+                      '">Usuń</button>'
+                    : '';
                 return (
                     '<div class="pv-lubricant-rate" role="group" aria-label="' +
                     escAttr('DN ' + rate.dn) +
@@ -1017,7 +1058,9 @@
                     rateLabel +
                     '<span class="pv-lubricant-rate__value">' +
                     rateField +
-                    '<span>kg</span></span></div>'
+                    '<span>kg</span></span>' +
+                    removeRate +
+                    '</div>'
                 );
             })
             .join('');
@@ -1048,7 +1091,15 @@
             : '<p class="text-muted pv-lubricant-empty">Brak kwalifikujących typów uszczelek w aktywnym cenniku studni.</p>';
         root.innerHTML =
             '<div class="pv-lubricant-summary">' +
-            '<label class="pv-lubricant-metric" for="pv-lubricant-price-per-kg"><span class="pv-lubricant-metric__label">Stawka za kilogram</span><span class="pv-lubricant-price-field"><input class="form-input" id="pv-lubricant-price-per-kg" type="number" min="0" step="0.01" required value="' +
+            '<label class="pv-lubricant-metric" for="pv-lubricant-product-index"><span class="pv-lubricant-metric__label">Indeks produktu</span>' +
+            (editable
+                ? '<input class="form-input" id="pv-lubricant-product-index" data-pv-lubricant-product-index type="text" maxlength="64" required value="' +
+                  escAttr(lubricantConfig.productIndex) +
+                  '">'
+                : '<strong class="pv-lubricant-metric__value">' +
+                  esc(lubricantConfig.productIndex) +
+                  '</strong>') +
+            '</label><label class="pv-lubricant-metric" for="pv-lubricant-price-per-kg"><span class="pv-lubricant-metric__label">Stawka za kilogram</span><span class="pv-lubricant-price-field"><input class="form-input" id="pv-lubricant-price-per-kg" type="number" min="0" step="0.01" required value="' +
             escAttr(lubricantConfig.pricePerKg) +
             '"' +
             (editable ? '' : ' disabled') +
@@ -1058,7 +1109,11 @@
             lubricantConfig.rates.length +
             ' stawek DN</span></div><div class="pv-lubricant-rates">' +
             rates +
-            '</div></section><section class="pv-lubricant-group" aria-labelledby="pv-lubricant-seals-title"><div class="pv-lubricant-group__heading"><div><h4 id="pv-lubricant-seals-title">Uwzględniane typy uszczelek</h4><p class="text-muted">Wybierz rodzaje uszczelek objęte kalkulacją.</p></div></div><div class="pv-lubricant-seals">' +
+            '</div>' +
+            (editable
+                ? '<div class="pv-lubricant-add-rate"><label for="pv-lubricant-new-dn">Nowa średnica DN</label><input class="form-input form-input-sm" id="pv-lubricant-new-dn" type="text" inputmode="numeric" placeholder="np. 250 lub 600/900" maxlength="12"><label for="pv-lubricant-new-rate">Zużycie na połączenie (kg)</label><input class="form-input form-input-sm" id="pv-lubricant-new-rate" type="number" min="0.000001" step="any" placeholder="np. 0,08"><button type="button" class="btn btn-secondary btn-sm" data-pv-lubricant-rate-add>Dodaj średnicę</button></div>'
+                : '') +
+            '</section><section class="pv-lubricant-group" aria-labelledby="pv-lubricant-seals-title"><div class="pv-lubricant-group__heading"><div><h4 id="pv-lubricant-seals-title">Uwzględniane typy uszczelek</h4><p class="text-muted">Wybierz rodzaje uszczelek objęte kalkulacją.</p></div></div><div class="pv-lubricant-seals">' +
             sealTypes +
             '</div></section>';
         var save = /** @type {HTMLButtonElement|null} */ (
@@ -1081,12 +1136,9 @@
         }
     }
 
-    function collectLubricantConfig() {
+    function collectLubricantRates() {
         if (!lubricantConfig) throw new Error('Najpierw wczytaj konfigurację środka poślizgowego.');
-        var pricePerKg = Number(document.getElementById('pv-lubricant-price-per-kg')?.value);
-        if (!Number.isFinite(pricePerKg) || pricePerKg < 0)
-            throw new Error('Podaj poprawną cenę za kg.');
-        var rates = lubricantConfig.rates.map(function (rate, index) {
+        var rates = sortLubricantRates(lubricantConfig.rates).map(function (rate, index) {
             var input = document.querySelector('[data-pv-lubricant-rate="' + index + '"]');
             var kgPerConnection = Number(input && input.value);
             if (!Number.isFinite(kgPerConnection) || kgPerConnection <= 0) {
@@ -1094,6 +1146,20 @@
             }
             return { dn: rate.dn, kgPerConnection: kgPerConnection };
         });
+        return rates;
+    }
+
+    function collectLubricantConfig() {
+        if (!lubricantConfig) throw new Error('Najpierw wczytaj konfigurację środka poślizgowego.');
+        var pricePerKg = Number(document.getElementById('pv-lubricant-price-per-kg')?.value);
+        if (!Number.isFinite(pricePerKg) || pricePerKg < 0)
+            throw new Error('Podaj poprawną cenę za kg.');
+        var productIndex = String(
+            document.querySelector('[data-pv-lubricant-product-index]')?.value || ''
+        ).trim();
+        if (!productIndex || productIndex.length > 64)
+            throw new Error('Podaj indeks produktu (maksymalnie 64 znaki).');
+        var rates = collectLubricantRates();
         var qualifyingSealTypes = {};
         document.querySelectorAll('[data-pv-lubricant-seal]').forEach(function (input) {
             qualifyingSealTypes[input.getAttribute('data-pv-lubricant-seal')] = input.checked;
@@ -1101,9 +1167,61 @@
         return {
             packageKg: 5,
             pricePerKg: pricePerKg,
-            rates: rates,
+            productIndex: productIndex,
+            rates: sortLubricantRates(rates),
             qualifyingSealTypes: qualifyingSealTypes
         };
+    }
+
+    function setLubricantStatus(message) {
+        var status = document.getElementById('pv-lubricant-status');
+        if (status) status.textContent = message;
+    }
+
+    function addLubricantRate() {
+        var dnInput = /** @type {HTMLInputElement|null} */ (
+            document.getElementById('pv-lubricant-new-dn')
+        );
+        var rateInput = /** @type {HTMLInputElement|null} */ (
+            document.getElementById('pv-lubricant-new-rate')
+        );
+        var dn = normalizeLubricantDn(dnInput && dnInput.value);
+        var kgPerConnection = Number(rateInput && rateInput.value);
+        if (!Number.isFinite(kgPerConnection) || kgPerConnection <= 0) {
+            throw new Error('Podaj dodatnie zużycie dla nowej średnicy.');
+        }
+        var rates = collectLubricantRates();
+        if (
+            rates.some(function (rate) {
+                return rate.dn === dn;
+            })
+        ) {
+            throw new Error('DN ' + dn + ' jest już na liście.');
+        }
+        lubricantConfig = Object.assign({}, lubricantConfig, {
+            rates: sortLubricantRates(rates.concat([{ dn: dn, kgPerConnection: kgPerConnection }]))
+        });
+        renderLubricantEditor();
+        setLubricantStatus('Dodano DN ' + dn + '. Zapisz cennik, aby utrwalić zmianę.');
+    }
+
+    function deleteLubricantRate(button) {
+        var rateIndex = Number(button.getAttribute('data-pv-lubricant-rate-remove'));
+        var rates = collectLubricantRates();
+        if (rates.length <= 1) {
+            throw new Error('Cennik musi zawierać co najmniej jedną średnicę.');
+        }
+        var removedRate = rates[rateIndex];
+        if (!removedRate) throw new Error('Nie znaleziono wybranej średnicy.');
+        lubricantConfig = Object.assign({}, lubricantConfig, {
+            rates: rates.filter(function (_, index) {
+                return index !== rateIndex;
+            })
+        });
+        renderLubricantEditor();
+        setLubricantStatus(
+            'Usunięto DN ' + removedRate.dn + '. Zapisz cennik, aby utrwalić zmianę.'
+        );
     }
 
     async function loadLubricantEditor() {
@@ -2991,6 +3109,34 @@
         if (host.__pvWired) return;
         host.__pvWired = true;
         document.addEventListener('click', function (e) {
+            var addRateButton =
+                e.target && e.target.closest
+                    ? e.target.closest('[data-pv-lubricant-rate-add]')
+                    : null;
+            if (addRateButton) {
+                try {
+                    addLubricantRate();
+                } catch (error) {
+                    setLubricantStatus(
+                        error instanceof Error ? error.message : 'Błąd dodawania DN.'
+                    );
+                }
+                return;
+            }
+            var removeRateButton =
+                e.target && e.target.closest
+                    ? e.target.closest('[data-pv-lubricant-rate-remove]')
+                    : null;
+            if (removeRateButton) {
+                try {
+                    deleteLubricantRate(removeRateButton);
+                } catch (error) {
+                    setLubricantStatus(
+                        error instanceof Error ? error.message : 'Błąd usuwania DN.'
+                    );
+                }
+                return;
+            }
             var lubricantEdit =
                 e.target && e.target.closest ? e.target.closest('[data-pv-lubricant-edit]') : null;
             if (lubricantEdit) {

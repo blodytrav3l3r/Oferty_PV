@@ -81,9 +81,16 @@ describe('pricelistXlsx: konfiguracja środka poślizgowego', () => {
         expect(config).toEqual({
             packageKg: 5,
             pricePerKg: 45.25,
+            productIndex: 'Y-S-ADHP',
             rates: [{ dn: '200', kgPerConnection: 0.07 }],
             qualifyingSealTypes: { GSG: true, NBR: false }
         });
+        expect(
+            PX.parseLubricantConfig({
+                ...config,
+                productIndex: 'Y-S-ADHP-ALT'
+            }).productIndex
+        ).toBe('Y-S-ADHP-ALT');
         expect(() =>
             PX.parseLubricantConfig({ ...config, rates: [{ dn: '200', kgPerConnection: 0 }] })
         ).toThrow();

@@ -27,6 +27,7 @@ let cache: {
 export type LubricantSeedConfig = {
     packageKg: number;
     pricePerKg: number;
+    productIndex: string;
     rates: Array<{ dn: string; kgPerConnection: number }>;
     qualifyingSealTypes: Record<string, boolean>;
 };
@@ -105,13 +106,15 @@ export function getSeedLubricantConfig(): LubricantSeedConfig {
 
 /** Konfiguracja w kształcie wersjonowanego wiersza bazy i pakietu aktywnego. */
 export function getSeedLubricantItems(versionId: string): SeedRow[] {
-    const { packageKg, pricePerKg, rates, qualifyingSealTypes } = getSeedLubricantConfig();
+    const { packageKg, pricePerKg, productIndex, rates, qualifyingSealTypes } =
+        getSeedLubricantConfig();
     return [
         {
             id: `${versionId}:config`,
             versionId,
             packageKg,
             pricePerKg,
+            productIndex,
             rates,
             qualifyingSealTypes
         }

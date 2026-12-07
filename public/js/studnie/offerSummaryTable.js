@@ -333,10 +333,19 @@ function renderOfferSummaryFooter(
         lubricantSnapshot && lubricantSnapshot.enabled
             ? Number(lubricantSnapshot.priceNetto) || 0
             : 0;
-    if (lubricantPrice > 0) {
+    if (
+        lubricantSnapshot &&
+        lubricantSnapshot.enabled &&
+        Number(lubricantSnapshot.quantityKg) > 0
+    ) {
         price += lubricantPrice;
+        const productIndex = String(lubricantSnapshot.productIndex || '').trim();
+        const lubricantLabel = `Środek poślizgowy (${Number(lubricantSnapshot.quantityKg) || 0} kg)`;
+        const label = productIndex ? `${productIndex} · ${lubricantLabel}` : lubricantLabel;
+        const safeLabel =
+            typeof window.escapeHtml === 'function' ? window.escapeHtml(label) : label;
         html += `<tr id="studnie-lubricant-row">
-          <td colspan="${baseColspan}" class="studnie-lubricant-row-label">Środek poślizgowy (${Number(lubricantSnapshot.quantityKg) || 0} kg)</td>
+          <td colspan="${baseColspan}" class="studnie-lubricant-row-label">${safeLabel}</td>
           ${showPriceComparison ? '<td class="text-right pad-sm"></td>' : ''}
           <td class="studnie-lubricant-row-price">${fmt(lubricantPrice)} PLN</td>
           ${showPriceComparison ? '<td class="text-right pad-sm"></td>' : ''}

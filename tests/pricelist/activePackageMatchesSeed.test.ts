@@ -7,7 +7,8 @@ import path from 'node:path';
 import {
     ACTIVE_PACKAGE_TYPES,
     packageVersionSha,
-    readActivePackage
+    readActivePackage,
+    transformPackageRow
 } from '../../src/services/pricelist/package';
 import { diffPackageRows, seedPackageRows } from '../../src/services/pricelist/drift';
 
@@ -27,6 +28,14 @@ describe('pakiet aktywnych cenników', () => {
         const diffs = diffPackageRows(type, seedPackageRows(type), artifact.items[type]);
         expect(diffs.slice(0, 10)).toEqual([]);
         expect(diffs).toHaveLength(0);
+    });
+
+    it('stosuje domyślny indeks dla historycznego pakietu bez nowego pola', () => {
+        const [config] = artifact.items.lubricant.pricelist_item_lubricant;
+        expect(config.productIndex ?? 'Y-S-ADHP').toBe('Y-S-ADHP');
+        expect(transformPackageRow('pricelist_item_lubricant', config).productIndex).toBe(
+            'Y-S-ADHP'
+        );
     });
 
     it.each(ACTIVE_PACKAGE_TYPES)('%s: sha256 wersji zgadza się z wierszami', (type) => {

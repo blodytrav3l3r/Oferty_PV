@@ -751,7 +751,7 @@ html[data-theme='light'] .pehd-badge {
 
 .rury-summary-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: var(--tile-gap-md);
     align-items: stretch;
     text-align: center;
@@ -1141,12 +1141,14 @@ html[data-theme='light'] .pehd-badge {
     margin-bottom: 1rem;
 }
 
-.rury-lubricant-row {
-    display: flex;
+.rury-lubricant-card {
     align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--tile-gap-md);
-    flex-wrap: wrap;
+    gap: var(--tile-gap-xs);
+    text-align: left;
+}
+
+.rury-lubricant-card .rury-summary-label {
+    margin: 0;
 }
 
 .rury-lubricant-toggle {
@@ -1157,9 +1159,9 @@ html[data-theme='light'] .pehd-badge {
 }
 
 .rury-lubricant-summary {
-    flex: 1;
-    min-width: 16rem;
-    text-align: right;
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    line-height: 1.35;
 }
 
 .rury-lubricant-diff--increase {
@@ -1176,14 +1178,17 @@ html[data-theme='light'] .pehd-badge {
 
 .rury-lubricant-quantity-label {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
+    flex-direction: column;
     gap: var(--tile-gap-xs);
-    margin-top: var(--tile-gap-xs);
+    margin-top: 0;
     color: var(--text-secondary);
     font-size: var(--fs-xs);
 }
 .rury-lubricant-quantity-label input {
-    width: 5rem;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 /* ── Empty state ── */
@@ -1275,6 +1280,9 @@ html[data-theme='light'] .pehd-badge {
 @media (max-width: 768px) {
     .rury-summary-bar {
         bottom: var(--bottom-bar-h-mobile);
+        max-height: calc(100dvh - var(--bottom-bar-h-mobile) - 5rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 }
 

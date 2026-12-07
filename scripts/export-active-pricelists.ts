@@ -327,6 +327,7 @@ function writeSeeds(dir: string, artifact: ActivePackage): void {
     writeJson(path.join(dir, 'seed_lubricant.json'), {
         packageKg: lubricant.packageKg,
         pricePerKg: Number(lubricant.pricePerKg),
+        productIndex: lubricant.productIndex,
         rates: lubricant.rates,
         qualifyingSealTypes: lubricant.qualifyingSealTypes
     });

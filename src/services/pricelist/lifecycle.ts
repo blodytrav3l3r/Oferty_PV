@@ -20,6 +20,7 @@ import {
     normalizeLabelOverride,
     normalizeNote,
     requireType,
+    rowsForVersionHash,
     toUtcIso,
     validateRows,
     writeAudit
@@ -91,7 +92,7 @@ export async function createDraft(
             ? new Date().toISOString()
             : toUtcIso(opts.effectiveFrom, 'effectiveFrom');
     const rows = validateRows(type, rowsInput);
-    const sha256 = sha256Canonical(rows);
+    const sha256 = sha256Canonical(rowsForVersionHash(type, rows));
 
     const lock = lockFor(type);
     const res = await lock.runWithLock(() =>
@@ -276,7 +277,7 @@ export async function updateDraft(
         );
     }
     const rows = rowsInput === undefined ? null : validateRows(type, rowsInput);
-    const sha256 = rows === null ? null : sha256Canonical(rows);
+    const sha256 = rows === null ? null : sha256Canonical(rowsForVersionHash(type, rows));
 
     const lock = lockFor(type);
     const res = await lock.runWithLock(() =>
@@ -366,7 +367,7 @@ export async function replaceVersionRows(
     }
     const type = current.type;
     const rows = validateRows(type, rowsInput);
-    const sha256 = sha256Canonical(rows);
+    const sha256 = sha256Canonical(rowsForVersionHash(type, rows));
     const lock = lockFor(type);
     const res = await lock.runWithLock(() =>
         prisma.$transaction(async (tx) => {
@@ -1100,7 +1101,7 @@ export async function cloneAsDraft(
               }
             : ((sections[type] ?? []) as unknown);
     const validated = validateRows(type, rowsInput);
-    const sha256 = sha256Canonical(validated);
+    const sha256 = sha256Canonical(rowsForVersionHash(type, validated));
 
     const lock = lockFor(type);
     const res = await lock.runWithLock(() =>

@@ -25,6 +25,52 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         expect(panel).toContain('kgPerConnection');
     });
 
+    it('sortuje średnice rosnąco, a DN złożone porównuje po pierwszym członie', () => {
+        const start = panel.indexOf('function sortLubricantRates(');
+        expect(start).toBeGreaterThanOrEqual(0);
+        const end = panel.indexOf('\n    }', start) + '\n    }'.length;
+        const sortSource = panel.slice(start, end);
+        const sortRates = new Function(`${sortSource}; return sortLubricantRates;`)() as (
+            rates: Array<{ dn: string; kgPerConnection: number }>
+        ) => Array<{ dn: string; kgPerConnection: number }>;
+        const rates = [
+            { dn: '2000', kgPerConnection: 0.3 },
+            { dn: '800/1200', kgPerConnection: 0.2 },
+            { dn: '600', kgPerConnection: 0.1 },
+            { dn: '600/900', kgPerConnection: 0.15 },
+            { dn: '200', kgPerConnection: 0.05 }
+        ];
+
+        expect(sortRates(rates).map(({ dn }) => dn)).toEqual([
+            '200',
+            '600',
+            '600/900',
+            '800/1200',
+            '2000'
+        ]);
+        expect(rates.map(({ dn }) => dn)).toEqual(['2000', '800/1200', '600', '600/900', '200']);
+    });
+
+    it('pozwala dodać DN i usunąć zbędną stawkę w trybie edycji', () => {
+        expect(panel).toContain('data-pv-lubricant-rate-add');
+        expect(panel).toContain('data-pv-lubricant-rate-remove');
+        expect(panel).toContain('normalizeLubricantDn');
+        expect(panel).toContain('return rate.dn === dn;');
+        expect(panel).toContain('collectLubricantRates()');
+        expect(panel).toContain("document.addEventListener('click'");
+        expect(panel).toContain(
+            'sortLubricantRates(rates.concat([{ dn: dn, kgPerConnection: kgPerConnection }]))'
+        );
+    });
+
+    it('edytuje indeks produktu razem z konfiguracją aktualnej wersji', () => {
+        expect(panel).toContain('pv-lubricant-product-index');
+        expect(panel).toContain('productIndex:');
+        expect(panel).toContain("source.productIndex || 'Y-S-ADHP'");
+        expect(panel).toContain('data-pv-lubricant-product-index');
+        expect(panel).toContain('productIndex: productIndex');
+    });
+
     it('zapisuje config przez wersjonowany endpoint z nagłówkami szkicu', () => {
         expect(panel).toContain("'/api/lubricant-pricing'");
         expect(panel).toContain("draftHeaders('lubricant')");

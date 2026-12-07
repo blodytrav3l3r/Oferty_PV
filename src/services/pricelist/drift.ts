@@ -18,6 +18,7 @@ import type {
     ActivePackageType,
     PackageRow
 } from './package';
+import { DEFAULT_LUBRICANT_PRODUCT_INDEX } from '../../validators/lubricantSchemas';
 
 export interface DriftEntry {
     type: ActivePackageType;
@@ -123,6 +124,14 @@ function comparable(value: unknown): string {
     return String(value);
 }
 
+function comparablePackageField(table: ActivePackageTable, row: PackageRow, field: string): string {
+    const value =
+        table === 'pricelist_item_lubricant' && field === 'productIndex' && row[field] === undefined
+            ? DEFAULT_LUBRICANT_PRODUCT_INDEX
+            : row[field];
+    return comparable(value);
+}
+
 /**
  * Różnice pól między dwoma zestawami wierszy pakietu, dopasowanie po `id`.
  * `expected` = źródło prawdy (seed albo baza), `actual` = pakiet.
@@ -145,8 +154,8 @@ export function diffPackageRows(
             }
             for (const field of ITEM_FIELDS[table]) {
                 if (field === 'id' || field === 'versionId') continue;
-                const left = comparable(row[field]);
-                const right = comparable(counterpart[field]);
+                const left = comparablePackageField(table, row, field);
+                const right = comparablePackageField(table, counterpart, field);
                 if (left !== right) {
                     diffs.push({ type, table, id, field, seed: left, active: right });
                 }

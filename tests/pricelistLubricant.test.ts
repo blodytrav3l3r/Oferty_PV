@@ -1,4 +1,9 @@
-import { PRICELIST_TYPES, validateRows } from '../src/services/pricelist/validation';
+import {
+    PRICELIST_TYPES,
+    rowsForVersionHash,
+    validateRows
+} from '../src/services/pricelist/validation';
+import { sha256Canonical } from '../src/services/pricelist/canonical';
 
 const getVersionExport = jest.fn();
 jest.mock('../src/services/pricelist/export', () => ({
@@ -18,7 +23,30 @@ const CONFIG = {
 describe('wersjonowany cennik środka poślizgowego', () => {
     it('rejestruje typ i waliduje kompletną konfigurację', () => {
         expect(PRICELIST_TYPES).toContain('lubricant');
-        expect(validateRows('lubricant', CONFIG)).toEqual(CONFIG);
+        expect(validateRows('lubricant', CONFIG)).toEqual({
+            ...CONFIG,
+            productIndex: 'Y-S-ADHP'
+        });
+    });
+
+    it('zachowuje indeks produktu w walidowanej konfiguracji wersji', () => {
+        expect(
+            validateRows('lubricant', { ...CONFIG, productIndex: 'Y-S-ADHP-ALT' })
+        ).toMatchObject({
+            productIndex: 'Y-S-ADHP-ALT'
+        });
+    });
+
+    it('zachowuje historyczny hash dla indeksu domyślnego i hashuje indeks własny', () => {
+        const defaultRows = validateRows('lubricant', CONFIG);
+        const customRows = validateRows('lubricant', { ...CONFIG, productIndex: 'Y-S-ADHP-ALT' });
+
+        expect(sha256Canonical(rowsForVersionHash('lubricant', defaultRows))).toBe(
+            sha256Canonical(CONFIG)
+        );
+        expect(sha256Canonical(rowsForVersionHash('lubricant', customRows))).not.toBe(
+            sha256Canonical(CONFIG)
+        );
     });
 
     it('odrzuca niepoprawne i zduplikowane średnice', () => {

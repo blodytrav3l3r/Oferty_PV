@@ -276,11 +276,17 @@
         };
         var packageKg = parseNumberCell(source.packageKg, 'packageKg');
         var pricePerKg = parseNumberCell(source.pricePerKg, 'pricePerKg');
+        var productIndex =
+            source.productIndex === undefined || source.productIndex === null
+                ? 'Y-S-ADHP'
+                : String(source.productIndex).trim();
         var rates = parseJsonCell(source.rates, 'rates');
         var seals = parseJsonCell(source.qualifyingSealTypes, 'qualifyingSealTypes');
         if (packageKg !== 5) throw new Error('Opakowanie środka musi mieć 5 kg.');
         if (!Number.isFinite(pricePerKg) || pricePerKg < 0)
             throw new Error('Podaj poprawną cenę za kg.');
+        if (!productIndex || productIndex.length > 64)
+            throw new Error('Indeks produktu musi mieć od 1 do 64 znaków.');
         if (!Array.isArray(rates) || rates.length === 0)
             throw new Error('Plik nie zawiera prawidłowych stawek zużycia.');
         var seen = new Set();
@@ -306,6 +312,7 @@
         return {
             packageKg: 5,
             pricePerKg: pricePerKg,
+            productIndex: productIndex,
             rates: normalizedRates,
             qualifyingSealTypes: normalizedSeals
         };

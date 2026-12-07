@@ -1142,6 +1142,7 @@ model PricelistItemLubricant {
   versionId           String  @unique
   pricePerKg          Decimal @db.Decimal(18, 2)
   packageKg           Int
+  productIndex        String  @default("Y-S-ADHP") // Plain text: editable lubricant product index.
   rates               Json    @db.JsonB
   qualifyingSealTypes Json    @db.JsonB
 

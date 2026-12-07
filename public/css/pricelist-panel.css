@@ -297,9 +297,15 @@ body.pv-cennik-host #studnie-pricelist-body {
     gap: var(--tile-gap-lg);
 }
 
+.pv-lubricant-editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tile-gap-lg);
+}
+
 .pv-lubricant-summary {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: var(--tile-gap-md);
 }
 
@@ -428,6 +434,59 @@ body.pv-cennik-host #studnie-pricelist-body {
     color: var(--text-primary);
     font-size: var(--fs-sm);
     font-variant-numeric: tabular-nums;
+}
+
+.pv-lubricant-rate__remove {
+    align-self: flex-start;
+}
+
+.pv-lubricant-add-rate {
+    display: grid;
+    grid-template-columns: minmax(100px, 0.7fr) minmax(150px, 1fr) auto;
+    align-items: end;
+    gap: var(--tile-gap-sm);
+    max-width: 760px;
+}
+
+.pv-lubricant-add-rate label {
+    grid-row: 1;
+    color: var(--text-secondary);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+}
+
+.pv-lubricant-add-rate label:nth-of-type(2) {
+    grid-column: 2;
+}
+
+.pv-lubricant-add-rate input:nth-of-type(1) {
+    grid-row: 2;
+    grid-column: 1;
+}
+
+.pv-lubricant-add-rate input:nth-of-type(2) {
+    grid-row: 2;
+    grid-column: 2;
+}
+
+.pv-lubricant-add-rate button {
+    grid-row: 2;
+    grid-column: 3;
+}
+
+@media (max-width: 600px) {
+    .pv-lubricant-add-rate {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pv-lubricant-add-rate label,
+    .pv-lubricant-add-rate label:nth-of-type(2),
+    .pv-lubricant-add-rate input:nth-of-type(1),
+    .pv-lubricant-add-rate input:nth-of-type(2),
+    .pv-lubricant-add-rate button {
+        grid-row: auto;
+        grid-column: 1;
+    }
 }
 
 .pv-lubricant-seals {

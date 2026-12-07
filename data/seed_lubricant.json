@@ -1,6 +1,7 @@
 {
     "packageKg": 5,
     "pricePerKg": 45,
+    "productIndex": "Y-S-ADHP",
     "rates": [
         { "dn": "200", "kgPerConnection": 0.07 },
         { "dn": "300", "kgPerConnection": 0.1 },

@@ -6,7 +6,8 @@ import { calculateLubricant } from '../shared/lubricantClient.js';
 /** @typedef {{ id: string, name?: string, componentType?: string, dn?: number|string, sealTypeId?: string|null }} CatalogProduct */
 /** @typedef {{ productId: string, quantity?: number|string }} WellConfigItem */
 /** @typedef {{ config?: WellConfigItem[] }} WellWithConfig */
-/** @typedef {{enabled:boolean,rawKg:number,quantityKg:number,packageKg:number,packageCount:number,priceNetto:number,manualOverride:boolean,adminApproved:boolean,rates:Array<object>,connections?:StudnieLubricantConnection[],version:{id:string,version:string,sha256:string}|null,previousSnapshot?:StudnieLubricantSnapshot}} StudnieLubricantSnapshot */
+/** @typedef {{eligible:boolean,mixed:boolean,includedSealTypes:string[],excludedSealTypes:string[],connectionsKey:string|null,connections:StudnieLubricantConnection[],version:{id:string,version:string,sha256:string}|null}} LubricantQualification */
+/** @typedef {{enabled:boolean,rawKg:number,quantityKg:number,packageKg:number,packageCount:number,priceNetto:number,productIndex?:string,manualOverride:boolean,adminApproved:boolean,rates:Array<object>,connections?:StudnieLubricantConnection[],includedSealTypes?:string[],excludedSealTypes?:string[],version:{id:string,version:string,sha256:string}|null,previousSnapshot?:StudnieLubricantSnapshot}} StudnieLubricantSnapshot */
 
 const EMPTY_SNAPSHOT = Object.freeze({
     enabled: false,
@@ -19,11 +20,51 @@ const EMPTY_SNAPSHOT = Object.freeze({
     adminApproved: false,
     rates: [],
     connections: [],
+    includedSealTypes: [],
+    excludedSealTypes: [],
     version: null
 });
 
 let currentSnapshot = /** @type {StudnieLubricantSnapshot} */ (EMPTY_SNAPSHOT);
 let calculationSequence = 0;
+let qualificationSequence = 0;
+let currentQualification = /** @type {LubricantQualification} */ ({
+    eligible: false,
+    mixed: false,
+    includedSealTypes: [],
+    excludedSealTypes: [],
+    connectionsKey: null,
+    connections: [],
+    version: null
+});
+
+function summarizeLubricantQualification(result) {
+    const includedSealTypes = [
+        ...new Set(
+            (Array.isArray(result?.countedConnections) ? result.countedConnections : [])
+                .filter((connection) => Number(connection?.connections) > 0)
+                .map((connection) => String(connection?.sealTypeId || '').trim())
+                .filter(Boolean)
+        )
+    ].sort();
+    const excludedSealTypes = [
+        ...new Set(
+            (Array.isArray(result?.excludedConnections) ? result.excludedConnections : [])
+                .filter((connection) => Number(connection?.connections) > 0)
+                .map((connection) => String(connection?.sealTypeId || 'BRAK_USZCZELKI').trim())
+                .filter(Boolean)
+        )
+    ].sort();
+    const eligible =
+        Array.isArray(result?.countedConnections) &&
+        result.countedConnections.some((connection) => Number(connection?.connections) > 0);
+    return {
+        eligible,
+        mixed: eligible && excludedSealTypes.length > 0,
+        includedSealTypes,
+        excludedSealTypes
+    };
+}
 
 /**
  * Buduje wejście kalkulatora z uszczelek faktycznie zapisanych w konfiguracjach studni.
@@ -85,18 +126,47 @@ export function getStudnieLubricantSnapshot() {
 /** @param {unknown} snapshot */
 export function setStudnieLubricantSnapshot(snapshot) {
     calculationSequence++;
+    qualificationSequence++;
     if (!snapshot || typeof snapshot !== 'object' || !('enabled' in snapshot)) {
         currentSnapshot = structuredClone(EMPTY_SNAPSHOT);
+        currentQualification = {
+            eligible: false,
+            mixed: false,
+            includedSealTypes: [],
+            excludedSealTypes: [],
+            connectionsKey: null,
+            connections: [],
+            version: null
+        };
         writeSnapshotToControls(currentSnapshot);
         return;
     }
     currentSnapshot = structuredClone(/** @type {StudnieLubricantSnapshot} */ (snapshot));
+    currentQualification = {
+        eligible: currentSnapshot.enabled || (currentSnapshot.includedSealTypes || []).length > 0,
+        mixed:
+            (currentSnapshot.includedSealTypes || []).length > 0 &&
+            (currentSnapshot.excludedSealTypes || []).length > 0,
+        includedSealTypes: [...(currentSnapshot.includedSealTypes || [])],
+        excludedSealTypes: [...(currentSnapshot.excludedSealTypes || [])],
+        connectionsKey:
+            Array.isArray(currentSnapshot.includedSealTypes) &&
+            Array.isArray(currentSnapshot.excludedSealTypes)
+                ? JSON.stringify(currentSnapshot.connections || [])
+                : null,
+        connections: [...(currentSnapshot.connections || [])],
+        version: currentSnapshot.version
+    };
     writeSnapshotToControls(currentSnapshot);
 }
 
 function disabledSnapshot(previous = currentSnapshot) {
     return {
         ...EMPTY_SNAPSHOT,
+        connections: [...currentQualification.connections],
+        includedSealTypes: [...currentQualification.includedSealTypes],
+        excludedSealTypes: [...currentQualification.excludedSealTypes],
+        version: currentQualification.version,
         ...(previous?.enabled ? { previousSnapshot: structuredClone(previous) } : {})
     };
 }
@@ -110,12 +180,25 @@ function disabledSnapshot(previous = currentSnapshot) {
  */
 export async function calculateStudnieLubricantSnapshot(wells, options = {}) {
     const sequence = ++calculationSequence;
+    qualificationSequence++;
     const connections = buildStudnieLubricantConnections(
         wells,
         Array.isArray(window.studnieProducts) ? window.studnieProducts : []
     );
     const result = await calculateLubricant(connections, options);
     if (sequence !== calculationSequence) return getStudnieLubricantSnapshot();
+    const qualification = summarizeLubricantQualification(result);
+    currentQualification = {
+        ...qualification,
+        connectionsKey: JSON.stringify(connections),
+        connections,
+        version: result.version
+    };
+    if (!qualification.eligible) {
+        currentSnapshot = disabledSnapshot();
+        writeSnapshotToControls(currentSnapshot);
+        return structuredClone(currentSnapshot);
+    }
     const calculation = result.calculation;
     const nextSnapshot = {
         enabled: true,
@@ -124,10 +207,12 @@ export async function calculateStudnieLubricantSnapshot(wells, options = {}) {
         packageKg: calculation.packageKg,
         packageCount: calculation.packageCount,
         priceNetto: calculation.priceNetto,
+        productIndex: result.productIndex,
         manualOverride: calculation.manualOverride,
         adminApproved: calculation.adminApproved,
         rates: calculation.rates,
         connections,
+        ...qualification,
         version: result.version
     };
     currentSnapshot = nextSnapshot;
@@ -144,34 +229,84 @@ export async function calculateStudnieLubricantSnapshot(wells, options = {}) {
  * @returns {Promise<StudnieLubricantSnapshot>}
  */
 export async function reconcileStudnieLubricantSnapshot(wells) {
-    if (!currentSnapshot.enabled) return getStudnieLubricantSnapshot();
-    const manualInput = document.getElementById('studnie-lubricant-quantity');
-    const manualQuantityKg =
-        manualInput && manualInput.value !== '' ? Number(manualInput.value) : undefined;
-    const manualChanged =
-        manualQuantityKg === undefined
-            ? currentSnapshot.manualOverride
-            : !currentSnapshot.manualOverride || manualQuantityKg !== currentSnapshot.quantityKg;
+    const sequence = ++qualificationSequence;
     const connections = buildStudnieLubricantConnections(
         wells,
         Array.isArray(window.studnieProducts) ? window.studnieProducts : []
     );
-    const inputsChanged =
-        JSON.stringify(connections) !== JSON.stringify(currentSnapshot.connections || []);
-    if (inputsChanged && currentSnapshot.manualOverride && typeof window.showToast === 'function') {
-        window.showToast(
-            'Po zmianie uszczelek korekta ręczna została zastąpiona wynikiem automatycznym',
-            'info'
-        );
-    }
-    if (inputsChanged && currentSnapshot.manualOverride && manualInput) manualInput.value = '';
-    if (!manualChanged && !inputsChanged) {
+    const connectionsKey = JSON.stringify(connections);
+    const hasChanged =
+        connectionsKey !== JSON.stringify(currentSnapshot.connections || []) ||
+        connectionsKey !== currentQualification.connectionsKey;
+    const versionId = currentSnapshot.version?.id || currentQualification.version?.id;
+
+    if (!currentSnapshot.enabled && !hasChanged && currentQualification.connectionsKey) {
         return getStudnieLubricantSnapshot();
     }
-    return calculateStudnieLubricantSnapshot(wells, {
-        versionId: currentSnapshot.version?.id,
-        ...(inputsChanged ? {} : { manualQuantityKg })
-    });
+    if (currentSnapshot.enabled && !hasChanged) return getStudnieLubricantSnapshot();
+    if (currentSnapshot.enabled) {
+        return calculateStudnieLubricantSnapshot(wells, { versionId });
+    }
+
+    const panel = document.getElementById('studnie-lubricant-controls');
+    const details = document.getElementById('studnie-lubricant-details');
+    let hasClassification = false;
+    try {
+        const result = await calculateLubricant(connections, { versionId });
+        if (sequence !== qualificationSequence) return getStudnieLubricantSnapshot();
+        hasClassification = true;
+        currentQualification = {
+            ...summarizeLubricantQualification(result),
+            connectionsKey,
+            connections,
+            version: result.version
+        };
+        currentSnapshot = disabledSnapshot();
+        if (panel) panel.dataset.snapshot = JSON.stringify(currentSnapshot);
+    } catch (error) {
+        if (sequence !== qualificationSequence) return getStudnieLubricantSnapshot();
+        const payload =
+            /** @type {Error & {payload?:{countedConnections?:unknown[],excludedConnections?:unknown[],version?:LubricantQualification['version']}}} */ (
+                error
+            ).payload;
+        if (payload?.countedConnections || payload?.excludedConnections) {
+            hasClassification = true;
+            currentQualification = {
+                ...summarizeLubricantQualification(payload),
+                connectionsKey,
+                connections,
+                version: payload.version || null
+            };
+        } else {
+            currentQualification = {
+                eligible: false,
+                mixed: false,
+                includedSealTypes: [],
+                excludedSealTypes: [],
+                connectionsKey,
+                connections,
+                version: null
+            };
+            if (details) details.textContent = 'Nie udało się sprawdzić cennika środka.';
+        }
+    }
+    writeQualificationToControls();
+    if (!hasClassification && details)
+        details.textContent = 'Nie udało się sprawdzić cennika środka.';
+    return getStudnieLubricantSnapshot();
+}
+
+function writeQualificationToControls() {
+    const enabled = document.getElementById('studnie-lubricant-enabled');
+    const disabled = document.getElementById('studnie-lubricant-disabled');
+    if (enabled) {
+        enabled.disabled = !currentQualification.eligible;
+        if (!currentQualification.eligible) {
+            enabled.checked = false;
+            if (disabled) disabled.checked = true;
+        }
+    }
+    if (!currentSnapshot.enabled) renderSnapshotDetails(currentSnapshot);
 }
 
 function writeSnapshotToControls(snapshot) {
@@ -179,11 +314,10 @@ function writeSnapshotToControls(snapshot) {
     if (!panel) return;
     panel.dataset.snapshot = JSON.stringify(snapshot);
     const enabled = document.getElementById('studnie-lubricant-enabled');
+    const disabled = document.getElementById('studnie-lubricant-disabled');
     if (enabled) enabled.checked = !!snapshot.enabled;
-    const quantity = document.getElementById('studnie-lubricant-quantity');
-    if (quantity)
-        quantity.value =
-            snapshot.enabled && snapshot.manualOverride ? String(snapshot.quantityKg) : '';
+    if (disabled) disabled.checked = !snapshot.enabled;
+    if (enabled) enabled.disabled = !currentQualification.eligible;
     renderSnapshotDetails(snapshot);
 }
 
@@ -191,10 +325,24 @@ function renderSnapshotDetails(snapshot) {
     const details = document.getElementById('studnie-lubricant-details');
     if (!details) return;
     if (!snapshot.enabled) {
-        details.textContent = 'Pozycja wyłączona';
+        if (currentQualification.mixed) {
+            details.textContent = `Cennik obejmuje: ${currentQualification.includedSealTypes.join(', ')}. Pomija: ${currentQualification.excludedSealTypes.join(', ')}.`;
+        } else if (currentQualification.eligible) {
+            details.textContent = 'Wybrane uszczelki kwalifikują się do środka z cennika.';
+        } else if (
+            currentQualification.connectionsKey &&
+            currentQualification.connectionsKey !== '[]'
+        ) {
+            details.textContent = 'Wybrane uszczelki nie wymagają środka według cennika.';
+        } else {
+            details.textContent = 'Dodaj uszczelkę, aby sprawdzić cennik.';
+        }
         return;
     }
-    details.textContent = `${snapshot.quantityKg} kg • ${snapshot.packageCount} wiader • ${snapshot.priceNetto.toFixed(2)} zł netto`;
+    const amount = `${snapshot.quantityKg} kg • ${snapshot.packageCount} wiader • ${snapshot.priceNetto.toFixed(2)} zł netto`;
+    details.textContent = currentQualification.mixed
+        ? `${amount}. Cennik obejmuje: ${currentQualification.includedSealTypes.join(', ')}. Pomija: ${currentQualification.excludedSealTypes.join(', ')}.`
+        : amount;
 }
 
 async function calculateFromControls({ useActiveVersion = false } = {}) {
@@ -208,32 +356,16 @@ async function calculateFromControls({ useActiveVersion = false } = {}) {
     }
     const details = document.getElementById('studnie-lubricant-details');
     if (details) details.textContent = 'Przeliczam…';
-    const quantityInput = document.getElementById('studnie-lubricant-quantity');
-    const manualQuantityKg =
-        quantityInput && quantityInput.value !== '' ? Number(quantityInput.value) : undefined;
-    const connections = buildStudnieLubricantConnections(
-        Array.isArray(window.wells) ? window.wells : [],
-        Array.isArray(window.studnieProducts) ? window.studnieProducts : []
-    );
-    const inputsChanged =
-        JSON.stringify(connections) !== JSON.stringify(currentSnapshot.connections || []);
-    const replacedManualOverride = inputsChanged && currentSnapshot.manualOverride;
-    if (replacedManualOverride && quantityInput) quantityInput.value = '';
     const options = {
-        versionId: useActiveVersion ? undefined : currentSnapshot.version?.id,
-        ...(!inputsChanged ? { manualQuantityKg } : {})
+        versionId: useActiveVersion
+            ? undefined
+            : currentSnapshot.version?.id || currentQualification.version?.id
     };
     try {
         const snapshot = await calculateStudnieLubricantSnapshot(
             Array.isArray(window.wells) ? window.wells : [],
             options
         );
-        if (replacedManualOverride && typeof window.showToast === 'function') {
-            window.showToast(
-                'Po zmianie uszczelek korekta ręczna została zastąpiona wynikiem automatycznym',
-                'info'
-            );
-        }
         writeSnapshotToControls(snapshot);
         if (typeof window.renderOfferSummary === 'function') window.renderOfferSummary();
     } catch (error) {
@@ -263,15 +395,11 @@ async function calculateFromControls({ useActiveVersion = false } = {}) {
 /** @param {{useActiveVersion?:boolean,adminApproval?:boolean}} [options] */
 async function recalculateFromControls(options = {}) {
     if (options.adminApproval) {
-        const quantityInput = document.getElementById('studnie-lubricant-quantity');
-        const manualQuantityKg =
-            quantityInput && quantityInput.value !== '' ? Number(quantityInput.value) : undefined;
         try {
             const snapshot = await calculateStudnieLubricantSnapshot(
                 Array.isArray(window.wells) ? window.wells : [],
                 {
                     versionId: options.useActiveVersion ? undefined : currentSnapshot.version?.id,
-                    manualQuantityKg,
                     adminApproval: true
                 }
             );
@@ -290,8 +418,17 @@ async function recalculateFromControls(options = {}) {
 if (typeof document !== 'undefined') {
     document.addEventListener('change', (event) => {
         const target = /** @type {HTMLElement|null} */ (event.target);
-        if (target?.id === 'studnie-lubricant-enabled') {
-            const enabled = /** @type {HTMLInputElement} */ (target).checked;
+        if (
+            target?.id === 'studnie-lubricant-enabled' ||
+            target?.id === 'studnie-lubricant-disabled'
+        ) {
+            const enabled =
+                target.id === 'studnie-lubricant-enabled' &&
+                /** @type {HTMLInputElement} */ (target).checked;
+            if (enabled && !currentQualification.eligible) {
+                /** @type {HTMLInputElement} */ (target).checked = false;
+                return;
+            }
             if (!enabled) {
                 setStudnieLubricantSnapshot(disabledSnapshot());
                 if (typeof window.renderOfferSummary === 'function') window.renderOfferSummary();
@@ -306,8 +443,5 @@ if (typeof document !== 'undefined') {
                 void recalculateFromControls();
             }
         }
-        if (target?.id === 'studnie-lubricant-quantity') void recalculateFromControls();
-        if (target?.matches('[data-studnie-lubricant-recalculate]'))
-            void recalculateFromControls({ useActiveVersion: true });
     });
 }

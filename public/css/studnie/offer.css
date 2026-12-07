@@ -254,34 +254,49 @@
     padding: var(--tile-gap-xs-plus) var(--tile-gap-sm-plus);
 }
 .studnie-lubricant-controls {
+    display: none;
+}
+.studnie-offer-summary-grid {
+    grid-template-columns: 0.8fr 0.95fr 0.85fr 1.1fr 2.6fr 1.5fr;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    text-align: center;
+}
+.studnie-lubricant-card {
+    align-items: flex-start;
     gap: var(--tile-gap-xs);
-    align-items: center;
-    margin-top: var(--tile-gap-xs);
     text-align: left;
 }
-.studnie-lubricant-toggle,
-.studnie-lubricant-quantity-label {
+.studnie-lubricant-card .studnie-summary-label {
+    margin-bottom: 0;
+}
+.studnie-lubricant-choices {
+    display: flex;
+    gap: var(--tile-gap-sm);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.studnie-lubricant-toggle {
     display: flex;
     align-items: center;
     gap: var(--tile-gap-xs);
-    color: var(--text-secondary);
-    font-size: var(--fs-xs);
-}
-.studnie-lubricant-quantity-label input {
-    width: 5rem;
-    min-width: 0;
-}
-.studnie-lubricant-recalculate {
-    grid-column: 1;
-    padding: var(--tile-gap-2xs) var(--tile-gap-xs);
-    font-size: var(--fs-2xs);
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
 }
 .studnie-lubricant-details {
-    grid-column: 2;
     color: var(--text-muted);
-    font-size: var(--fs-2xs);
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+}
+.studnie-lubricant-toggle input:disabled {
+    cursor: not-allowed;
+}
+.studnie-lubricant-toggle:has(input:disabled) {
+    color: var(--text-muted);
+    cursor: not-allowed;
 }
 .studnie-lubricant-row-label {
     padding: 0.5rem;
@@ -346,15 +361,16 @@
 }
 
 @media (max-width: 768px) {
-    .studnie-lubricant-controls {
-        grid-template-columns: minmax(0, 1fr);
+    .studnie-offer-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .studnie-lubricant-recalculate,
-    .studnie-lubricant-details {
-        grid-column: 1;
+    .studnie-lubricant-card {
+        grid-column: 1 / -1;
     }
     .offer-summary-footer-fixed {
         bottom: var(--bottom-bar-h-mobile);
+        max-height: calc(100dvh - var(--bottom-bar-h-mobile));
+        overflow-y: auto;
         padding: var(--tile-gap-sm-plus) var(--tile-gap-md);
         padding-bottom: calc(var(--tile-gap-sm-plus) + env(safe-area-inset-bottom, 0px));
     }

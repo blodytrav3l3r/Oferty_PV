@@ -12,7 +12,8 @@ import { createHash } from 'crypto';
 import fs from 'fs';
 import { z } from 'zod';
 import { sha256Canonical } from './canonical';
-import { validateRows } from './validation';
+import { rowsForVersionHash, validateRows } from './validation';
+import { DEFAULT_LUBRICANT_PRODUCT_INDEX } from '../../validators/lubricantSchemas';
 
 export const ACTIVE_PACKAGE_TYPES = ['rury', 'studnie', 'preco', 'lubricant'] as const;
 export type ActivePackageType = (typeof ACTIVE_PACKAGE_TYPES)[number];
@@ -127,6 +128,7 @@ export const ITEM_FIELDS: Record<ActivePackageTable, readonly string[]> = {
         'versionId',
         'pricePerKg',
         'packageKg',
+        'productIndex',
         'rates',
         'qualifyingSealTypes'
     ]
@@ -263,7 +265,14 @@ export function toPackageRow(table: ActivePackageTable, row: Record<string, unkn
 
 /** Wiersz pakietu → typy domenowe (kwoty tekstowe zamieniane na liczby). */
 export function transformPackageRow(table: ActivePackageTable, row: PackageRow): PackageRow {
-    const transformed = Object.fromEntries(ITEM_FIELDS[table].map((key) => [key, row[key]]));
+    const transformed = Object.fromEntries(
+        ITEM_FIELDS[table].map((key) => [
+            key,
+            table === 'pricelist_item_lubricant' && key === 'productIndex' && row[key] === undefined
+                ? DEFAULT_LUBRICANT_PRODUCT_INDEX
+                : row[key]
+        ])
+    );
     for (const [key, value] of Object.entries(transformed)) {
         if (value === null || value === undefined) continue;
         if (MONEY_FIELDS.has(key) && typeof value !== 'string') {
@@ -346,12 +355,14 @@ export function packageVersionSha(
                 : (() => {
                       const [row] = toComparable('pricelist_item_lubricant');
                       if (!row) throw new Error('Brak konfiguracji aktywnego cennika lubricant');
-                      return validateRows(type, {
+                      const validated = validateRows(type, {
                           packageKg: row.packageKg,
                           pricePerKg: Number(row.pricePerKg),
+                          productIndex: row.productIndex,
                           rates: row.rates,
                           qualifyingSealTypes: row.qualifyingSealTypes
                       });
+                      return rowsForVersionHash(type, validated);
                   })();
     return sha256Canonical(rows);
 }
@@ -376,7 +387,11 @@ export function assertActivePackage(artifact: ActivePackage): void {
                 throw new Error(`Licznik w artefakcie nie zgadza się dla ${type}.${table}`);
             }
             for (const row of rows) {
-                const missing = ITEM_FIELDS[table].filter((key) => !(key in row));
+                const missing = ITEM_FIELDS[table].filter(
+                    (key) =>
+                        !(key in row) &&
+                        !(table === 'pricelist_item_lubricant' && key === 'productIndex')
+                );
                 const unknown = Object.keys(row).filter((key) => !ITEM_FIELDS[table].includes(key));
                 if (
                     missing.length ||

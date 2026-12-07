@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const DEFAULT_LUBRICANT_PRODUCT_INDEX = 'Y-S-ADHP';
+
 const lubricantRateSchema = z
     .object({
         dn: z.string().regex(/^\d+(?:\/\d+)?$/, 'DN musi być liczbą albo typem złożonym'),
@@ -11,6 +13,7 @@ export const lubricantPricelistSchema = z
     .object({
         packageKg: z.literal(5),
         pricePerKg: z.number().finite().nonnegative(),
+        productIndex: z.string().trim().min(1).max(64).default(DEFAULT_LUBRICANT_PRODUCT_INDEX),
         rates: z.array(lubricantRateSchema).min(1),
         qualifyingSealTypes: z.record(z.string().regex(/^[A-Za-z0-9_-]+$/), z.boolean()).default({})
     })

@@ -77,6 +77,35 @@
             <div class="rury-summary-value-lg" id="sum-total-netto">0,00 PLN</div>
             <div class="rury-summary-sub" id="sum-brutto-details">Brutto: 0,00 PLN</div>
         </div>
+        <section
+            class="rury-summary-card rury-lubricant-card"
+            aria-labelledby="rury-lubricant-title"
+        >
+            <h3 id="rury-lubricant-title" class="rury-summary-label">Środek poślizgowy</h3>
+            <label for="rury-lubricant-enabled" class="rury-lubricant-toggle">
+                <input
+                    type="checkbox"
+                    id="rury-lubricant-enabled"
+                    data-csp-stop="1"
+                    aria-describedby="rury-lubricant-summary"
+                />
+                Dolicz do oferty
+            </label>
+            <div id="rury-lubricant-summary" class="rury-lubricant-summary" aria-live="polite">
+                Wyłączony — bez dodatkowej pozycji i kosztu
+            </div>
+            <label for="rury-lubricant-quantity" class="rury-lubricant-quantity-label">
+                Korekta ilości (kg, co 5 kg)
+                <input
+                    id="rury-lubricant-quantity"
+                    type="number"
+                    min="0"
+                    step="5"
+                    inputmode="numeric"
+                    aria-label="Ręczna ilość środka poślizgowego w kilogramach"
+                />
+            </label>
+        </section>
         <div class="rury-summary-card rury-summary-discount-card">
             <button type="button" class="rury-btn-discount" data-csp="showItemDiscountModal">
                 % Edytuj rabaty

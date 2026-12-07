@@ -245,7 +245,12 @@ describe('S5 draft routes', () => {
         const config = {
             packageKg: 5,
             pricePerKg: 47.25,
-            rates: [{ dn: '200', kgPerConnection: 0.08 }],
+            productIndex: 'Y-S-ADHP-V2',
+            rates: [
+                { dn: '200', kgPerConnection: 0.08 },
+                { dn: '250', kgPerConnection: 0.09 },
+                { dn: '600/900', kgPerConnection: 0.15 }
+            ],
             qualifyingSealTypes: { GSG: true }
         };
         let persisted = config;

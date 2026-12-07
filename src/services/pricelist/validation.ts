@@ -21,7 +21,10 @@ import {
 } from '../../validators/priceDefaultsSchemas';
 import { roundMoney } from '../../utils/money';
 import { decimalMoneyRowsToNumbers } from './moneySerialization';
-import { lubricantPricelistSchema } from '../../validators/lubricantSchemas';
+import {
+    DEFAULT_LUBRICANT_PRODUCT_INDEX,
+    lubricantPricelistSchema
+} from '../../validators/lubricantSchemas';
 import type {
     PrecoKinetyRow,
     PrecoKonfigRow,
@@ -100,6 +103,15 @@ export interface PrecoRows {
 }
 export type LubricantRows = z.infer<typeof lubricantPricelistSchema>;
 export type VersionRows = RuryRows | StudnieRows | PrecoRows | LubricantRows;
+
+/** Wartość domyślna jest semantycznie równa brakowi pola w starych wersjach. */
+export function rowsForVersionHash(type: PricelistType, rows: VersionRows): unknown {
+    if (type !== 'lubricant') return rows;
+    const config = rows as LubricantRows;
+    if (config.productIndex !== DEFAULT_LUBRICANT_PRODUCT_INDEX) return rows;
+    const { productIndex: _defaultProductIndex, ...legacyShape } = config;
+    return legacyShape;
+}
 
 export interface CreateDraftOptions {
     effectiveFrom?: string;
@@ -355,6 +367,7 @@ export async function insertVersionItems(
                 versionId,
                 pricePerKg: roundMoney(config.pricePerKg),
                 packageKg: config.packageKg,
+                productIndex: config.productIndex,
                 rates: config.rates,
                 qualifyingSealTypes: config.qualifyingSealTypes
             }

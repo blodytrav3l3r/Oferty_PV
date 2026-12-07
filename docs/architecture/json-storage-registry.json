@@ -453,6 +453,12 @@
             "reason": "The seal eligibility map belongs to the versioned lubricant price-list item; retain it with the price-list snapshot until a specific normalization need is established."
         },
         {
+            "model": "PricelistItemLubricant",
+            "field": "productIndex",
+            "classification": "current-plain-text",
+            "reason": "The editable lubricant product index is ordinary text on the versioned price-list item and participates in version integrity."
+        },
+        {
             "model": "settings",
             "field": "value",
             "classification": "technical-config-keep",
