@@ -69,14 +69,54 @@ function Find-AvailableAppPort {
     throw 'No free application port is available between 3000 and 3100.'
 }
 
+function Find-NativePostgresPort {
+    for ($port = 55432; $port -le 55532; $port++) {
+        $probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
+        $probe.ExclusiveAddressUse = $true
+        try {
+            $probe.Start()
+            return $port
+        } catch [System.Net.Sockets.SocketException] {
+            if ($_.Exception.SocketErrorCode -notin @(
+                    [System.Net.Sockets.SocketError]::AddressAlreadyInUse,
+                    [System.Net.Sockets.SocketError]::AccessDenied
+                )) {
+                throw
+            }
+        } finally {
+            $probe.Stop()
+        }
+    }
+
+    throw 'No free native PostgreSQL port is available between 55432 and 55532.'
+}
+
+function Read-NativePostgresPort {
+    param([string]$Cluster)
+
+    $pidFile = Join-Path $Cluster 'postmaster.pid'
+    $pidLines = Get-Content -LiteralPath $pidFile -TotalCount 4
+    $port = 0
+    if ($pidLines.Count -lt 4 -or -not [int]::TryParse($pidLines[3], [ref]$port)) {
+        throw 'Could not read the native PostgreSQL port from postmaster.pid.'
+    }
+
+    if ($port -lt 1 -or $port -gt 65535) {
+        throw 'The native PostgreSQL port in postmaster.pid is outside the valid range.'
+    }
+
+    return $port
+}
+
 function Wait-PostgresReady {
     param(
         [string]$PgIsReady,
+        [int]$Port,
         [int]$TimeoutSeconds = 60
     )
 
     for ($attempt = 0; $attempt -lt ($TimeoutSeconds * 2); $attempt++) {
-        & $PgIsReady --host=127.0.0.1 --port=55432 *> $null
+        & $PgIsReady --host=127.0.0.1 "--port=$Port" *> $null
         if ($LASTEXITCODE -eq 0) {
             return $true
         }
@@ -185,19 +225,23 @@ try {
     $pgIsReady = Join-Path $pgBin 'pg_isready.exe'
     $passwordFile = Join-Path $nativeRoot 'native-db-password.txt'
 
-    & $pgIsReady --host=127.0.0.1 --port=55432 *> $null
-    $postgresReady = $LASTEXITCODE -eq 0
     $statusArgs = @('status', "--pgdata=$cluster")
     & $pgCtl @statusArgs *> $null
     $targetClusterRunning = $LASTEXITCODE -eq 0
+    $postgresPort = 55432
+    if ($targetClusterRunning) {
+        $postgresPort = Read-NativePostgresPort -Cluster $cluster
+    }
+    & $pgIsReady --host=127.0.0.1 "--port=$postgresPort" *> $null
+    $postgresReady = $LASTEXITCODE -eq 0
 
     if ($postgresReady -and -not $targetClusterRunning) {
-        throw 'Port 55432 belongs to another PostgreSQL server. No database was changed.'
+        throw "Port $postgresPort belongs to another PostgreSQL server. No database was changed."
     }
 
     if (-not $postgresReady -and $targetClusterRunning) {
         if (-not (
-            Wait-PostgresReady -PgIsReady $pgIsReady -TimeoutSeconds $postgresStartupTimeoutSeconds
+            Wait-PostgresReady -PgIsReady $pgIsReady -Port $postgresPort -TimeoutSeconds $postgresStartupTimeoutSeconds
         )) {
             throw 'The native PostgreSQL cluster is running but not accepting connections.'
         }
@@ -213,6 +257,7 @@ try {
             Remove-Item -LiteralPath $pidFile
         }
 
+        $postgresPort = Find-NativePostgresPort
         $postgresLogDirectory = Join-Path $env:LOCALAPPDATA 'SOK\native-postgres'
         New-Item -ItemType Directory -Path $postgresLogDirectory -Force | Out-Null
         $postgresLogPath = Join-Path $postgresLogDirectory "$(Split-Path -Path $nativeRoot -Leaf)-host.log"
@@ -220,7 +265,7 @@ try {
             'start',
             "--pgdata=$cluster",
             "--log=$postgresLogPath",
-            '--options=-h 127.0.0.1 -p 55432',
+            "--options=-h 127.0.0.1 -p $postgresPort",
             '--wait',
             "--timeout=$postgresStartupTimeoutSeconds"
         )
@@ -231,9 +276,9 @@ try {
         $startedPostgresHere = $true
 
         if (-not (
-            Wait-PostgresReady -PgIsReady $pgIsReady -TimeoutSeconds $postgresStartupTimeoutSeconds
+            Wait-PostgresReady -PgIsReady $pgIsReady -Port $postgresPort -TimeoutSeconds $postgresStartupTimeoutSeconds
         )) {
-            throw 'Native PostgreSQL did not become ready on port 55432.'
+            throw "Native PostgreSQL did not become ready on port $postgresPort."
         }
     }
 
@@ -243,7 +288,7 @@ try {
     }
 
     $escapedPassword = [uri]::EscapeDataString($password)
-    $env:DATABASE_URL = "postgresql://sok_dev:$escapedPassword@127.0.0.1:55432/sok_dev?schema=public"
+    $env:DATABASE_URL = "postgresql://sok_dev:$escapedPassword@127.0.0.1:$postgresPort/sok_dev?schema=public"
     $env:HOST = '127.0.0.1'
     $env:PORT = [string]$appPort
     $env:NODE_ENV = 'development'

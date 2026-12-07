@@ -392,7 +392,7 @@ describe('native Windows launcher contract', () => {
     it('checks the existing local database before starting the app', () => {
         const startupScript = fs.readFileSync(startupScriptPath, 'utf8');
 
-        assert.match(startupScript, /127\.0\.0\.1:55432\/sok_dev/);
+        assert.match(startupScript, /127\.0\.0\.1:\$postgresPort\/sok_dev/);
         assert.match(startupScript, /scripts[\\/]check-db\.js/);
         const databaseCheck = startupScript.indexOf('scripts/check-db.js');
         const migrationDeploy = startupScript.indexOf('prisma migrate deploy');
@@ -419,6 +419,18 @@ describe('native Windows launcher contract', () => {
         assert.doesNotMatch(startupScript, /Port 3000 is already in use/);
     });
 
+    it('falls back when Windows reserves the default native PostgreSQL port', () => {
+        const startupScript = fs.readFileSync(startupScriptPath, 'utf8');
+
+        assert.match(startupScript, /function Find-NativePostgresPort/);
+        assert.match(startupScript, /for \(\$port = 55432; \$port -le 55532; \$port\+\+\)/);
+        assert.match(startupScript, /function Read-NativePostgresPort/);
+        assert.match(startupScript, /\$postgresPort = Read-NativePostgresPort -Cluster \$cluster/);
+        assert.match(startupScript, /Wait-PostgresReady -PgIsReady \$pgIsReady -Port \$postgresPort/);
+        assert.match(startupScript, /--options=-h 127\.0\.0\.1 -p \$postgresPort/);
+        assert.match(startupScript, /DATABASE_URL = "postgresql:\/\/sok_dev:.*@127\.0\.0\.1:\$postgresPort\/sok_dev/);
+    });
+
     it('routes developer startup through the test database launcher', () => {
         const readLauncher = (name) => fs.readFileSync(path.join(projectRoot, name), 'utf8');
         const developerLauncher = readLauncher('start-dev.bat');
@@ -443,7 +455,7 @@ describe('native Windows launcher contract', () => {
         );
         assert.match(startupScript, /\[int\]\$TimeoutSeconds\s*=\s*60/);
         const nativeWaits = startupScript.match(
-            /Wait-PostgresReady -PgIsReady \$pgIsReady -TimeoutSeconds \$postgresStartupTimeoutSeconds/g
+            /Wait-PostgresReady -PgIsReady \$pgIsReady -Port \$postgresPort -TimeoutSeconds \$postgresStartupTimeoutSeconds/g
         );
         assert.equal(nativeWaits?.length, 2);
     });
@@ -522,7 +534,7 @@ describe('native Windows launcher contract', () => {
         const example = fs.readFileSync(path.join(projectRoot, '.env.example'), 'utf8');
         const startupScript = fs.readFileSync(startupScriptPath, 'utf8');
         const testPort = compose.match(/POSTGRES_TEST_PORT:-(\d+)/)?.[1];
-        const devPort = startupScript.match(/127\.0\.0\.1:(\d+)\/sok_dev/)?.[1];
+        const devPort = startupScript.match(/\$postgresPort = (\d+)/)?.[1];
 
         assert.ok(testPort && devPort);
         assert.notEqual(testPort, devPort);
