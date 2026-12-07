@@ -59,8 +59,25 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
 
     it('wyświetla edytor jako treść wybranego typu w panelu cennika', () => {
         expect(panel).toContain('lubricantEditorHtml()');
-        expect(panel).toContain('data-pv-lubricant-save');
         expect(panel).toContain('addEventListener');
+        expect(read('public/lubricant.html')).toContain('data-pv-lubricant-save');
+    });
+
+    it('udostępnia wspólny pasek zapisu i anulowania edycji środka', () => {
+        const html = read('public/lubricant.html');
+        expect(html).toContain('id="pv-grid-actions"');
+        expect(html).toContain('id="pv-mode-actions"');
+        expect(html).toContain('id="pv-lubricant-save"');
+        const start = panel.indexOf('function mountGridActions()');
+        const end = panel.indexOf('/** Tworzy rail + backdrop', start);
+        const mount = panel.slice(start, end);
+        expect(mount).not.toContain("dockState.type === 'lubricant'");
+    });
+
+    it('zachowuje krótką etykietę Zapisz również przed wejściem w edycję', () => {
+        expect(panel).toContain("save.textContent = 'Zapisz';");
+        expect(panel).toContain("'Najpierw wejdź w edycję cennika'");
+        expect(panel).not.toContain('Wejdź w edycję, aby zapisać');
     });
 
     it('ładuje konfigurację niezależnie od odświeżenia listy wersji', () => {

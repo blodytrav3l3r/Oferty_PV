@@ -943,7 +943,6 @@
             '<div id="pv-lubricant-editor" aria-live="polite">Ładowanie konfiguracji…</div>' +
             '<div class="pv-lubricant-editor-actions pv-lubricant-page__actions pv-actions">' +
             '<button type="button" class="btn btn-secondary btn-sm" data-pv-lubricant-edit>Edytuj konfigurację</button>' +
-            '<button type="button" class="btn btn-primary btn-sm" id="pv-lubricant-save" data-pv-lubricant-save disabled>Zapisywanie…</button>' +
             '</div>' +
             '<p id="pv-lubricant-status" class="pv-lubricant-page__status text-muted" role="status" aria-live="polite"></p>'
         );
@@ -1075,7 +1074,10 @@
         if (save) {
             save.hidden = !editable;
             save.disabled = !editable;
-            save.textContent = editable ? 'Zapisz konfigurację' : 'Wejdź w edycję, aby zapisać';
+            save.textContent = 'Zapisz';
+            save.title = editable
+                ? 'Zapisz zmiany w cenniku środka poślizgowego'
+                : 'Najpierw wejdź w edycję cennika';
         }
     }
 
@@ -2324,10 +2326,6 @@
     function mountGridActions() {
         var source = document.getElementById('pv-grid-actions');
         if (!source) return;
-        if (isCennikHost() && dockState.type === 'lubricant') {
-            source.hidden = true;
-            return;
-        }
         source.hidden = false;
         var dock = document.getElementById(DOCK_ID);
         var slot = document.querySelector('.pv-dock__pinned');
