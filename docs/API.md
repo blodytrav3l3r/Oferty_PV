@@ -341,6 +341,12 @@ Frontend mierzy payload przed wysłaniem (`measureOfferSavePayload` w
 
 Wymaga autoryzacji.
 
+Listowanie zwraca `{ data: [...] }`; `GET /:id` zwraca `{ data: { ...zamówienie } }`.
+Parametr `ids` listy filtruje po identyfikatorach ofert (`offerId`), nie po ID
+zamówień; endpoint uwzględnia maksymalnie 200 wartości. Pełny model nagłówka,
+pozycji `items[]`, tabel i kluczy mapowania opisuje
+[`ORDER_DATA_MODEL.md`](ORDER_DATA_MODEL.md).
+
 | Metoda | Ścieżka                                      | Opis                               |
 | ------ | -------------------------------------------- | ---------------------------------- |
 | GET    | `/api/orders-rury`                           | Lista zamówień rur                 |
@@ -358,6 +364,12 @@ Wymaga autoryzacji.
 
 Wymaga autoryzacji.
 
+Listowanie zwraca `{ data: [...] }`; `GET /:id` zwraca `{ data: { ...zamówienie } }`.
+Parametr `ids` listy filtruje po identyfikatorach ofert (`offerStudnieId`), nie po
+ID zamówień; endpoint uwzględnia maksymalnie 200 wartości. Pełny model `wells[]`,
+podpozycji `config[]`/`przejscia[]`, tabel i kluczy mapowania opisuje
+[`ORDER_DATA_MODEL.md`](ORDER_DATA_MODEL.md).
+
 | Metoda | Ścieżka                                     | Opis                               |
 | ------ | ------------------------------------------- | ---------------------------------- |
 | GET    | `/api/orders-studnie`                       | Lista zamówień studni              |
@@ -372,17 +384,25 @@ Wymaga autoryzacji.
 
 ### Tożsamość pozycji zamówień — `ID_PZK`
 
-Odpowiedzi API zamówień zawierają numeryczne `ID_PZK` w `items[]` (rury) i
-`wells[]` (studnie). Numer pochodzi z relacyjnej tabeli `order_positions`, a
-nie z JSON nagłówka. Backend ignoruje `ID_PZK` przesłany przez klienta lub plik
-importu. Przy aktualizacji istniejącego nagłówka zachowuje numery pozycji
+Odpowiedzi API zawierają numeryczne `ID_PZK` w relacyjnie odwzorowanych
+pozycjach `items[]` (rury) i `wells[]` (studnie). Numer pochodzi z tabeli
+`order_positions`, a nie z JSON nagłówka. Historyczna pozycja bez pasującego
+wiersza relacyjnego może być zwrócona bez `ID_PZK`. Backend ignoruje `ID_PZK`
+przesłany przez klienta lub plik importu. Przy aktualizacji istniejącego nagłówka zachowuje numery pozycji
 dopasowanych po `uid` albo `well.id`; nowym pozycjom nadaje nowe numery.
 Niepewne lub niejednoznaczne dopasowanie przerywa zapis błędem. Nowy nagłówek,
 w tym importowany jako nowy dokument, otrzymuje lokalne numery dla swoich
 pozycji.
 
+Identyfikator nagłówka `id` jest kluczem głównym osobnej tabeli dla każdego
+modułu. System zewnętrzny powinien więc zapisywać typ dokumentu razem z `id`
+(`rury` lub `studnie`). Szczegółowy model i ograniczenia danych opisuje
+[`ORDER_DATA_MODEL.md`](ORDER_DATA_MODEL.md).
+
 `ID_PZK` jest wspólne dla rur i studni, unikalne w całej tabeli pozycji i
-ograniczone do `Number.MAX_SAFE_INTEGER` dla bezpiecznej serializacji JSON.
+ograniczone do `Number.MAX_SAFE_INTEGER` dla bezpiecznej serializacji JSON. Jest
+to indywidualny identyfikator głównej pozycji (`items[]` lub `wells[]`), a nie
+identyfikator zamówienia ani podpozycji `config[]`/`przejscia[]`.
 Nowe numery są przydzielane batchowo z osobnej lokalnej bazy PostgreSQL.
 Niedostępność alokatora blokuje zapis nowych pozycji i może zwrócić `503`.
 

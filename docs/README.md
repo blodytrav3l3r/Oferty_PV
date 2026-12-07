@@ -2,7 +2,7 @@
 
 **Wersja:** 1.68.5
 
-**Przegląd aktualnej dokumentacji:** 2026-12-04 · **Kod funkcjonalny:** `afc4a83f` · **Zakres:** model pozycji zamówień i `ID_PZK`, relacyjne podpozycje studni, referencje zleceń produkcyjnych, API, transfer JSON/XLSX, alokator/backup oraz świeże wyniki CI. Nie jest to potwierdzenie migracji danych produkcyjnych ani wdrożenia na serwerze; zakres i nierozstrzygnięte wyniki opisuje [`documentation-audit.md`](documentation-audit.md).
+**Weryfikacja dokumentacji modelu zamówień:** 2026-12-07 · **Kod sprawdzony:** `5f0b3003` · **Zakres:** struktura JSON i tabel, identyfikatory pozycji, podpozycje studni oraz odczyt/zapis API. Weryfikacja kodu nie potwierdza stanu ani kompletności danych na produkcji; wcześniejszy szerszy checkpoint dokumentacji opisuje [`documentation-audit.md`](documentation-audit.md).
 
 Wyniki bieżącego uzgodnienia i zachowane checkpointy historyczne są w [`documentation-audit.md`](documentation-audit.md). Modułowe indeksy: [przewodniki agentów](agents/README.md) i [ADR](adr/README.md).
 

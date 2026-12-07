@@ -126,6 +126,10 @@ najnowszego stanu alokatora; przy braku pewnego stanu zapisy nowych pozycji
 muszą pozostać zablokowane. Ograniczenia i procedura są opisane w
 [`cutover/order-position-ids.md`](cutover/order-position-ids.md).
 
+Pełny opis nagłówków `orders_rury_rel`/`orders_studnie_rel`, JSON `data`,
+pozycji, zagnieżdżonych podpozycji studni oraz API odczytu/zapisu znajduje się w
+[`ORDER_DATA_MODEL.md`](ORDER_DATA_MODEL.md).
+
 ## 5. Dane i historia migracji
 
 Kanoniczny model Prisma znajduje się w `prisma/schema.prisma`, a źródłem zmian
