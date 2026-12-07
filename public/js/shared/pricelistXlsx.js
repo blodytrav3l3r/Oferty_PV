@@ -256,6 +256,61 @@
         };
     }
 
+    function parseLubricantConfig(row) {
+        var source = row || {};
+        var parseNumberCell = function (value, field) {
+            if (value === null || value === undefined || String(value).trim() === '')
+                throw new Error('Brak wartości w polu ' + field + ' pliku XLSX.');
+            var number = Number(String(value).trim().replace(',', '.'));
+            if (!Number.isFinite(number))
+                throw new Error('Nieprawidłowa liczba w polu ' + field + ' pliku XLSX.');
+            return number;
+        };
+        var parseJsonCell = function (value, field) {
+            if (typeof value !== 'string') return value;
+            try {
+                return JSON.parse(value);
+            } catch (_error) {
+                throw new Error('Nieprawidłowy format pola ' + field + ' w pliku XLSX.');
+            }
+        };
+        var packageKg = parseNumberCell(source.packageKg, 'packageKg');
+        var pricePerKg = parseNumberCell(source.pricePerKg, 'pricePerKg');
+        var rates = parseJsonCell(source.rates, 'rates');
+        var seals = parseJsonCell(source.qualifyingSealTypes, 'qualifyingSealTypes');
+        if (packageKg !== 5) throw new Error('Opakowanie środka musi mieć 5 kg.');
+        if (!Number.isFinite(pricePerKg) || pricePerKg < 0)
+            throw new Error('Podaj poprawną cenę za kg.');
+        if (!Array.isArray(rates) || rates.length === 0)
+            throw new Error('Plik nie zawiera prawidłowych stawek zużycia.');
+        var seen = new Set();
+        var normalizedRates = rates.map(function (rate) {
+            var dn = String((rate && rate.dn) || '').trim();
+            var canonicalDn = /^\d+$/.test(dn) ? String(Number(dn)) : dn;
+            var kg = parseNumberCell(rate && rate.kgPerConnection, 'kgPerConnection');
+            if (!/^\d+(?:\/\d+)?$/.test(dn) || seen.has(canonicalDn) || kg <= 0)
+                throw new Error('Plik zawiera nieprawidłową lub powtórzoną stawkę DN.');
+            seen.add(canonicalDn);
+            return { dn: dn, kgPerConnection: kg };
+        });
+        if (!seals || typeof seals !== 'object' || Array.isArray(seals))
+            throw new Error('Plik nie zawiera prawidłowych typów uszczelek.');
+        var normalizedSeals = {};
+        Object.keys(seals).forEach(function (name) {
+            if (!/^[A-Za-z0-9_-]+$/.test(name) || typeof seals[name] !== 'boolean')
+                throw new Error('Status uszczelki ' + name + ' musi być true albo false.');
+            if (name.trim().toLowerCase() === 'brak' && seals[name])
+                throw new Error('Uszczelka „brak” nie może wymagać środka poślizgowego.');
+            normalizedSeals[name] = seals[name];
+        });
+        return {
+            packageKg: 5,
+            pricePerKg: pricePerKg,
+            rates: normalizedRates,
+            qualifyingSealTypes: normalizedSeals
+        };
+    }
+
     /**
      * PRECO nested→flat 1:1 z flattenAndSave (src/routes/precoPricingV2.ts).
      * Wejście: precoDataMap {DN: {kinety:[{dn,prosta,dodWlot}], <label>:[{min,max,grupy}],
@@ -428,6 +483,7 @@
         });
     };
     window.pricelistXlsx.parseWorkbookToJson = parseWorkbookToJson;
+    window.pricelistXlsx.parseLubricantConfig = parseLubricantConfig;
     window.pricelistXlsx.precoSheetsToMap = precoSheetsToMap;
     window.pricelistXlsx.precoNestedToFlat = precoNestedToFlat;
     window.pricelistXlsx.splitStudnieImport = splitStudnieImport;

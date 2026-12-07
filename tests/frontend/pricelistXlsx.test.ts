@@ -68,6 +68,38 @@ describe('pricelistXlsx: rejestracja (Etap B)', () => {
     });
 });
 
+describe('pricelistXlsx: konfiguracja środka poślizgowego', () => {
+    test('parsuje konfigurację z arkusza i odrzuca błędne stawki', () => {
+        const { PX } = loadPX();
+        const config = PX.parseLubricantConfig({
+            packageKg: 5,
+            pricePerKg: '45,25',
+            rates: '[{"dn":"200","kgPerConnection":0.07}]',
+            qualifyingSealTypes: '{"GSG":true,"NBR":false}'
+        });
+
+        expect(config).toEqual({
+            packageKg: 5,
+            pricePerKg: 45.25,
+            rates: [{ dn: '200', kgPerConnection: 0.07 }],
+            qualifyingSealTypes: { GSG: true, NBR: false }
+        });
+        expect(() =>
+            PX.parseLubricantConfig({ ...config, rates: [{ dn: '200', kgPerConnection: 0 }] })
+        ).toThrow();
+        expect(() => PX.parseLubricantConfig({ ...config, pricePerKg: '' })).toThrow();
+        expect(() =>
+            PX.parseLubricantConfig({
+                ...config,
+                rates: [
+                    { dn: '200', kgPerConnection: 0.1 },
+                    { dn: '0200', kgPerConnection: 0.2 }
+                ]
+            })
+        ).toThrow();
+    });
+});
+
 describe('pricelistXlsx: parseWorkbookToJson', () => {
     test('rury: tylko pierwszy arkusz, PRECO ignorowane bez flagi', () => {
         const { PX } = loadPX();

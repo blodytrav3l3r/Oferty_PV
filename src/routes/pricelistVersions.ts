@@ -809,7 +809,16 @@ router.get('/:id/export', requireAuth, requireAdmin, READ_LIMITER, async (req, r
             return {
                 name,
                 headers,
-                rows: rows.map((row) => headers.map((h) => toCell(row[h])))
+                rows: rows.map((row) =>
+                    headers.map((h) => {
+                        const value = row[h];
+                        return version.type === 'lubricant' &&
+                            value !== null &&
+                            typeof value === 'object'
+                            ? JSON.stringify(value)
+                            : toCell(value);
+                    })
+                )
             };
         });
         const xlsx = await buildXlsx([

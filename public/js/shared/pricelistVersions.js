@@ -817,14 +817,16 @@
     }
 
     function setLubricantMainPage(type) {
-        var page = document.getElementById('pv-lubricant-page');
+        var page = /** @type {HTMLElement|null} */ (document.getElementById('pv-lubricant-page'));
         if (!isCennikHost() || !page) return;
         var isLubricant = type === 'lubricant';
         page.hidden = !isLubricant;
-        var grid = document.getElementById('pricelist-body');
+        var grid = /** @type {HTMLElement|null} */ (document.getElementById('pricelist-body'));
         if (grid) grid.hidden = isLubricant;
         var search = document.getElementById('pricelist-search');
-        var searchBox = search && search.closest ? search.closest('.search-box') : null;
+        var searchBox = /** @type {HTMLElement|null} */ (
+            search && search.closest ? search.closest('.search-box') : null
+        );
         if (searchBox) searchBox.hidden = isLubricant;
         if (isLubricant) {
             if (!page.firstElementChild) page.innerHTML = lubricantEditorPageHtml();
@@ -1332,18 +1334,22 @@
     /** Odczyt konkretnej wersji: ten sam plik i parser co import XLSX. */
     async function readVersionRows(type, id) {
         if (type === 'lubricant') {
-            var jsonResponse = await fetch(API + '/' + encodeURIComponent(id) + '/rows', {
+            var xlsxResponse = await fetch(API + '/' + encodeURIComponent(id) + '/export', {
                 headers: typeof authHeaders === 'function' ? authHeaders() : {},
                 cache: 'no-store'
             });
-            if (!jsonResponse.ok) throw new Error('HTTP ' + jsonResponse.status);
-            var jsonPayload = await jsonResponse.json();
-            var configRows =
-                jsonPayload && jsonPayload.sheets && jsonPayload.sheets['Środek poślizgowy'];
-            if (!Array.isArray(configRows) || !configRows[0]) {
-                throw new Error('Brak konfiguracji w wersji.');
-            }
-            return configRows[0];
+            if (!xlsxResponse.ok) throw new Error('HTTP ' + xlsxResponse.status);
+            if (typeof window.ensureXlsx !== 'function')
+                throw new Error('Odczyt konfiguracji XLSX nie jest dostępny.');
+            var xlsx = await window.ensureXlsx();
+            var lubricantWorkbook = xlsx.read(new Uint8Array(await xlsxResponse.arrayBuffer()), {
+                type: 'array'
+            });
+            var sheet = lubricantWorkbook.Sheets['Środek poślizgowy'];
+            if (!sheet) throw new Error('Brak konfiguracji w wersji.');
+            var rows = xlsx.utils.sheet_to_json(sheet, { defval: '' });
+            if (rows.length !== 1) throw new Error('Wersja nie zawiera jednej konfiguracji.');
+            return window.pricelistXlsx.parseLubricantConfig(rows[0]);
         }
         var res = await fetch(API + '/' + encodeURIComponent(id) + '/export', {
             headers: typeof authHeaders === 'function' ? authHeaders() : {},
@@ -1863,6 +1869,17 @@
                 '<input type="file" id="pv-import-preco" style="display: none" accept=".xlsx,.xls" data-csp-on="change" data-csp="importPrecoFromExcel" data-csp-args="[&quot;$event&quot;]">'
             );
         }
+        if (type === 'lubricant') {
+            return (
+                '<p class="text-muted">Import i eksport dotyczą zaznaczonej wersji środka poślizgowego, a bez zaznaczenia — szkicu lub wersji obowiązującej. Plik zawiera jedną konfigurację: cenę, zużycie i kwalifikujące się uszczelki.</p>' +
+                row(
+                    'Środek poślizgowy (wersja z osi)',
+                    '<button type="button" class="btn btn-sm btn-secondary" data-pv-lubricant-export title="Eksportuj konfigurację środka poślizgowego do XLSX"><i data-lucide="download"></i> Eksportuj konfigurację</button>' +
+                        '<button type="button" class="btn btn-sm btn-secondary" data-pv-lubricant-import title="Importuj konfigurację środka poślizgowego z XLSX"><i data-lucide="upload"></i> Importuj konfigurację</button>'
+                ) +
+                '<input type="file" id="pv-import-lubricant" hidden accept=".xlsx,.xls">'
+            );
+        }
         var isRury = type === 'rury';
         var importInput =
             '<input type="file" id="pv-import-excel" style="display: none" accept=".xlsx,.xls" data-csp-on="change" data-csp="' +
@@ -1889,6 +1906,74 @@
             importInput
         );
     }
+
+    async function exportLubricantXlsx() {
+        var target = await transferVersion('lubricant');
+        if (!target) throw new Error('Brak wersji cennika środka do eksportu.');
+        if (!(await transferConfirm('export', 'lubricant', target))) return;
+        await exportVersionXlsx('lubricant', target);
+        toast('Wyeksportowano konfigurację ' + labelOf(target), 'success');
+    }
+
+    async function importLubricantXlsx(file) {
+        var target = await transferVersion('lubricant');
+        if (!target) throw new Error('Brak wersji cennika środka do importu.');
+        if (!(await transferConfirm('import', 'lubricant', target))) return;
+        if (typeof window.ensureXlsx !== 'function')
+            throw new Error('Eksport XLSX nie jest dostępny.');
+        var xlsx = await window.ensureXlsx();
+        var workbook = xlsx.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
+        var sheet = workbook.Sheets['Środek poślizgowy'];
+        if (!sheet) throw new Error('Plik musi zawierać arkusz „Środek poślizgowy”.');
+        var rows = xlsx.utils.sheet_to_json(sheet, { defval: '' });
+        if (rows.length !== 1)
+            throw new Error('Arkusz musi zawierać dokładnie jeden wiersz konfiguracji.');
+        var config = window.pricelistXlsx.parseLubricantConfig(rows[0]);
+        if (!enterVersionEditForImport('lubricant', target))
+            throw new Error('Otwórz cennik środka poślizgowego przed importem.');
+        GRID_STATE.lubricant.write(config);
+        renderLubricantEditor();
+        var status = document.getElementById('pv-lubricant-status');
+        if (status) status.textContent = 'Konfiguracja wczytana. Zapisz ją, aby utrwalić zmiany.';
+        toast(
+            'Wczytano konfigurację ' + labelOf(target) + ' — zapisz ją, aby utrwalić import.',
+            'info'
+        );
+    }
+
+    document.addEventListener('click', function (event) {
+        var exportButton =
+            event.target && event.target.closest
+                ? event.target.closest('[data-pv-lubricant-export]')
+                : null;
+        if (exportButton) {
+            exportLubricantXlsx().catch(function (error) {
+                toast('Błąd eksportu: ' + error.message, 'error');
+            });
+            return;
+        }
+        var importButton =
+            event.target && event.target.closest
+                ? event.target.closest('[data-pv-lubricant-import]')
+                : null;
+        if (importButton) {
+            var input = document.getElementById('pv-import-lubricant');
+            if (input) input.click();
+        }
+    });
+
+    document.addEventListener('change', function (event) {
+        var input = /** @type {HTMLInputElement|null} */ (event.target);
+        if (!input || input.id !== 'pv-import-lubricant' || !input.files || !input.files[0]) return;
+        var file = input.files[0];
+        importLubricantXlsx(file)
+            .catch(function (error) {
+                toast('Błąd importu: ' + error.message, 'error');
+            })
+            .finally(function () {
+                input.value = '';
+            });
+    });
 
     /** Sekcja globalna: widoczna raz, niezależna od taba (te same funkcje). */
     function defaultsHtml() {
@@ -3485,6 +3570,10 @@
                         }
                     });
             }
+            return;
+        }
+        if (type === 'lubricant') {
+            loadLubricantEditor();
             return;
         }
         if (typeof window.refreshStudnieData === 'function') window.refreshStudnieData();

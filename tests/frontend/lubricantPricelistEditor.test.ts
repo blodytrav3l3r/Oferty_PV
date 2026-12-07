@@ -72,4 +72,38 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
             switchType.indexOf('await refreshTable(newType, manageable)')
         );
     });
+
+    it('odświeża konfigurację z serwera po anulowaniu edycji', () => {
+        const start = panel.indexOf('function reloadEditorGrid(type)');
+        const end = panel.indexOf('async function renderStatusStrip', start);
+        const reload = panel.slice(start, end);
+        expect(reload).toContain("if (type === 'lubricant')");
+        expect(reload).toContain('loadLubricantEditor()');
+    });
+
+    it('ładuje wybraną wersję z XLSX, także gdy nie obowiązuje jeszcze lub już', () => {
+        const start = panel.indexOf('async function readVersionRows(type, id)');
+        const end = panel.indexOf('async function fetchOfferVersionData', start);
+        const reader = panel.slice(start, end);
+        const lubricantReader = reader.slice(
+            reader.indexOf("if (type === 'lubricant')"),
+            reader.indexOf('\n        }', reader.indexOf("if (type === 'lubricant')"))
+        );
+        expect(lubricantReader).toContain("'/export'");
+        expect(lubricantReader).toContain('parseLubricantConfig');
+        expect(lubricantReader).not.toContain("'/rows'");
+    });
+
+    it('ma import i eksport XLSX dedykowane konfiguracji środka', () => {
+        const start = panel.indexOf('function transferHtml(type)');
+        const lubricantStart = panel.indexOf("if (type === 'lubricant')", start);
+        const lubricantEnd = panel.indexOf('var isRury', lubricantStart);
+        const transfer = panel.slice(lubricantStart, lubricantEnd);
+        expect(transfer).toContain('pv-import-lubricant');
+        expect(transfer).toContain('data-pv-lubricant-export');
+        expect(transfer).not.toContain('exportStudnieToExcel');
+        expect(transfer).not.toContain('importStudnieProductsFromExcel');
+        expect(read('public/lubricant.html')).toContain('js/shared/xlsxLoader.js');
+        expect(read('public/lubricant.html')).toContain('js/shared/pricelistXlsx.js');
+    });
 });

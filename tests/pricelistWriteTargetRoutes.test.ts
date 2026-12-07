@@ -7,6 +7,7 @@ import request from 'supertest';
 import ruryRouter from '../src/routes/productsV2';
 import studnieRouter from '../src/routes/productsStudnieV2';
 import precoRouter from '../src/routes/precoPricingV2';
+import lubricantRouter from '../src/routes/lubricantPricingV2';
 
 jest.mock('../src/middleware/auth', () => ({
     requireAuth: (req: any, _res: any, next: any) => {
@@ -18,7 +19,8 @@ jest.mock('../src/middleware/auth', () => ({
 
 jest.mock('../src/middleware/rateLimiters', () => ({
     PRICELIST_WRITE_LIMITER: (_req: unknown, _res: unknown, next: () => void) => next(),
-    PRECO_PRICING_LIMITER: (_req: unknown, _res: unknown, next: () => void) => next()
+    PRECO_PRICING_LIMITER: (_req: unknown, _res: unknown, next: () => void) => next(),
+    READ_LIMITER: (_req: unknown, _res: unknown, next: () => void) => next()
 }));
 
 jest.mock('../src/utils/logger', () => ({
@@ -55,6 +57,7 @@ function app() {
     a.use('/api/products', ruryRouter);
     a.use('/api/products-studnie', studnieRouter);
     a.use('/api/preco-pricing', precoRouter);
+    a.use('/api/lubricant-pricing', lubricantRouter);
     return a;
 }
 
@@ -234,6 +237,44 @@ describe('S5 draft routes', () => {
             'preco',
             expect.objectContaining({ konfig: expect.any(Array) }),
             'admin1',
+            undefined
+        );
+    });
+
+    it('środek poślizgowy zapisuje edytowaną konfigurację i zwraca ją przy ponownym odczycie', async () => {
+        const config = {
+            packageKg: 5,
+            pricePerKg: 47.25,
+            rates: [{ dn: '200', kgPerConnection: 0.08 }],
+            qualifyingSealTypes: { GSG: true }
+        };
+        let persisted = config;
+        getEditorPricing.mockImplementation(async (type: string) =>
+            type === 'studnie'
+                ? { data: [{ sealType: 'GSG' }], fallback: false }
+                : { data: persisted, fallback: false }
+        );
+        saveRowsToDraft.mockImplementationOnce(async (_type: string, data: typeof config) => {
+            persisted = data;
+            return { id: 'lubricant-draft', sha256: 'saved-sha' };
+        });
+
+        const saved = await request(app()).put('/api/lubricant-pricing').send({ data: config });
+        const reloaded = await request(app()).get('/api/lubricant-pricing');
+
+        expect(saved.status).toBe(200);
+        expect(saved.body).toMatchObject({
+            ok: true,
+            target: 'draft',
+            versionId: 'lubricant-draft'
+        });
+        expect(reloaded.status).toBe(200);
+        expect(reloaded.body.data).toEqual(config);
+        expect(saveRowsToDraft).toHaveBeenCalledWith(
+            'lubricant',
+            config,
+            'admin1',
+            undefined,
             undefined
         );
     });
