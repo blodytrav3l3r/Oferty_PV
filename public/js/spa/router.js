@@ -254,8 +254,8 @@
         }
     }
 
-    // Typy hostowane przez #/cennik (cennik.html przełącza ramki bez reloadu)
-    const CENNIK_TYPES = ['rury', 'studnie', 'preco'];
+    // Typy hostowane przez #/cennik; lubricant korzysta z ramki Rur.
+    const CENNIK_TYPES = ['rury', 'studnie', 'preco', 'lubricant'];
 
     // ── Konfiguracja ──
     const MODULES = {

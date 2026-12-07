@@ -1,5 +1,5 @@
 // @ts-check
-/* ===== WERSJE CENNIKÓW (F3, współdzielone: rury + studnie) ===== */
+/* ===== WERSJE CENNIKÓW (F3, współdzielone osie cenników) ===== */
 /* Modal „Zapisz jako wersję" + tabela wersji + badge „cennik vX" w ofertach. */
 /* Zależności (globalne): authHeaders, escapeHtml/escapeHtmlAttr/escapeJsStr, */
 /* showToast, showModal/closeModal z shared/modalCore.js, lucide. */
@@ -562,6 +562,7 @@
     function cennikEditorHash(type) {
         if (type === 'rury') return '#/cennik?tab=rury&panel=versions';
         if (type === 'preco') return '#/cennik?tab=preco&panel=versions';
+        if (type === 'lubricant') return '#/cennik?tab=lubricant&panel=versions';
         return '#/cennik?tab=studnie&panel=versions';
     }
 
@@ -638,7 +639,7 @@
                 window.selectCennikTab('preco');
             }
             setEditing(type, true);
-            reloadEditorGrid(type);
+            if (type !== 'lubricant') reloadEditorGrid(type);
             syncEditor(type);
             refreshTable(type, canManage[type] === true).catch(function () {
                 /* lista odświeży się przy następnym otwarciu */
@@ -815,6 +816,24 @@
         badge.hidden = !text;
     }
 
+    function setLubricantMainPage(type) {
+        var page = document.getElementById('pv-lubricant-page');
+        if (!isCennikHost() || !page) return;
+        var isLubricant = type === 'lubricant';
+        page.hidden = !isLubricant;
+        var grid = document.getElementById('pricelist-body');
+        if (grid) grid.hidden = isLubricant;
+        var search = document.getElementById('pricelist-search');
+        var searchBox = search && search.closest ? search.closest('.search-box') : null;
+        if (searchBox) searchBox.hidden = isLubricant;
+        if (isLubricant) {
+            if (!page.firstElementChild) page.innerHTML = lubricantEditorPageHtml();
+            icons(page);
+        }
+        headerAxis = type;
+        syncHeaderTitle(type);
+    }
+
     /** Etykieta wersji obowiązującej osi ('' = brak listy w pamięci). */
     function activeVersionLabel(type) {
         var act = null;
@@ -917,16 +936,39 @@
         };
     }
 
+    function lubricantEditorContentHtml() {
+        return (
+            '<div id="pv-lubricant-editor" aria-live="polite">Ładowanie konfiguracji…</div>' +
+            '<div class="pv-lubricant-editor-actions pv-lubricant-page__actions pv-actions">' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-pv-lubricant-edit>Edytuj konfigurację</button>' +
+            '<button type="button" class="btn btn-primary btn-sm" id="pv-lubricant-save" data-pv-lubricant-save disabled>Zapisywanie…</button>' +
+            '</div>' +
+            '<p id="pv-lubricant-status" class="pv-lubricant-page__status text-muted" role="status" aria-live="polite"></p>'
+        );
+    }
+
     function lubricantEditorHtml() {
         return (
             '<details class="pv-dock__section" open>' +
             '<summary><h4 class="pv-section">Konfiguracja środka poślizgowego</h4></summary>' +
             '<div class="pv-dock__section-body">' +
-            '<div id="pv-lubricant-editor" aria-live="polite">Ładowanie konfiguracji…</div>' +
-            '<button type="button" class="btn btn-secondary btn-sm" data-pv-lubricant-edit>Edytuj konfigurację</button>' +
-            '<button type="button" class="btn btn-primary btn-sm" id="pv-lubricant-save" data-pv-lubricant-save disabled>Zapisywanie…</button>' +
-            '<p id="pv-lubricant-status" class="text-muted" role="status" aria-live="polite"></p>' +
+            lubricantEditorContentHtml() +
             '</div></details>'
+        );
+    }
+
+    function lubricantEditorPageHtml() {
+        return (
+            '<article class="pv-lubricant-page__card">' +
+            '<header class="pv-lubricant-page__intro">' +
+            '<h3>Konfiguracja środka poślizgowego</h3>' +
+            '<p class="text-muted">Cena opakowania, zużycie według DN i typy uszczelek objęte kalkulacją.</p>' +
+            '</header>' +
+            '<div class="pv-lubricant-page__body">' +
+            '<div class="pv-lubricant-page__fields">' +
+            lubricantEditorContentHtml() +
+            '</div>' +
+            '</div></article>'
         );
     }
 
@@ -1863,7 +1905,7 @@
 
     /** Typy z załadowanym modułem strony (eksport+import istnieją w window).
      *  Drugi typ chowamy zamiast wołać w próżnię (ReferenceError na obcej stronie).
-     *  W #/cennik wszystkie trzy typy są osiągalne przez powłokę. */
+     *  W #/cennik wszystkie typy są osiągalne przez powłokę. */
     function availableTypes() {
         if (isCennikHost()) return ['rury', 'studnie', 'preco', 'lubricant'];
         var out = [];
@@ -1982,6 +2024,19 @@
     /** Przywraca domyślne tylko wybranej osi; poza jej modułem przełącza tab. */
     function requestDefaultsReset(type, state, button) {
         if (type === 'lubricant') {
+            if (
+                isCennikHost() &&
+                state &&
+                state.current !== 'lubricant' &&
+                switchCennikType('lubricant')
+            ) {
+                try {
+                    window.parent.__pvPendingDefaultsReset = { type: type, ts: Date.now() };
+                } catch (_e) {
+                    /* brak dostępu do rodzica */
+                }
+                return;
+            }
             resetLubricantDefaults(state, button);
             return;
         }
@@ -2062,6 +2117,10 @@
             w.__pvPendingDefaultsReset = null;
             if (pending.type !== type) return;
             if (Date.now() - (pending.ts || 0) > DEFAULTS_RESET_TTL_MS) return;
+            if (type === 'lubricant') {
+                resetLubricantDefaults(null, null);
+                return;
+            }
             var fn = DEFAULTS_RESET_FNS[type];
             if (!fn) return;
             var callable = /** @type {any} */ (window)[fn];
@@ -2072,12 +2131,16 @@
     }
 
     function dockHtml(type) {
+        var editorSection =
+            isCennikHost() && document.getElementById('pv-lubricant-page')
+                ? ''
+                : '<div id="pv-lubricant-editor-section"' +
+                  (type === 'lubricant' ? '' : ' hidden') +
+                  '>' +
+                  lubricantEditorHtml() +
+                  '</div>';
         return (
-            '<div id="pv-lubricant-editor-section"' +
-            (type === 'lubricant' ? '' : ' hidden') +
-            '>' +
-            lubricantEditorHtml() +
-            '</div>' +
+            editorSection +
             '<details class="pv-dock__section" open>' +
             '<summary><h4 class="pv-section">Wersje</h4></summary>' +
             '<div class="pv-dock__section-body">' +
@@ -2085,12 +2148,13 @@
             '<div id="pv-versions-body" class="pv-version-list"></div>' +
             '</div>' +
             '</details>' +
-            '<details class="pv-dock__section">' +
-            '<summary><h4 class="pv-section">Transfer plików</h4></summary>' +
-            '<div class="pv-dock__section-body" id="pv-transfer">' +
-            transferHtml(type) +
-            '</div>' +
-            '</details>' +
+            (type === 'lubricant'
+                ? ''
+                : '<details class="pv-dock__section">' +
+                  '<summary><h4 class="pv-section">Transfer plików</h4></summary>' +
+                  '<div class="pv-dock__section-body" id="pv-transfer">' +
+                  transferHtml(type) +
+                  '</div></details>') +
             '<details class="pv-dock__section">' +
             '<summary><h4 class="pv-section">Cenniki domyślne</h4></summary>' +
             '<div class="pv-dock__section-body">' +
@@ -2118,19 +2182,22 @@
     function mountGridActions() {
         var source = document.getElementById('pv-grid-actions');
         if (!source) return;
+        if (isCennikHost() && dockState.type === 'lubricant') {
+            source.hidden = true;
+            return;
+        }
+        source.hidden = false;
         var dock = document.getElementById(DOCK_ID);
         var slot = document.querySelector('.pv-dock__pinned');
         // Otwarty rail: akcje w stałym slocie raila. Zamknięty: obok „Panel" w toolbarze,
         // żeby „Edytuj/Zapisz" były widoczne bez otwierania panelu.
         if (dock && !dock.hidden && slot) {
             if (slot.contains(source)) return;
-            source.hidden = false;
             slot.appendChild(source);
             return;
         }
         var toggle = document.querySelector('#section-pricelist > .toolbar [data-pv-dock-toggle]');
         if (!toggle || toggle.nextSibling === source) return;
-        source.hidden = false;
         toggle.insertAdjacentElement('afterend', source);
     }
 
@@ -2208,12 +2275,13 @@
             closeVersionsPanel();
             return Promise.resolve();
         }
-        return openVersionsPanel(type);
+        return openVersionsPanel(dockState.type || type);
     }
 
     /** Auto-otwarcie w #/cennik — rail jest tam jedynym lewym panelem. */
     function autoOpenVersionsPanel(type) {
         if (!isCennikHost()) return Promise.resolve();
+        setLubricantMainPage(type);
         return openVersionsPanel(type).then(function () {
             consumePendingDefaultsReset(type);
         });
@@ -2780,7 +2848,7 @@
         // Rail jest trwały — listenery wieszamy raz, nie po każdym renderze.
         if (host.__pvWired) return;
         host.__pvWired = true;
-        overlay.addEventListener('click', function (e) {
+        document.addEventListener('click', function (e) {
             var lubricantEdit =
                 e.target && e.target.closest ? e.target.closest('[data-pv-lubricant-edit]') : null;
             if (lubricantEdit) {
@@ -2789,10 +2857,9 @@
             }
             var lubricantSave =
                 e.target && e.target.closest ? e.target.closest('[data-pv-lubricant-save]') : null;
-            if (lubricantSave) {
-                saveLubricantEditor(lubricantSave);
-                return;
-            }
+            if (lubricantSave) saveLubricantEditor(lubricantSave);
+        });
+        overlay.addEventListener('click', function (e) {
             var yearToggle =
                 e.target && e.target.closest ? e.target.closest('[data-pv-year-toggle]') : null;
             if (yearToggle) {
@@ -2817,8 +2884,8 @@
             if (tab) {
                 var next = tab.getAttribute('data-pv-tab');
                 if (next && next !== state.current && isAvailable(next)) {
-                    // #/cennik: typ = inny moduł w powłoce, nie lokalny render.
-                    if (next !== 'lubricant' && isCennikHost() && switchCennikType(next)) return;
+                    // #/cennik: każda oś wybiera swój główny widok w powłoce.
+                    if (isCennikHost() && switchCennikType(next)) return;
                     switchType(next, state).catch(function (err) {
                         toast('Błąd przełączania typu: ' + err.message, 'error');
                     });

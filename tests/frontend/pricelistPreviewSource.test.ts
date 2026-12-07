@@ -72,9 +72,15 @@ describe('cennik w ofercie: podgląd z cennika oferty', () => {
         expect(panel).toContain("'#/cennik?tab=rury&panel=versions'");
         expect(panel).toContain("'#/cennik?tab=studnie&panel=versions'");
         expect(panel).toContain("'#/cennik?tab=preco&panel=versions'");
+        expect(panel).toContain("'#/cennik?tab=lubricant&panel=versions'");
         expect(panel).toContain('var hash = cennikEditorHash(type);');
         // Stara trasa (moduł jako edytor) znika — tam edycja nie działała.
         expect(panel).not.toContain('var hash = editorHash(type);');
+    });
+
+    it('router hostuje środek poślizgowy w cenniku rur', () => {
+        const router = read('public/js/spa/router.js');
+        expect(router).toContain("const CENNIK_TYPES = ['rury', 'studnie', 'preco', 'lubricant'];");
     });
 });
 

@@ -51,6 +51,12 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         expect(reset).toContain("await fetchFullList('lubricant')");
     });
 
+    it('w #/cennik przełącza główną oś i zostawia edytor poza railem', () => {
+        expect(panel).toContain("isCennikHost() && document.getElementById('pv-lubricant-page')");
+        expect(panel).toContain('if (isCennikHost() && switchCennikType(next)) return;');
+        expect(panel).toContain('resetLubricantDefaults(null, null)');
+    });
+
     it('wyświetla edytor jako treść wybranego typu w panelu cennika', () => {
         expect(panel).toContain('lubricantEditorHtml()');
         expect(panel).toContain('data-pv-lubricant-save');

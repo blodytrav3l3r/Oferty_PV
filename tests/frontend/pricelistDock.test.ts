@@ -30,6 +30,11 @@ describe('Rail „Zarządzanie cennikami" (lewy panel edytorów)', () => {
         expect(panel).toContain('dock.hidden = !open');
     });
 
+    it('ukrywa transfer plików dla środka poślizgowego', () => {
+        expect(panel).toContain("type === 'lubricant'");
+        expect(panel).toContain('transferHtml(type) +');
+    });
+
     // E2E cennika nie może czekać na ID, którego UI nigdy nie tworzy (regres CI).
     it('E2E cennika celuje w #pv-dock, nie w usunięty #pv-versions-modal', () => {
         const e2e = read('tests/playwright/pricelistPreview.cjs');
@@ -263,7 +268,9 @@ describe('Rail „Zarządzanie cennikami" (lewy panel edytorów)', () => {
     it('jeden lewy panel: powłoka bez slim-nav, taby raila przełączają moduł', () => {
         expect(panel).toContain('function switchCennikType(');
         expect(panel).toContain('w.CennikHost.activate(type)');
-        expect(panel).toContain("if (isCennikHost()) return ['rury', 'studnie', 'preco']");
+        expect(panel).toContain(
+            "if (isCennikHost()) return ['rury', 'studnie', 'preco', 'lubricant']"
+        );
         expect(read('public/cennik.html')).not.toContain('cennik-sidebar');
         expect(read('public/css/cennik.css')).not.toContain('.cennik-sidebar');
         expect(read('public/css/cennik.css')).toContain('animation: none !important');

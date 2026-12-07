@@ -15,6 +15,8 @@ describe('Cennik #/cennik — edycja na istniejących tabelach', () => {
     const router = read('public/js/spa/router.js');
     const app = read('public/app.html');
     const page = read('public/js/cennik/cennik.js');
+    const ruryPricelist = read('public/partials/rury/pricelist.html');
+    const versions = read('public/js/shared/pricelistVersions.js');
 
     it('router i nagłówek SPA znają trasę #/cennik', () => {
         expect(router).toContain("cennik: {\n            src: 'cennik.html'");
@@ -30,6 +32,18 @@ describe('Cennik #/cennik — edycja na istniejących tabelach', () => {
         expect(page).toContain("win.selectCennikTab(type === 'preco' ? 'preco' : 'dn1000')");
         expect(page).toContain('pv.autoOpenVersionsPanel(type)');
         expect(html).not.toContain('cennik-body');
+    });
+
+    it('otwiera środek poślizgowy jako stronę główną w ramce cennika rur', () => {
+        expect(page).toContain("lubricant: 'rury'");
+        expect(router).toContain("const CENNIK_TYPES = ['rury', 'studnie', 'preco', 'lubricant'];");
+        expect(ruryPricelist).toContain('id="pv-lubricant-page"');
+        expect(versions).toContain('function setLubricantMainPage(type)');
+        expect(versions).toContain('setLubricantMainPage(type);');
+        expect(versions).toContain("document.getElementById('pv-lubricant-page')");
+        expect(versions).toContain('function lubricantEditorPageHtml()');
+        expect(versions).toContain("document.addEventListener('click'");
+        expect(read('public/css/pricelist-panel.css')).toContain('.pv-lubricant-page__card');
     });
 
     it('rail jest jedynym lewym paskiem — powłoka nie ma slim-nav', () => {

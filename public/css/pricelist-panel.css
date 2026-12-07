@@ -250,6 +250,72 @@ body.pv-cennik-host #studnie-pricelist-body {
     width: 100%;
 }
 
+.pv-lubricant-page {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: var(--tile-gap-md) 0;
+}
+
+.pv-lubricant-page__card {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    box-shadow: var(--shadow-sm);
+}
+
+.pv-lubricant-page__intro {
+    padding: 1.25rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.pv-lubricant-page__intro h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--fs-lg);
+}
+
+.pv-lubricant-page__intro p {
+    margin: 0.4rem 0 0;
+}
+
+.pv-lubricant-page__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tile-gap-md);
+    padding: 1.25rem 1.4rem;
+}
+
+.pv-lubricant-page__body h4 {
+    margin: 0;
+}
+
+.pv-lubricant-page__fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tile-gap-md);
+}
+
+.pv-lubricant-page__fields .grid-auto-120 {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.pv-lubricant-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tile-gap-sm);
+}
+
+.pv-lubricant-page__status {
+    min-height: 1.25rem;
+    margin: 0;
+}
+
+.pv-lubricant-page[hidden] {
+    display: none;
+}
+
 /* #/cennik: jedna strefa przewijania dla treści cennika.
  * Sekcja ma ograniczoną wysokość (okno), więc pasek poziomy jest zawsze
  * na dole okna, a nie na końcu długiej tabeli. Tabele nie dostają własnych

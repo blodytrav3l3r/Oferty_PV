@@ -2,7 +2,7 @@
 /**
  * cennik.js — #/cennik hostuje istniejące edytory cenników.
  *
- * Rury → rury.html (sekcja „Cennik"), Studnie/PRECO → studnie.html
+ * Rury/Środek poślizgowy → rury.html (sekcja „Cennik"), Studnie/PRECO → studnie.html
  * (sekcja „Cennik", zakładka studnie albo PRECO). Tabele, walidacja, zapis
  * i panel wersji są te same co w modułach — bez zmiany hasha SPA.
  */
@@ -22,7 +22,7 @@
             title: 'Cennik studni i PRECO'
         }
     };
-    const TYPE_FRAME = { rury: 'rury', studnie: 'studnie', preco: 'studnie' };
+    const TYPE_FRAME = { rury: 'rury', studnie: 'studnie', preco: 'studnie', lubricant: 'rury' };
     const TYPES = Object.keys(TYPE_FRAME);
 
     /** @type {{type: string, frames: Record<string, HTMLIFrameElement>, ready: Record<string, boolean>, pending: Record<string, Promise<HTMLIFrameElement | null> | null>, request: number}} */
