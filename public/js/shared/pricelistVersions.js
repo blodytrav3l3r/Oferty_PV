@@ -2636,10 +2636,11 @@
             transfer.innerHTML = transferHtml(newType);
             icons(transfer);
         }
+        var lubricantLoading = newType === 'lubricant' ? loadLubricantEditor() : null;
         try {
             await refreshTable(newType, manageable);
-            if (newType === 'lubricant') {
-                await loadLubricantEditor();
+            if (lubricantLoading) {
+                await lubricantLoading;
                 renderLubricantEditor();
             }
         } catch (e) {

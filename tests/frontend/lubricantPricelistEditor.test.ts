@@ -37,4 +37,14 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         expect(panel).toContain('data-pv-lubricant-save');
         expect(panel).toContain('addEventListener');
     });
+
+    it('ładuje konfigurację niezależnie od odświeżenia listy wersji', () => {
+        const start = panel.indexOf('async function switchType(newType, state)');
+        const end = panel.indexOf('/**\n     * Globalny panel wersji', start);
+        const switchType = panel.slice(start, end);
+
+        expect(switchType.indexOf('loadLubricantEditor()')).toBeLessThan(
+            switchType.indexOf('await refreshTable(newType, manageable)')
+        );
+    });
 });

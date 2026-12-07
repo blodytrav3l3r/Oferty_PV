@@ -441,6 +441,18 @@
             "reason": "Field belongs to an existing relational price-list item; no confirmed need to remigrate it."
         },
         {
+            "model": "PricelistItemLubricant",
+            "field": "rates",
+            "classification": "existing-relational-keep",
+            "reason": "Typed DN-to-consumption rates belong to the versioned lubricant price-list item; retain the configuration shape until a specific normalization need is established."
+        },
+        {
+            "model": "PricelistItemLubricant",
+            "field": "qualifyingSealTypes",
+            "classification": "existing-relational-keep",
+            "reason": "The seal eligibility map belongs to the versioned lubricant price-list item; retain it with the price-list snapshot until a specific normalization need is established."
+        },
+        {
             "model": "settings",
             "field": "value",
             "classification": "technical-config-keep",
@@ -471,5 +483,18 @@
             "reason": "This stores the ordered pro-to-subordinate user relationship used for authorization. Migrate to a relational link while preserving order and duplicates; a complete PostgreSQL 18 inventory and a policy for dangling user IDs are required before backfill or cutover."
         }
     ],
-    "sqlEntries": []
+    "sqlEntries": [
+        {
+            "table": "pricelist_item_lubricant",
+            "field": "rates",
+            "classification": "existing-relational-keep",
+            "reason": "Typed DN-to-consumption rates belong to the versioned lubricant price-list item; retain the configuration shape until a specific normalization need is established."
+        },
+        {
+            "table": "pricelist_item_lubricant",
+            "field": "qualifyingSealTypes",
+            "classification": "existing-relational-keep",
+            "reason": "The seal eligibility map belongs to the versioned lubricant price-list item; retain it with the price-list snapshot until a specific normalization need is established."
+        }
+    ]
 }
