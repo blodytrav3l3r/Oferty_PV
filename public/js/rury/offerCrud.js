@@ -80,6 +80,15 @@ async function saveOffer() {
         ? { version: 1, items: [] }
         : calculateTransportAllocation(currentOfferItems, transportCost);
 
+    let lubricantSnapshot;
+    try {
+        const lubricantModule = await import('./offerLubricant.js');
+        lubricantSnapshot = await lubricantModule.snapshotForSave(currentOfferItems);
+    } catch (error) {
+        showToast(error?.message || 'Nie udało się przeliczyć środka poślizgowego', 'error');
+        return;
+    }
+
     let totalNetto = 0;
     currentOfferItems.forEach((item) => {
         const priceAfterDiscount = _moneyRoundOfferCrud(
@@ -94,6 +103,7 @@ async function saveOffer() {
     });
     // Osobna pozycja: koszt nie siedzi w cenach jednostkowych — dolicz raz do sumy.
     if (currentRuryTransportSeparate) totalNetto += _moneyRoundOfferCrud(transportCost);
+    if (lubricantSnapshot.enabled) totalNetto += _moneyRoundOfferCrud(lubricantSnapshot.priceNetto);
     totalNetto = _moneyRoundOfferCrud(totalNetto);
 
     const assignedUserRes = await assignOfferSupervisor(
@@ -155,6 +165,7 @@ async function saveOffer() {
         externalTransportCost: importedTransport ? importedTransport.cost : null,
         ...(!currentRuryTransportSeparate ? { transportAllocation } : {}),
         zabezpieczenieTransportuEnabled: !!window.zabezpieczenieTransportuEnabled,
+        lubricant: lubricantSnapshot,
         totalNetto: totalNetto,
         totalBrutto: _moneyRoundOfferCrud(totalNetto * 1.23)
     });
@@ -313,6 +324,7 @@ function clearOfferForm() {
     clearOfferFormFields(generateOfferNumber);
     if (typeof clearOrderEditState === 'function') clearOrderEditState();
     currentOfferItems = [];
+    import('./offerLubricant.js').then((module) => module.reset()).catch(() => {});
 
     // Aktualizacja UI
     const titleEl = document.getElementById('offer-form-title');
@@ -459,6 +471,11 @@ async function loadOffer(id) {
                 : null;
     }
     currentOfferItems = structuredClone(normalized.items || []);
+    import('./offerLubricant.js')
+        .then((module) => module.restore(normalized.lubricant))
+        .catch((error) =>
+            logger.warn('offerCrud', 'Nie udało się odtworzyć środka poślizgowego', error)
+        );
 
     // Backfill uid dla starych itemów (flagi 'ordered' nie przechowujemy — obliczamy z ordersRury)
     if (typeof loadOrdersRury === 'function' && (!ordersRury || ordersRury.length === 0)) {

@@ -1,5 +1,15 @@
 /* ===== TABELA PODSUMOWANIA OFERTY ===== */
 
+function readStudnieLubricantPanelSnapshot() {
+    const panel = document.getElementById('studnie-lubricant-controls');
+    if (!panel || !panel.dataset.snapshot) return null;
+    try {
+        return JSON.parse(panel.dataset.snapshot);
+    } catch (_error) {
+        return null;
+    }
+}
+
 /**
  * Wartosc transportu dla calego zestawu: kursy * km * stawka.
  * Ten sam wzor co calculateOfferTotals/pricingCalculator — SSoT wyswietlania.
@@ -318,6 +328,21 @@ function renderOfferSummaryFooter(
     if (showOrderSelection) baseColspan += 1;
 
     let html = '<tfoot>';
+    const lubricantSnapshot = readStudnieLubricantPanelSnapshot();
+    const lubricantPrice =
+        lubricantSnapshot && lubricantSnapshot.enabled
+            ? Number(lubricantSnapshot.priceNetto) || 0
+            : 0;
+    if (lubricantPrice > 0) {
+        price += lubricantPrice;
+        html += `<tr id="studnie-lubricant-row">
+          <td colspan="${baseColspan}" class="studnie-lubricant-row-label">Środek poślizgowy (${Number(lubricantSnapshot.quantityKg) || 0} kg)</td>
+          ${showPriceComparison ? '<td class="text-right pad-sm"></td>' : ''}
+          <td class="studnie-lubricant-row-price">${fmt(lubricantPrice)} PLN</td>
+          ${showPriceComparison ? '<td class="text-right pad-sm"></td>' : ''}
+          <td class="text-right pad-sm"></td>
+        </tr>`;
+    }
 
     if (dnGroups && Object.keys(dnGroups).length > 0) {
         const sortedDnKeys = Object.keys(dnGroups).sort((a, b) => {

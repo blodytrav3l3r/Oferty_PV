@@ -243,6 +243,10 @@ router.post('/:id/export-offer-pdf', requireAuth, exportOrdersLimiter, async (re
             investLocationDescription: String(body.investLocationDescription ?? ''),
             investContacts: Array.isArray(body.investContacts) ? body.investContacts : [],
             items: printItems,
+            lubricant:
+                body.lubricant && typeof body.lubricant === 'object'
+                    ? (body.lubricant as StudnieOfferData['lubricant'])
+                    : null,
             transportCost: totalTransportCost,
             transportSeparate: separateTransport,
             createdAt: String(body.date ?? new Date().toISOString()),
@@ -319,6 +323,7 @@ router.post('/:id/export-offer-docx', requireAuth, exportOrdersLimiter, async (r
             investContractor: body.investContractor ?? '',
             investLocationDescription: body.investLocationDescription ?? '',
             investContacts: Array.isArray(body.investContacts) ? body.investContacts : [],
+            lubricant: body.lubricant && typeof body.lubricant === 'object' ? body.lubricant : null,
             notes: body.notes ?? '',
             paymentTerms: body.paymentTerms ?? ''
         };

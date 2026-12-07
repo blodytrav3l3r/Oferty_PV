@@ -321,31 +321,58 @@ function buildInvestRuns(
     return runs;
 }
 
-export function buildSummarySection(grandTotal: number): (Paragraph | Table)[] {
-    const row = new TableRow({
-        children: [
-            textCell('SUMA NETTO', {
-                bold: true,
-                size: SZ_GRAND_TOTAL,
-                alignment: AlignmentType.CENTER,
-                fill: COLOR_GRAY_HEADER,
-                color: COLOR_WHITE,
-                borders: NO_BORDERS,
-                width: 60
-            }),
-            textCell(`${fmtCurrency(grandTotal)} PLN`, {
-                bold: true,
-                size: SZ_GRAND_TOTAL,
-                alignment: AlignmentType.CENTER,
-                fill: COLOR_GRAY_HEADER,
-                color: COLOR_WHITE,
-                borders: NO_BORDERS,
-                width: 40
+export function buildSummarySection(
+    grandTotal: number,
+    lubricant?: { quantityKg: number; packageKg: number; priceNetto: number }
+): (Paragraph | Table)[] {
+    const rows: TableRow[] = [];
+    if (lubricant && lubricant.priceNetto > 0) {
+        rows.push(
+            new TableRow({
+                children: [
+                    textCell(
+                        `Środek poślizgowy (${fmtCurrency(lubricant.quantityKg)} kg, ${fmtCurrency(lubricant.quantityKg / lubricant.packageKg)} wiader)`,
+                        {
+                            size: SZ_TABLE_BODY,
+                            alignment: AlignmentType.CENTER,
+                            width: 60
+                        }
+                    ),
+                    textCell(`${fmtCurrency(lubricant.priceNetto)} PLN`, {
+                        size: SZ_TABLE_BODY,
+                        alignment: AlignmentType.CENTER,
+                        width: 40
+                    })
+                ]
             })
-        ]
-    });
+        );
+    }
+    rows.push(
+        new TableRow({
+            children: [
+                textCell('SUMA NETTO', {
+                    bold: true,
+                    size: SZ_GRAND_TOTAL,
+                    alignment: AlignmentType.CENTER,
+                    fill: COLOR_GRAY_HEADER,
+                    color: COLOR_WHITE,
+                    borders: NO_BORDERS,
+                    width: 60
+                }),
+                textCell(`${fmtCurrency(grandTotal)} PLN`, {
+                    bold: true,
+                    size: SZ_GRAND_TOTAL,
+                    alignment: AlignmentType.CENTER,
+                    fill: COLOR_GRAY_HEADER,
+                    color: COLOR_WHITE,
+                    borders: NO_BORDERS,
+                    width: 40
+                })
+            ]
+        })
+    );
 
-    return [new Table({ rows: [row], width: { size: 100, type: WidthType.PERCENTAGE } })];
+    return [new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } })];
 }
 
 export function buildContactSection(

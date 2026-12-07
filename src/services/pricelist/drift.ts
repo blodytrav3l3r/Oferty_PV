@@ -5,7 +5,12 @@
  * `npm run prices:verify` (seed ↔ pakiet, bez bazy) i przez
  * `scripts/export-active-pricelists.ts` (baza ↔ pakiet).
  */
-import { getSeedPrecoItems, getSeedRuryItems, getSeedStudnieItems } from './seedData';
+import {
+    getSeedLubricantItems,
+    getSeedPrecoItems,
+    getSeedRuryItems,
+    getSeedStudnieItems
+} from './seedData';
 import { ITEM_FIELDS, stableJson, toPackageRow } from './package';
 import type {
     ActivePackageRows,
@@ -29,7 +34,8 @@ const SECTION_OF_TABLE: Record<ActivePackageTable, string> = {
     pricelist_item_studnie: 'studnie',
     pricelist_item_preco_konfig: 'konfig',
     pricelist_item_preco_kinety: 'kinety',
-    pricelist_item_preco_zakresy: 'zakresy'
+    pricelist_item_preco_zakresy: 'zakresy',
+    pricelist_item_lubricant: 'lubricant'
 };
 
 /**
@@ -44,7 +50,8 @@ export function activeRowsFromSections(
         pricelist_item_studnie: [],
         pricelist_item_preco_konfig: [],
         pricelist_item_preco_kinety: [],
-        pricelist_item_preco_zakresy: []
+        pricelist_item_preco_zakresy: [],
+        pricelist_item_lubricant: []
     };
     for (const table of Object.keys(rows) as ActivePackageTable[]) {
         rows[table] = (sections[SECTION_OF_TABLE[table]] ?? []).map((row) =>
@@ -62,7 +69,8 @@ export function seedPackageRows(type: ActivePackageType): ActivePackageRows {
         pricelist_item_studnie: [],
         pricelist_item_preco_konfig: [],
         pricelist_item_preco_kinety: [],
-        pricelist_item_preco_zakresy: []
+        pricelist_item_preco_zakresy: [],
+        pricelist_item_lubricant: []
     };
     if (type === 'rury') {
         rows.pricelist_item_rury = getSeedRuryItems(versionId).map((row) =>
@@ -72,7 +80,7 @@ export function seedPackageRows(type: ActivePackageType): ActivePackageRows {
         rows.pricelist_item_studnie = getSeedStudnieItems(versionId).map((row) =>
             toPackageRow('pricelist_item_studnie', row)
         );
-    } else {
+    } else if (type === 'preco') {
         const preco = getSeedPrecoItems(versionId);
         rows.pricelist_item_preco_konfig = preco.konfig.map((row) =>
             toPackageRow('pricelist_item_preco_konfig', row)
@@ -82,6 +90,10 @@ export function seedPackageRows(type: ActivePackageType): ActivePackageRows {
         );
         rows.pricelist_item_preco_zakresy = preco.zakresy.map((row) =>
             toPackageRow('pricelist_item_preco_zakresy', row)
+        );
+    } else {
+        rows.pricelist_item_lubricant = getSeedLubricantItems(versionId).map((row) =>
+            toPackageRow('pricelist_item_lubricant', row)
         );
     }
     return rows;

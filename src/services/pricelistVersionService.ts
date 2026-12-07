@@ -91,6 +91,7 @@ export type {
 export {
     countVersionUsage,
     countVersionUsageBatch,
+    countLubricantSnapshotUsageBatch,
     getPrecoReferences,
     getVersionsSummary,
     resolveActive,

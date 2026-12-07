@@ -164,6 +164,31 @@ async function addStudnieElement(groupKey) {
         ...(isPrzejscie ? { active: 1 } : {})
     };
 
+    if (newProduct.componentType === 'uszczelka') {
+        const upperName = name.toUpperCase();
+        const familyHint = upperName.includes('NBR')
+            ? 'NBR'
+            : upperName.includes('SDV') && /PIERŚCIEN|PIERSCIEN/.test(upperName)
+              ? 'SDV_PO'
+              : name
+                    .replace(/^.*?uszczelk[aię]*/i, '')
+                    .split(/\bDN\b/i)[0]
+                    .trim()
+                    .replace(/\s+z\s+/gi, '_')
+                    .replace(/[^A-Za-z0-9_-]+/g, '_')
+                    .replace(/^_+|_+$/g, '')
+                    .toUpperCase();
+        const sealTypeId = await appPrompt(
+            'Podaj stały identyfikator rodzaju uszczelki (nowe ID pojawi się w cenniku środka):',
+            familyHint
+        );
+        if (!sealTypeId || !/^[A-Za-z0-9_-]+$/.test(sealTypeId.trim())) {
+            showToast('Rodzaj uszczelki wymaga identyfikatora z liter, cyfr, _ lub -', 'error');
+            return;
+        }
+        newProduct.sealTypeId = sealTypeId.trim();
+    }
+
     if (isPrzejscie) {
         newProduct.componentType = 'przejscie';
         newProduct.zapasDol = template?.zapasDol || 300;

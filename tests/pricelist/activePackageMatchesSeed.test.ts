@@ -34,6 +34,20 @@ describe('pakiet aktywnych cenników', () => {
         expect(packageVersionSha(type, version.id, artifact.items[type])).toBe(version.sha256);
     });
 
+    it('zachowuje poprzedni checksum studni, gdy wersja historyczna nie ma typów uszczelek', () => {
+        const version = artifact.versions.studnie;
+        const legacyRows = artifact.items.studnie.pricelist_item_studnie.map(
+            ({ sealTypeId: _ignored, ...row }) => row
+        );
+
+        expect(
+            packageVersionSha('studnie', version.id, {
+                ...artifact.items.studnie,
+                pricelist_item_studnie: legacyRows
+            })
+        ).toBe('41705f6c179285c2c22749b31adb2b699017cda7cfdb06a11f45af0f79cf0eae');
+    });
+
     it.each(ACTIVE_PACKAGE_TYPES)('%s: liczności zgodne z wierszami', (type) => {
         for (const [key, expected] of Object.entries(artifact.items[type])) {
             expect(artifact.counts[`${type}.${key}`]).toBe((expected as unknown[]).length);

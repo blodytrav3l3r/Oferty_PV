@@ -117,7 +117,8 @@ export async function createDraft(
 const TYPE_PREFIX: Record<PricelistType, string> = {
     rury: 'R',
     studnie: 'S',
-    preco: 'P'
+    preco: 'P',
+    lubricant: 'L'
 };
 
 /** Labelka wersji: {Prefiks}v{seq}-{RRRRMMDD} z effectiveFrom (UTC). */
@@ -248,6 +249,22 @@ export async function updateDraft(
     assertEditable(current.status, id);
     if (!isPricelistType(current.type)) {
         throw new PricelistVersionError(422, 'INVALID_TYPE', `Wersja ${id} ma nieznany typ`);
+    }
+    const lubricantSnapshotOffers =
+        current.type === 'lubricant'
+            ? (
+                  await Promise.all([
+                      prisma.offers_rel.count({ where: { lubricantVersionId: id } }),
+                      prisma.offers_studnie_rel.count({ where: { lubricantVersionId: id } })
+                  ])
+              ).reduce((sum, count) => sum + count, 0)
+            : 0;
+    if (lubricantSnapshotOffers > 0) {
+        throw new PricelistVersionError(
+            409,
+            'USED_BY_LUBRICANT_SNAPSHOT',
+            `Wersji ${id} używa ${lubricantSnapshotOffers} ofert rur — historia środka poślizgowego jest chroniona`
+        );
     }
     const type = current.type;
     const note = normalizeNote(noteInput);
@@ -956,6 +973,21 @@ export async function deleteVersion(
                     'NOT_DELETABLE',
                     `Wersji ${id} o statusie ${fresh.status} nie można usunąć (trzyma historię ofert)`
                 );
+            }
+            if (fresh.type === 'lubricant') {
+                const freshSnapshotOffers = (
+                    await Promise.all([
+                        tx.offers_rel.count({ where: { lubricantVersionId: id } }),
+                        tx.offers_studnie_rel.count({ where: { lubricantVersionId: id } })
+                    ])
+                ).reduce((sum, count) => sum + count, 0);
+                if (freshSnapshotOffers > 0) {
+                    throw new PricelistVersionError(
+                        409,
+                        'USED_BY_LUBRICANT_SNAPSHOT',
+                        `Wersji ${id} używa ${freshSnapshotOffers} ofert rur — historia środka poślizgowego jest chroniona`
+                    );
+                }
             }
             if (!freshDraft) {
                 // Re-check w tx: wersja mogła stać się obowiązującą po wstępnym sprawdzeniu.

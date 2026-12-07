@@ -22,6 +22,7 @@ import {
     cloneAsDraft,
     createDraft,
     countVersionUsageBatch,
+    countLubricantSnapshotUsageBatch,
     deleteVersion,
     effectiveLabel,
     getPrecoReferences,
@@ -138,9 +139,11 @@ router.get('/', requireAuth, requireAdmin, READ_LIMITER, async (req, res) => {
         // PRECO: jedna mapa referencji studni (getPrecoReferences).
         const hasPreco = versions.some((v) => v.type === 'preco');
         const offerVersionIds = versions.filter((v) => v.type !== 'preco').map((v) => v.id);
-        const [precoRefs, usageBatch, activeOverrides] = await Promise.all([
+        const lubricantVersionIds = versions.filter((v) => v.type === 'lubricant').map((v) => v.id);
+        const [precoRefs, usageBatch, lubricantUsage, activeOverrides] = await Promise.all([
             hasPreco ? getPrecoReferences() : Promise.resolve(null),
             countVersionUsageBatch(offerVersionIds),
+            countLubricantSnapshotUsageBatch(lubricantVersionIds),
             readActiveOverrides()
         ]);
         const withUsage = versions.map((v) => ({
@@ -149,9 +152,14 @@ router.get('/', requireAuth, requireAdmin, READ_LIMITER, async (req, res) => {
             usedBy:
                 v.type === 'preco'
                     ? (precoRefs?.get(v.id)?.count ?? 0)
-                    : (usageBatch.get(v.id)?.total ?? 0),
-            usedByKind: (v.type === 'preco' ? 'studnieVersions' : 'offers') as
-                'studnieVersions' | 'offers'
+                    : v.type === 'lubricant'
+                      ? (lubricantUsage.get(v.id) ?? 0)
+                      : (usageBatch.get(v.id)?.total ?? 0),
+            usedByKind: (v.type === 'preco'
+                ? 'studnieVersions'
+                : v.type === 'lubricant'
+                  ? 'lubricantSnapshots'
+                  : 'offers') as 'studnieVersions' | 'offers' | 'lubricantSnapshots'
         }));
         // Autor: nazwa zamiast id (kolumna Autor w panelu). Batch 1 query;
         // nie-user (auto-ensure/backfill) i usunięci zostają słownie po id.

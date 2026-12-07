@@ -126,6 +126,17 @@ export function buildStudnieSectionHTML(data: StudnieOfferData): {
     </tr>`;
         grandTotal += transportTotal;
     }
+    const lubricant = data.lubricant;
+    if (lubricant?.enabled && Number(lubricant.priceNetto) > 0) {
+        const quantityKg = Number(lubricant.quantityKg) || 0;
+        const priceNetto = Number(lubricant.priceNetto) || 0;
+        summaryRows += `<tr>
+      <td class="text-center">Środek poślizgowy (${fmtInt(quantityKg)} kg)</td>
+      <td class="text-center">${fmtInt(quantityKg / 5)} wiader</td>
+      <td class="text-center bold">${formatCurrency(priceNetto)} PLN</td>
+    </tr>`;
+        grandTotal += priceNetto;
+    }
     grandTotal = roundMoney(grandTotal);
     summaryRows += `<tr class="grand-total">
     <td class="text-center">RAZEM NETTO</td>

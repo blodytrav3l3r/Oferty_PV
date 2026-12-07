@@ -132,6 +132,10 @@ export async function buildRuryOfferContextFromOfferId(
         investLocationDescription: String(offerData.investLocationDescription ?? ''),
         investContacts: normalizeInvestContacts(offerData.investContacts),
         items: withCategories,
+        lubricant:
+            offerData.lubricant && typeof offerData.lubricant === 'object'
+                ? (offerData.lubricant as RuryOfferData['lubricant'])
+                : null,
         transportSeparate: !!offerData.transportSeparate,
         transportMode: String(offerData.transportMode ?? 'full'),
         transportKm: Number(offerData.transportKm ?? 0),
@@ -258,6 +262,10 @@ export async function buildRuryOrderContextFromOrderId(orderId: string): Promise
         investLocationDescription: String(orderData.investLocationDescription ?? ''),
         investContacts: normalizeInvestContacts(orderData.investContacts),
         items,
+        lubricant:
+            orderData.lubricant && typeof orderData.lubricant === 'object'
+                ? (orderData.lubricant as RuryOfferData['lubricant'])
+                : null,
         transportSeparate: !!orderData.transportSeparate,
         transportMode: orderMode,
         transportKm: orderKm,
@@ -332,7 +340,20 @@ export async function buildStudnieOfferContextFromOfferId(
         offerData.transportSeparate === true ||
         offerData.transportSeparate === 1 ||
         offerData.transportSeparate === '1';
-    const { items, grandTotal } = mapWellsToItems(wells, separateTransport, offerData.totalNetto);
+    const lubricant =
+        offerData.lubricant && typeof offerData.lubricant === 'object'
+            ? (offerData.lubricant as {
+                  enabled?: unknown;
+                  quantityKg?: unknown;
+                  packageKg?: unknown;
+                  priceNetto?: unknown;
+              })
+            : null;
+    const savedTotal = Number(offerData.totalNetto);
+    const savedWellsTotal = Number.isFinite(savedTotal)
+        ? savedTotal - (lubricant?.enabled ? Number(lubricant.priceNetto ?? 0) : 0)
+        : undefined;
+    const { items, grandTotal } = mapWellsToItems(wells, separateTransport, savedWellsTotal);
 
     logger.debug('PdfStudnie', `Przygotowano ${items.length} items, grandTotal: ${grandTotal}`);
 
@@ -368,6 +389,15 @@ export async function buildStudnieOfferContextFromOfferId(
         investLocationDescription: String(offerData.investLocationDescription ?? ''),
         investContacts: normalizeInvestContacts(offerData.investContacts),
         items: items as StudnieOfferData['items'],
+        lubricant:
+            lubricant && typeof lubricant.enabled === 'boolean'
+                ? {
+                      enabled: lubricant.enabled,
+                      quantityKg: Number(lubricant.quantityKg) || 0,
+                      packageKg: Number(lubricant.packageKg) || 5,
+                      priceNetto: Number(lubricant.priceNetto) || 0
+                  }
+                : null,
         transportCost: totalTransportCost,
         transportSeparate: separateTransport,
         transportKm,
@@ -432,10 +462,18 @@ export async function buildStudnieOrderContextFromOrderId(
         orderData.transportSeparate === true ||
         orderData.transportSeparate === 1 ||
         orderData.transportSeparate === '1';
+    const lubricant =
+        orderData.lubricant && typeof orderData.lubricant === 'object'
+            ? (orderData.lubricant as { enabled?: unknown; priceNetto?: unknown })
+            : null;
+    const savedWellsTotal = Number(orderData.totalNetto);
+    const savedWellsOnlyTotal = Number.isFinite(savedWellsTotal)
+        ? savedWellsTotal - (lubricant?.enabled ? Number(lubricant.priceNetto ?? 0) : 0)
+        : undefined;
     const { items } = mapWellsToItems(
         wells,
         separateTransport,
-        Array.isArray(orderData.wellsExport) ? orderData.totalNetto : undefined
+        Array.isArray(orderData.wellsExport) ? savedWellsOnlyTotal : undefined
     );
     const wellUwagi = (wells as Array<Record<string, unknown>>)
         .filter((w) => w.uwagi && String(w.uwagi).trim())
@@ -474,6 +512,10 @@ export async function buildStudnieOrderContextFromOrderId(
         investLocationDescription: String(orderData.investLocationDescription ?? ''),
         investContacts: normalizeInvestContacts(orderData.investContacts),
         items: items as StudnieOfferData['items'],
+        lubricant:
+            orderData.lubricant && typeof orderData.lubricant === 'object'
+                ? (orderData.lubricant as StudnieOfferData['lubricant'])
+                : null,
         transportCost: totalTransportCost,
         transportSeparate: separateTransport,
         transportKm,

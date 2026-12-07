@@ -304,6 +304,36 @@
                 <div id="offer-active-discounts-info" style="width: 100%; min-height: 22px">
                     <!-- Populated by updateOfferSummaryUI -->
                 </div>
+                <div id="studnie-lubricant-controls" class="studnie-lubricant-controls">
+                    <label class="studnie-lubricant-toggle">
+                        <input id="studnie-lubricant-enabled" type="checkbox" />
+                        Środek poślizgowy
+                    </label>
+                    <label
+                        class="studnie-lubricant-quantity-label"
+                        for="studnie-lubricant-quantity"
+                    >
+                        Korekta ilości (kg, co 5 kg)
+                        <input
+                            id="studnie-lubricant-quantity"
+                            type="number"
+                            min="0"
+                            step="5"
+                            inputmode="numeric"
+                            aria-label="Ręczna ilość środka poślizgowego w kilogramach"
+                        />
+                    </label>
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm studnie-lubricant-recalculate"
+                        data-studnie-lubricant-recalculate
+                    >
+                        Przelicz wg aktualnego cennika
+                    </button>
+                    <span id="studnie-lubricant-details" class="studnie-lubricant-details">
+                        Pozycja wyłączona
+                    </span>
+                </div>
             </div>
             <!-- AKCJE -->
             <div class="summary-card summary-card-actions">

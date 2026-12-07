@@ -153,7 +153,7 @@ export function buildRurySectionChildren(
     children.push(new Paragraph({ children: [], spacing: { before: 60, after: 60 } }));
 
     // 4. Tabele pozycji per kategoria (+ wiersz TR-RURY tylko przy osobnej pozycji)
-    const { paragraphs: catParagraphs, grandTotal } = buildItemsTable(
+    const { paragraphs: catParagraphs, grandTotal: itemGrandTotal } = buildItemsTable(
         items,
         resolveRuryTransport(offerData, items),
         {
@@ -163,12 +163,30 @@ export function buildRurySectionChildren(
         }
     );
     children.push(...catParagraphs);
+    const lubricant =
+        offerData.lubricant && typeof offerData.lubricant === 'object'
+            ? (offerData.lubricant as {
+                  enabled?: unknown;
+                  quantityKg?: unknown;
+                  packageKg?: unknown;
+                  priceNetto?: unknown;
+              })
+            : null;
+    const lubricantSummary =
+        lubricant?.enabled && Number(lubricant.priceNetto) > 0
+            ? {
+                  quantityKg: Number(lubricant.quantityKg) || 0,
+                  packageKg: Number(lubricant.packageKg) || 5,
+                  priceNetto: Number(lubricant.priceNetto) || 0
+              }
+            : undefined;
+    const grandTotal = itemGrandTotal + (lubricantSummary?.priceNetto || 0);
 
     // Spacer między tabelami pozycji a podsumowaniem
     children.push(new Paragraph({ children: [], spacing: { before: 60, after: 60 } }));
 
     // 5. Podsumowanie
-    children.push(...buildSummarySection(grandTotal));
+    children.push(...buildSummarySection(grandTotal, lubricantSummary));
 
     // 6. Uwagi
     if (notes) {

@@ -118,6 +118,36 @@ export async function countVersionUsageBatch(ids: string[]): Promise<Map<string,
     return countUsageBatch(prisma as unknown as UsageBatchClient, ids);
 }
 
+/** Count Rury offers retaining a lubricant price snapshot by its separate FK. */
+export async function countLubricantSnapshotUsageBatch(
+    ids: string[]
+): Promise<Map<string, number>> {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length === 0) return new Map();
+    const [ruryRows, studnieRows] = await Promise.all([
+        prisma.offers_rel.groupBy({
+            by: ['lubricantVersionId'],
+            where: { lubricantVersionId: { in: unique } },
+            _count: { _all: true }
+        }),
+        prisma.offers_studnie_rel.groupBy({
+            by: ['lubricantVersionId'],
+            where: { lubricantVersionId: { in: unique } },
+            _count: { _all: true }
+        })
+    ]);
+    const usage = new Map<string, number>();
+    for (const row of [...ruryRows, ...studnieRows]) {
+        if (row.lubricantVersionId) {
+            usage.set(
+                row.lubricantVersionId,
+                (usage.get(row.lubricantVersionId) ?? 0) + row._count._all
+            );
+        }
+    }
+    return usage;
+}
+
 export interface PrecoReferenceInfo {
     count: number;
     labels: string[];
@@ -487,6 +517,14 @@ export async function pricingFromVersion(
             versionId: version.id,
             pehdPricePerM2:
                 versionRecord.pehdPricePerM2 === null ? null : Number(versionRecord.pehdPricePerM2)
+        };
+    }
+    if (type === 'lubricant') {
+        const [config] = sections.lubricant ?? [];
+        return {
+            data: config ?? null,
+            fallback: false,
+            versionId: version.id
         };
     }
     const entry = buildPrecoEntryFromSections(sections);

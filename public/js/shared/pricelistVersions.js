@@ -31,7 +31,8 @@
     var HEADER_TITLES = {
         rury: 'Cennik Rur',
         studnie: 'Cennik elementów studni',
-        preco: 'Cennik wkładek PRECO'
+        preco: 'Cennik wkładek PRECO',
+        lubricant: 'Cennik środka poślizgowego'
     };
     /** Oś opisana przez nagłówek — chroni przed spóźnionym fetch/fetchem innej osi. */
     var headerAxis = null;
@@ -368,7 +369,7 @@
     /* ===== MODAL: ZAPISZ JAKO WERSJĘ + TABELA ===== */
 
     /** Prefiks etykiety per oś (S=studnie, R=rury, P=preco) — SSoT BE lifecycle.versionLabel. */
-    var TYPE_PREFIX = { rury: 'R', studnie: 'S', preco: 'P' };
+    var TYPE_PREFIX = { rury: 'R', studnie: 'S', preco: 'P', lubricant: 'L' };
 
     /** Podgląd labelki: {Prefiks}v{seq}-{RRRRMMDD} z daty (lokalnej lub ISO). */
     function versionLabel(type, seq, dateValue) {
@@ -891,6 +892,204 @@
         window[name] = rows;
     }
 
+    var lubricantConfig = null;
+    var availableSealTypes = [];
+
+    function normalizeLubricantConfig(config) {
+        var source = config && typeof config === 'object' ? config : {};
+        var configuredTypes = source.qualifyingSealTypes || {};
+        return {
+            packageKg: Number(source.packageKg) || 5,
+            pricePerKg: Number(source.pricePerKg) || 0,
+            rates: Array.isArray(source.rates)
+                ? source.rates.map(function (rate) {
+                      return {
+                          dn: String(rate.dn || ''),
+                          kgPerConnection: Number(rate.kgPerConnection) || 0
+                      };
+                  })
+                : [],
+            qualifyingSealTypes: Object.fromEntries(
+                availableSealTypes.map(function (id) {
+                    return [id, configuredTypes[id] !== false];
+                })
+            )
+        };
+    }
+
+    function lubricantEditorHtml() {
+        return (
+            '<details class="pv-dock__section" open>' +
+            '<summary><h4 class="pv-section">Konfiguracja środka poślizgowego</h4></summary>' +
+            '<div class="pv-dock__section-body">' +
+            '<div id="pv-lubricant-editor" aria-live="polite">Ładowanie konfiguracji…</div>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-pv-lubricant-edit>Edytuj konfigurację</button>' +
+            '<button type="button" class="btn btn-primary btn-sm" id="pv-lubricant-save" data-pv-lubricant-save disabled>Zapisywanie…</button>' +
+            '<p id="pv-lubricant-status" class="text-muted" role="status" aria-live="polite"></p>' +
+            '</div></details>'
+        );
+    }
+
+    function renderLubricantEditor() {
+        var root = document.getElementById('pv-lubricant-editor');
+        if (!root || !lubricantConfig) return;
+        var editable = isEditing('lubricant');
+        var rates = lubricantConfig.rates
+            .map(function (rate, index) {
+                return (
+                    '<label class="form-group" for="pv-lubricant-rate-' +
+                    index +
+                    '">' +
+                    '<span class="form-label-sm">DN ' +
+                    esc(rate.dn) +
+                    ' · kg na połączenie</span>' +
+                    '<input class="form-input form-input-sm" type="number" min="0.000001" step="any" required data-pv-lubricant-rate="' +
+                    index +
+                    '" id="pv-lubricant-rate-' +
+                    index +
+                    '" value="' +
+                    escAttr(rate.kgPerConnection) +
+                    '"' +
+                    (editable ? '' : ' disabled') +
+                    '></label>'
+                );
+            })
+            .join('');
+        var eligibleSealTypes = availableSealTypes.filter(function (id) {
+            return String(id).toLowerCase() !== 'brak';
+        });
+        var sealTypes = eligibleSealTypes.length
+            ? eligibleSealTypes
+                  .map(function (id, index) {
+                      var checked = lubricantConfig.qualifyingSealTypes[id] !== false;
+                      return (
+                          '<label class="form-group" for="pv-lubricant-seal-' +
+                          index +
+                          '">' +
+                          '<span class="form-label-sm">' +
+                          esc(id) +
+                          '</span><input type="checkbox" id="pv-lubricant-seal-' +
+                          index +
+                          '" data-pv-lubricant-seal="' +
+                          escAttr(id) +
+                          '"' +
+                          (checked ? ' checked' : '') +
+                          (editable ? '' : ' disabled') +
+                          '></label>'
+                      );
+                  })
+                  .join('')
+            : '<p class="text-muted">Brak kwalifikujących typów uszczelek w aktywnym cenniku studni.</p>';
+        root.innerHTML =
+            '<div class="form-row-2">' +
+            '<label class="form-group" for="pv-lubricant-price-per-kg"><span class="form-label">Cena za kg (PLN)</span><input class="form-input" id="pv-lubricant-price-per-kg" type="number" min="0" step="0.01" required value="' +
+            escAttr(lubricantConfig.pricePerKg) +
+            '"' +
+            (editable ? '' : ' disabled') +
+            '></label>' +
+            '<div class="form-group"><span class="form-label">Opakowanie</span><strong>5 kg (stała wielkość wiadra)</strong></div></div>' +
+            '<h5>Zużycie na połączenie</h5><div class="grid-auto-120">' +
+            rates +
+            '</div><h5>Uszczelki kwalifikujące się do środka</h5><div class="grid-auto-120">' +
+            sealTypes +
+            '</div>';
+        var save = /** @type {HTMLButtonElement|null} */ (
+            document.querySelector('[data-pv-lubricant-save]')
+        );
+        var edit = /** @type {HTMLButtonElement|null} */ (
+            document.querySelector('[data-pv-lubricant-edit]')
+        );
+        if (edit) {
+            edit.hidden = editable;
+            edit.disabled = canManage.lubricant !== true;
+        }
+        if (save) {
+            save.hidden = !editable;
+            save.disabled = !editable;
+            save.textContent = editable ? 'Zapisz konfigurację' : 'Wejdź w edycję, aby zapisać';
+        }
+    }
+
+    function collectLubricantConfig() {
+        if (!lubricantConfig) throw new Error('Najpierw wczytaj konfigurację środka poślizgowego.');
+        var pricePerKg = Number(document.getElementById('pv-lubricant-price-per-kg')?.value);
+        if (!Number.isFinite(pricePerKg) || pricePerKg < 0)
+            throw new Error('Podaj poprawną cenę za kg.');
+        var rates = lubricantConfig.rates.map(function (rate, index) {
+            var input = document.querySelector('[data-pv-lubricant-rate="' + index + '"]');
+            var kgPerConnection = Number(input && input.value);
+            if (!Number.isFinite(kgPerConnection) || kgPerConnection <= 0) {
+                throw new Error('Podaj poprawne zużycie dla DN ' + rate.dn + '.');
+            }
+            return { dn: rate.dn, kgPerConnection: kgPerConnection };
+        });
+        var qualifyingSealTypes = {};
+        document.querySelectorAll('[data-pv-lubricant-seal]').forEach(function (input) {
+            qualifyingSealTypes[input.getAttribute('data-pv-lubricant-seal')] = input.checked;
+        });
+        return {
+            packageKg: 5,
+            pricePerKg: pricePerKg,
+            rates: rates,
+            qualifyingSealTypes: qualifyingSealTypes
+        };
+    }
+
+    async function loadLubricantEditor() {
+        var root = document.getElementById('pv-lubricant-editor');
+        if (!root) return;
+        root.textContent = 'Ładowanie konfiguracji…';
+        try {
+            var response = await fetch('/api/lubricant-pricing', {
+                headers: typeof window.authHeaders === 'function' ? window.authHeaders() : {},
+                cache: 'no-store'
+            });
+            var payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || 'Nie udało się pobrać cennika.');
+            availableSealTypes = Array.isArray(payload.availableSealTypes)
+                ? payload.availableSealTypes.map(String)
+                : [];
+            lubricantConfig = normalizeLubricantConfig(payload.data);
+            renderLubricantEditor();
+        } catch (error) {
+            root.textContent =
+                error instanceof Error ? error.message : 'Błąd ładowania konfiguracji.';
+        }
+    }
+
+    async function saveLubricantEditor(button) {
+        var status = document.getElementById('pv-lubricant-status');
+        button.disabled = true;
+        if (status) status.textContent = '';
+        try {
+            var config = collectLubricantConfig();
+            var headers =
+                typeof window.pricelistVersions?.draftHeaders === 'function'
+                    ? await window.pricelistVersions.draftHeaders('lubricant')
+                    : {};
+            var auth = typeof window.authHeaders === 'function' ? window.authHeaders() : {};
+            var response = await fetch('/api/lubricant-pricing', {
+                method: 'PUT',
+                headers: Object.assign({}, auth, headers, { 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ data: config })
+            });
+            var payload = await response.json();
+            if (!response.ok)
+                throw new Error(payload.error || 'Nie udało się zapisać konfiguracji.');
+            lubricantConfig = config;
+            if (typeof window.pricelistVersions?.noteVersionSaved === 'function') {
+                await window.pricelistVersions.noteVersionSaved('lubricant', payload);
+            }
+            if (status) status.textContent = 'Konfiguracja zapisana.';
+            await afterVersionChange('lubricant');
+            renderLubricantEditor();
+        } catch (error) {
+            if (status)
+                status.textContent = error instanceof Error ? error.message : 'Błąd zapisu.';
+            button.disabled = false;
+        }
+    }
+
     /** Odczyt/zapis danych siatki per oś + funkcja renderu (te same co edycja). */
     var GRID_STATE = {
         rury: {
@@ -919,6 +1118,15 @@
                 writeAxisData('precoPricing', rows);
             },
             render: 'renderPrecoPriceList'
+        },
+        lubricant: {
+            read: function () {
+                return collectLubricantConfig();
+            },
+            write: function (config) {
+                lubricantConfig = normalizeLubricantConfig(config);
+            },
+            render: renderLubricantEditor
         }
     };
 
@@ -1073,6 +1281,7 @@
         setEditing(type, true);
         applyEditorLock(type);
         showVersionBar(type, v, true);
+        applyEditorLock(type);
         syncHeaderVersion(labelOf(v));
         syncEditor(type);
         toast('Edytujesz wersję ' + labelOf(v) + ' — zapis zmienia jej ceny', 'warning');
@@ -1080,6 +1289,20 @@
 
     /** Odczyt konkretnej wersji: ten sam plik i parser co import XLSX. */
     async function readVersionRows(type, id) {
+        if (type === 'lubricant') {
+            var jsonResponse = await fetch(API + '/' + encodeURIComponent(id) + '/rows', {
+                headers: typeof authHeaders === 'function' ? authHeaders() : {},
+                cache: 'no-store'
+            });
+            if (!jsonResponse.ok) throw new Error('HTTP ' + jsonResponse.status);
+            var jsonPayload = await jsonResponse.json();
+            var configRows =
+                jsonPayload && jsonPayload.sheets && jsonPayload.sheets['Środek poślizgowy'];
+            if (!Array.isArray(configRows) || !configRows[0]) {
+                throw new Error('Brak konfiguracji w wersji.');
+            }
+            return configRows[0];
+        }
         var res = await fetch(API + '/' + encodeURIComponent(id) + '/export', {
             headers: typeof authHeaders === 'function' ? authHeaders() : {},
             cache: 'no-store'
@@ -1229,7 +1452,8 @@
             restoreGrid(type);
             return false;
         }
-        var render = /** @type {any} */ (window)[cfg.render];
+        var render =
+            typeof cfg.render === 'function' ? cfg.render : /** @type {any} */ (window)[cfg.render];
         if (typeof render === 'function') render();
         applyEditorLock(type);
         showVersionBar(type, v);
@@ -1306,7 +1530,11 @@
         }
         if (returning || hadSnapshot) {
             var cfg = GRID_STATE[type];
-            var render = cfg ? /** @type {any} */ (window)[cfg.render] : null;
+            var render = cfg
+                ? typeof cfg.render === 'function'
+                    ? cfg.render
+                    : /** @type {any} */ (window)[cfg.render]
+                : null;
             if (typeof render === 'function') render();
         }
         var bar = document.getElementById('pv-version-bar');
@@ -1636,7 +1864,7 @@
      *  Drugi typ chowamy zamiast wołać w próżnię (ReferenceError na obcej stronie).
      *  W #/cennik wszystkie trzy typy są osiągalne przez powłokę. */
     function availableTypes() {
-        if (isCennikHost()) return ['rury', 'studnie', 'preco'];
+        if (isCennikHost()) return ['rury', 'studnie', 'preco', 'lubricant'];
         var out = [];
         if (
             typeof window.exportRuryToExcel === 'function' &&
@@ -1658,6 +1886,7 @@
             out.push('preco');
         }
         if (out.length === 0) out.push('rury', 'studnie');
+        if (out.indexOf('lubricant') === -1) out.push('lubricant');
         return out;
     }
 
@@ -1669,7 +1898,12 @@
     function tabsHtml(activeType) {
         var types = availableTypes();
         if (types.length < 2) return '';
-        var labels = { rury: 'Rury', studnie: 'Studnie', preco: 'PRECO' };
+        var labels = {
+            rury: 'Rury',
+            studnie: 'Studnie',
+            preco: 'PRECO',
+            lubricant: 'Środek poślizgowy'
+        };
         return (
             '<div class="pv-actions" role="group" aria-label="Typ cennika">' +
             types
@@ -1789,6 +2023,11 @@
 
     function dockHtml(type) {
         return (
+            '<div id="pv-lubricant-editor-section"' +
+            (type === 'lubricant' ? '' : ' hidden') +
+            '>' +
+            lubricantEditorHtml() +
+            '</div>' +
             '<details class="pv-dock__section" open>' +
             '<summary><h4 class="pv-section">Wersje</h4></summary>' +
             '<div class="pv-dock__section-body">' +
@@ -2384,6 +2623,8 @@
     /** Przeładowanie formularza (next seq) + transferu + tabeli po zmianie taba. */
     async function switchType(newType, state) {
         state.current = newType;
+        var lubricantSection = document.getElementById('pv-lubricant-editor-section');
+        if (lubricantSection) lubricantSection.hidden = newType !== 'lubricant';
         var tabs = document.getElementById('pv-type-tabs');
         if (tabs) {
             tabs.innerHTML = typeTabsHtml(newType);
@@ -2397,6 +2638,10 @@
         }
         try {
             await refreshTable(newType, manageable);
+            if (newType === 'lubricant') {
+                await loadLubricantEditor();
+                renderLubricantEditor();
+            }
         } catch (e) {
             toast('Błąd odświeżenia: ' + e.message, 'error');
         }
@@ -2452,9 +2697,14 @@
         setDockExpanded(true);
         icons(dock);
         wirePanel(dock, type);
-        refreshTable(type, manageable).catch(function (e) {
-            toast('Błąd odświeżenia: ' + e.message, 'error');
-        });
+        if (type === 'lubricant') loadLubricantEditor();
+        refreshTable(type, manageable)
+            .then(function () {
+                if (type === 'lubricant') renderLubricantEditor();
+            })
+            .catch(function (e) {
+                toast('Błąd odświeżenia: ' + e.message, 'error');
+            });
         renderStatusStrip('pv-dock-status', type).catch(function () {
             /* pasek jest dodatkiem — brak /summary nie blokuje panelu */
         });
@@ -2480,6 +2730,18 @@
         if (host.__pvWired) return;
         host.__pvWired = true;
         overlay.addEventListener('click', function (e) {
+            var lubricantEdit =
+                e.target && e.target.closest ? e.target.closest('[data-pv-lubricant-edit]') : null;
+            if (lubricantEdit) {
+                openEditorFor('lubricant', 'konfigurację środka poślizgowego');
+                return;
+            }
+            var lubricantSave =
+                e.target && e.target.closest ? e.target.closest('[data-pv-lubricant-save]') : null;
+            if (lubricantSave) {
+                saveLubricantEditor(lubricantSave);
+                return;
+            }
             var yearToggle =
                 e.target && e.target.closest ? e.target.closest('[data-pv-year-toggle]') : null;
             if (yearToggle) {
@@ -2505,7 +2767,7 @@
                 var next = tab.getAttribute('data-pv-tab');
                 if (next && next !== state.current && isAvailable(next)) {
                     // #/cennik: typ = inny moduł w powłoce, nie lokalny render.
-                    if (isCennikHost() && switchCennikType(next)) return;
+                    if (next !== 'lubricant' && isCennikHost() && switchCennikType(next)) return;
                     switchType(next, state).catch(function (err) {
                         toast('Błąd przełączania typu: ' + err.message, 'error');
                     });
@@ -2795,12 +3057,14 @@
     var EDITOR_GRID = {
         rury: 'pricelist-body',
         studnie: 'studnie-pricelist-body',
-        preco: 'studnie-pricelist-body'
+        preco: 'studnie-pricelist-body',
+        lubricant: 'pv-lubricant-editor'
     };
     var EDITOR_SAVE = {
         rury: 'btn-save-pricelist',
         studnie: 'btn-save-studnie-pricelist',
-        preco: 'btn-save-preco'
+        preco: 'btn-save-preco',
+        lubricant: 'pv-lubricant-save'
     };
 
     function isEditing(type) {
@@ -2834,7 +3098,12 @@
     }
 
     /** Krótka nazwa osi w pasku stanu — użytkownik ma widzieć, KTÓRY cennik edytuje. */
-    var TYPE_SHORT = { rury: 'Rury', studnie: 'Studnie', preco: 'PRECO' };
+    var TYPE_SHORT = {
+        rury: 'Rury',
+        studnie: 'Studnie',
+        preco: 'PRECO',
+        lubricant: 'Srodek_poslizgowy'
+    };
 
     /**
      * Cel importu/eksportu = wersja ZAZNACZONA na osi; bez zaznaczenia bieżący
@@ -2960,22 +3229,24 @@
         var editing = isEditing(type);
         var grid = document.getElementById(EDITOR_GRID[type] || '');
         if (grid) {
+            var canEditGrid = editing;
             var sections = grid.querySelectorAll('.preco-accordion-body');
             Array.prototype.forEach.call(sections, function (el) {
-                el.inert = !editing;
+                el.inert = !canEditGrid;
             });
             grid.querySelectorAll('.pricelist-flag-input').forEach(function (input) {
-                input.disabled = !editing;
+                input.disabled = !canEditGrid;
             });
-            grid.inert = !editing && sections.length === 0;
+            grid.inert = !canEditGrid && sections.length === 0;
             // Obrys siatki = ten sam sygnał co pasek „TRYB EDYCJI".
-            grid.setAttribute('data-pv-editing', editing ? '1' : '0');
+            grid.setAttribute('data-pv-editing', canEditGrid ? '1' : '0');
         }
         var saveBtn = document.getElementById(EDITOR_SAVE[type] || '');
         if (saveBtn) {
             saveBtn.classList.remove('hidden');
             saveBtn.disabled = !editing;
         }
+        if (type === 'lubricant') renderLubricantEditor();
         var actions = document.getElementById('pv-grid-actions');
         if (actions) actions.setAttribute('data-axis', type);
         // Etykieta zależy od celu zapisu (szkic / opublikowana wersja) — helper osi.

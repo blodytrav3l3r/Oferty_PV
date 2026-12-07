@@ -180,6 +180,61 @@ describe('Rury XLSX transport allocation', () => {
         expect(fractionalTotal?.[10]).toBe(5.01);
     });
 
+    test('eksportuje środek jako osobną pozycję i zachowuje jego snapshot w metadanych', () => {
+        const sandbox = loadRuryXlsx();
+        const offer = {
+            id: 'offer-lubricant',
+            number: 'OF/LUBE',
+            date: '2026-12-07',
+            transportSeparate: false,
+            items: [
+                {
+                    uid: 'pipe-1',
+                    productId: 'ABC-1',
+                    name: 'Rura DN1000',
+                    quantity: 1,
+                    unitPrice: 100,
+                    discount: 0
+                }
+            ],
+            lubricant: {
+                enabled: true,
+                rawKg: 0.3,
+                quantityKg: 5,
+                packageKg: 5,
+                packageCount: 1,
+                priceNetto: 225,
+                manualOverride: false,
+                adminApproved: false,
+                connections: [{ dn: '1000', connections: 1 }],
+                rates: [],
+                version: { id: 'lubricant-1', version: 'L1', sha256: 'a'.repeat(64) }
+            }
+        };
+        const rows = sandbox.buildOfferXlsxRows(offer, { version: 1, items: [] }, 0, 0);
+        const lubricantRow = rows.rows.find((row: unknown[]) => row[1] === 'LUBRICANT');
+        const totalRow = rows.rows.find((row: unknown[]) => row[8] === 'RAZEM Netto:');
+        const meta = sandbox.buildOfferXlsxMetaRows(offer, rows.itemRowMap);
+
+        expect(lubricantRow).toEqual([
+            '',
+            'LUBRICANT',
+            'Środek poślizgowy (5 kg, 1 wiader)',
+            '',
+            45,
+            5,
+            '',
+            '',
+            45,
+            '',
+            225,
+            276.75,
+            ''
+        ]);
+        expect(totalRow?.[10]).toBe(325);
+        expect(meta).toContainEqual(['lubricant', JSON.stringify(offer.lubricant)]);
+    });
+
     test('ułamek ma jawny wiersz korekty, a stary XLSX nie scala wierszy', () => {
         const sandbox = loadRuryXlsx();
         const source = {

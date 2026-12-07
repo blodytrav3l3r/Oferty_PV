@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { sha256Canonical } from './canonical';
 import { validateRows } from './validation';
 
-export const ACTIVE_PACKAGE_TYPES = ['rury', 'studnie', 'preco'] as const;
+export const ACTIVE_PACKAGE_TYPES = ['rury', 'studnie', 'preco', 'lubricant'] as const;
 export type ActivePackageType = (typeof ACTIVE_PACKAGE_TYPES)[number];
 
 export const ACTIVE_PACKAGE_TABLES = [
@@ -22,7 +22,8 @@ export const ACTIVE_PACKAGE_TABLES = [
     'pricelist_item_studnie',
     'pricelist_item_preco_konfig',
     'pricelist_item_preco_kinety',
-    'pricelist_item_preco_zakresy'
+    'pricelist_item_preco_zakresy',
+    'pricelist_item_lubricant'
 ] as const;
 export type ActivePackageTable = (typeof ACTIVE_PACKAGE_TABLES)[number];
 
@@ -33,6 +34,7 @@ export const MONEY_FIELDS = new Set([
     'cena1',
     'cena2',
     'cena3',
+    'pricePerKg',
     'doplataPEHD',
     'doplataZelbet',
     'doplataDrabNierdzewna',
@@ -54,7 +56,8 @@ export const REQUIRED_TABLES = {
         'pricelist_item_preco_konfig',
         'pricelist_item_preco_kinety',
         'pricelist_item_preco_zakresy'
-    ]
+    ],
+    lubricant: ['pricelist_item_lubricant']
 } as const;
 
 export const ITEM_FIELDS: Record<ActivePackageTable, readonly string[]> = {
@@ -74,6 +77,7 @@ export const ITEM_FIELDS: Record<ActivePackageTable, readonly string[]> = {
         'name',
         'category',
         'componentType',
+        'sealTypeId',
         'dn',
         'height',
         'weight',
@@ -117,6 +121,14 @@ export const ITEM_FIELDS: Record<ActivePackageTable, readonly string[]> = {
         'max',
         'grupy',
         'wellDn'
+    ],
+    pricelist_item_lubricant: [
+        'id',
+        'versionId',
+        'pricePerKg',
+        'packageKg',
+        'rates',
+        'qualifyingSealTypes'
     ]
 };
 
@@ -149,35 +161,39 @@ const tableRowsSchema = z
         pricelist_item_studnie: z.array(rowSchema),
         pricelist_item_preco_konfig: z.array(rowSchema),
         pricelist_item_preco_kinety: z.array(rowSchema),
-        pricelist_item_preco_zakresy: z.array(rowSchema)
+        pricelist_item_preco_zakresy: z.array(rowSchema),
+        pricelist_item_lubricant: z.array(rowSchema)
     })
     .strict();
 
 export const activePackageSchema = z
     .object({
         format: z.literal('sok-active-pricelists'),
-        formatVersion: z.literal(1),
+        formatVersion: z.literal(2),
         exportedAt: z.string().datetime({ offset: true }),
-        sourceSchema: z.literal('sok-bundled-active-pricelists-v1'),
+        sourceSchema: z.literal('sok-bundled-active-pricelists-v2'),
         versions: z
             .object({
                 rury: activePackageVersionSchema,
                 studnie: activePackageVersionSchema,
-                preco: activePackageVersionSchema
+                preco: activePackageVersionSchema,
+                lubricant: activePackageVersionSchema
             })
             .strict(),
         activeOverrides: z
             .object({
                 rury: z.string().min(1).optional(),
                 studnie: z.string().min(1).optional(),
-                preco: z.string().min(1).optional()
+                preco: z.string().min(1).optional(),
+                lubricant: z.string().min(1).optional()
             })
             .strict(),
         items: z
             .object({
                 rury: tableRowsSchema,
                 studnie: tableRowsSchema,
-                preco: tableRowsSchema
+                preco: tableRowsSchema,
+                lubricant: tableRowsSchema
             })
             .strict(),
         counts: z.record(z.string(), z.number().int().nonnegative()),
@@ -311,12 +327,32 @@ export function packageVersionSha(
         type === 'rury'
             ? validateRows(type, toComparable('pricelist_item_rury'))
             : type === 'studnie'
-              ? validateRows(type, toComparable('pricelist_item_studnie'))
-              : validateRows(type, {
-                    konfig: toComparable('pricelist_item_preco_konfig'),
-                    kinety: toComparable('pricelist_item_preco_kinety'),
-                    zakresy: toComparable('pricelist_item_preco_zakresy')
-                });
+              ? (() => {
+                    const studnieRows = toComparable('pricelist_item_studnie');
+                    const hasSealTypeMetadata = studnieRows.some(
+                        (row) => typeof row.sealTypeId === 'string' && row.sealTypeId.length > 0
+                    );
+                    const hashRows = hasSealTypeMetadata
+                        ? studnieRows
+                        : studnieRows.map(({ sealTypeId: _legacySealType, ...row }) => row);
+                    return validateRows(type, hashRows);
+                })()
+              : type === 'preco'
+                ? validateRows(type, {
+                      konfig: toComparable('pricelist_item_preco_konfig'),
+                      kinety: toComparable('pricelist_item_preco_kinety'),
+                      zakresy: toComparable('pricelist_item_preco_zakresy')
+                  })
+                : (() => {
+                      const [row] = toComparable('pricelist_item_lubricant');
+                      if (!row) throw new Error('Brak konfiguracji aktywnego cennika lubricant');
+                      return validateRows(type, {
+                          packageKg: row.packageKg,
+                          pricePerKg: Number(row.pricePerKg),
+                          rates: row.rates,
+                          qualifyingSealTypes: row.qualifyingSealTypes
+                      });
+                  })();
     return sha256Canonical(rows);
 }
 
@@ -389,9 +425,9 @@ export function buildActivePackage(input: ActivePackageInput): ActivePackage {
     }
     const artifact: ActivePackage = {
         format: 'sok-active-pricelists',
-        formatVersion: 1,
+        formatVersion: 2,
         exportedAt: input.exportedAt,
-        sourceSchema: 'sok-bundled-active-pricelists-v1',
+        sourceSchema: 'sok-bundled-active-pricelists-v2',
         versions: input.versions,
         activeOverrides: input.activeOverrides,
         items: input.items,

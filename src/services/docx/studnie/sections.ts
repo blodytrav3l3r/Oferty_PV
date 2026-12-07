@@ -421,7 +421,8 @@ export interface DnSummary {
 
 export function buildSummarySection(
     summaries: DnSummary[],
-    grandTotal: number
+    grandTotal: number,
+    lubricant?: { quantityKg: number; priceNetto: number }
 ): (Paragraph | Table)[] {
     const result: (Paragraph | Table)[] = [];
 
@@ -460,6 +461,27 @@ export function buildSummarySection(
     );
 
     const totalCount = summaries.reduce((s, x) => s + x.count, 0);
+    if (lubricant && lubricant.priceNetto > 0) {
+        rows.push(
+            new TableRow({
+                children: [
+                    textCell(`Środek poślizgowy (${fmtCurrency(lubricant.quantityKg)} kg)`, {
+                        size: SZ_SUMMARY,
+                        alignment: AlignmentType.CENTER
+                    }),
+                    textCell(`${fmtCurrency(lubricant.quantityKg / 5)} wiader`, {
+                        size: SZ_SUMMARY,
+                        alignment: AlignmentType.CENTER
+                    }),
+                    textCell(`${fmtCurrency(lubricant.priceNetto)} PLN`, {
+                        bold: true,
+                        size: SZ_SUMMARY,
+                        alignment: AlignmentType.CENTER
+                    })
+                ]
+            })
+        );
+    }
     rows.push(
         new TableRow({
             children: [

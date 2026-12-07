@@ -14,6 +14,7 @@ import userPreferencesRoutes from './routes/userPreferences';
 import productRoutes from './routes/productsV2';
 import productStudnieRoutes from './routes/productsStudnieV2';
 import precoPricingRoutes from './routes/precoPricingV2';
+import lubricantPricingRoutes from './routes/lubricantPricingV2';
 import offerRoutes from './routes/offers/index';
 import orderRoutes from './routes/orders/index';
 import ruryOrdersRoutes from './routes/orders/ruryOrders';
@@ -139,6 +140,13 @@ export function mountRoutes(app: express.Express, apiLimiter: express.RequestHan
     // Dashboard AI (Knowledge Base, Learning Engine, Recommender) - admin only
     app.use('/api/telemetry', smallJson, telemetryAiDashboardRoutes);
     app.use('/api/preco-pricing', apiLimiter, requireAuthBeforeBody, largeJson, precoPricingRoutes);
+    app.use(
+        '/api/lubricant-pricing',
+        apiLimiter,
+        requireAuthBeforeBody,
+        largeJson,
+        lubricantPricingRoutes
+    );
     app.use('/api/feature-flags', apiLimiter, smallJson, featureFlagsRoutes);
     app.use('/api/telemetry', smallJson, aiMlRoutes); // ML prediction API
     app.use('/api/telemetry', smallJson, aiTransferRoutes); // P7: AI/ML Transfer Center (.sokml)

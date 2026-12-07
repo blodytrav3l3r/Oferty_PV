@@ -53,6 +53,7 @@ jest.mock('../../src/prismaClient', () => ({
             deleteMany: jest.fn(),
             findMany: jest.fn()
         },
+        pricelistItemRury: { findMany: jest.fn() },
         order_positions: {
             findMany: jest.fn(),
             create: jest.fn(),
@@ -499,6 +500,95 @@ describe('Rury Orders CRUD', () => {
     });
 
     describe('PATCH /:id', () => {
+        it('odrzuca snapshot środka niezgodny z rurami zamówienia', async () => {
+            const productId = 'RTB-0-10-25-K00';
+            (prisma.offers_rel.findUnique as jest.Mock).mockResolvedValue({
+                id: 'off-1',
+                userId: 'user-id',
+                data: JSON.stringify({ lubricant: { enabled: true } })
+            });
+            (prisma.orders_rury_rel.findUnique as jest.Mock).mockResolvedValue({
+                id: 'or-1',
+                userId: 'user-id',
+                offerId: 'off-1',
+                pricelistVersionId: 'rury-v1',
+                status: 'new',
+                data: JSON.stringify({
+                    items: [{ productId, quantity: 2, orderedQuantity: 2 }]
+                })
+            });
+            (prisma.pricelistItemRury.findMany as jest.Mock).mockResolvedValue([
+                { id: `rury-v1:${productId}`, category: 'Rury Betonowe' }
+            ]);
+
+            const res = await request(app)
+                .patch('/api/orders-rury/or-1')
+                .set('x-user-id', 'user-id')
+                .send({
+                    lubricant: {
+                        enabled: true,
+                        rawKg: 0,
+                        packageKg: 5,
+                        quantityKg: 0,
+                        packageCount: 0,
+                        priceNetto: 0,
+                        manualOverride: false,
+                        adminApproved: false,
+                        connections: [],
+                        rates: [],
+                        version: {
+                            id: 'lubricant-v1',
+                            version: 'Lv1',
+                            sha256: 'a'.repeat(64)
+                        }
+                    }
+                });
+
+            expect(res.statusCode).toBe(400);
+            expect(res.body.code).toBe('LUBRICANT_CONNECTIONS_MISMATCH');
+            expect(prisma.orders_rury_rel.update).not.toHaveBeenCalled();
+            expect(prisma.orders_rury_rel.updateMany).not.toHaveBeenCalled();
+        });
+
+        it('odrzuca wyłączenie środka aktywnego w powiązanej ofercie', async () => {
+            (prisma.orders_rury_rel.findUnique as jest.Mock).mockResolvedValue({
+                id: 'or-1',
+                userId: 'user-id',
+                offerId: 'off-1',
+                status: 'new',
+                data: JSON.stringify({ items: [] })
+            });
+            (prisma.offers_rel.findUnique as jest.Mock).mockResolvedValue({
+                id: 'off-1',
+                userId: 'user-id',
+                data: JSON.stringify({ lubricant: { enabled: true } })
+            });
+
+            const res = await request(app)
+                .patch('/api/orders-rury/or-1')
+                .set('x-user-id', 'user-id')
+                .send({
+                    lubricant: {
+                        enabled: false,
+                        rawKg: 0,
+                        quantityKg: 0,
+                        packageKg: 5,
+                        packageCount: 0,
+                        priceNetto: 0,
+                        manualOverride: false,
+                        adminApproved: false,
+                        connections: [],
+                        rates: [],
+                        version: null
+                    }
+                });
+
+            expect(res.statusCode).toBe(400);
+            expect(res.body.code).toBe('LUBRICANT_OFFER_STATE_MISMATCH');
+            expect(prisma.orders_rury_rel.update).not.toHaveBeenCalled();
+            expect(prisma.orders_rury_rel.updateMany).not.toHaveBeenCalled();
+        });
+
         it('aktualizuje status zamówienia', async () => {
             (prisma.orders_rury_rel.findUnique as jest.Mock).mockResolvedValue({
                 id: 'or-1',

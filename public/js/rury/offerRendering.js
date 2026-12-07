@@ -16,6 +16,11 @@ function renderOfferItems() {
         tbody.innerHTML = `<tr><td colspan="14" class="empty-state">
       Wróć do kroku 2 aby dodać produkty</td></tr>`;
         updateOfferSummary();
+        import('./offerLubricant.js')
+            .then((module) => module.scheduleRefresh(_items))
+            .catch((error) =>
+                logger.warn('offerRendering', 'Nie udało się odświeżyć środka', error)
+            );
         return;
     }
 
@@ -268,6 +273,9 @@ function renderOfferItems() {
     tbody.innerHTML = html;
     if (window.lucide) lucide.createIcons();
     updateOfferSummary();
+    import('./offerLubricant.js')
+        .then((module) => module.scheduleRefresh(_items))
+        .catch((error) => logger.warn('offerRendering', 'Nie udało się odświeżyć środka', error));
 }
 window.renderOfferItems = renderOfferItems;
 

@@ -38,11 +38,73 @@ import {
     OrderPositionSubitemError,
     stripRelationalStudnieFields
 } from '../../services/orderPositionSubitems';
+import {
+    lubricantEnabledInOfferData,
+    isEnabledLubricantSnapshot,
+    validateLubricantOfferSnapshot,
+    type LubricantSnapshotValidation
+} from '../../services/lubricant/offerSnapshot';
+import {
+    deriveStudnieLubricantConnections,
+    LubricantConnectionSourceError
+} from '../../services/lubricant/connections';
 
 const router = express.Router();
 
 // Rate limiter dla operacji na zamówieniach (60 zapytań na minutę)
 const writeOrdersLimiter = WRITE_LIMITER;
+
+async function validateStudnieOrderLubricant(
+    value: unknown,
+    role: string | null,
+    previousValue: unknown,
+    wells: unknown,
+    pricelistVersionId: string | null | undefined,
+    expectedEnabled?: boolean | null
+): Promise<LubricantSnapshotValidation> {
+    if (!isEnabledLubricantSnapshot(value)) {
+        return validateLubricantOfferSnapshot(
+            value,
+            role,
+            previousValue,
+            undefined,
+            expectedEnabled
+        );
+    }
+    if (!pricelistVersionId) {
+        return {
+            ok: false,
+            status: 409,
+            code: 'LUBRICANT_PRODUCT_VERSION_UNAVAILABLE',
+            error: 'Nie można zweryfikować uszczelek bez przypiętej wersji cennika studni',
+            versionId: null,
+            snapshot: null
+        };
+    }
+    try {
+        const expectedConnections = await deriveStudnieLubricantConnections(
+            wells,
+            pricelistVersionId
+        );
+        return validateLubricantOfferSnapshot(
+            value,
+            role,
+            previousValue,
+            expectedConnections,
+            expectedEnabled
+        );
+    } catch (error) {
+        if (!(error instanceof LubricantConnectionSourceError)) throw error;
+        return {
+            ok: false,
+            status: 400,
+            code: error.code,
+            error: error.message,
+            versionId: null,
+            snapshot: null
+        };
+    }
+}
 
 /* ===== SLIM-AUDIT dla order/create =====
  * Pełne wells (megabajty przy tysiącach studni) żyją w orders_studnie_rel;
@@ -249,7 +311,6 @@ router.put(
                     const clientVersion =
                         typeof clientVersionRaw === 'number' ? clientVersionRaw : null;
                     const newData = { ...rest };
-                    const dataStr = JSON.stringify(newData);
 
                     const createdAt = normalizeDate(createdAtRaw);
 
@@ -259,9 +320,16 @@ router.put(
                             data: true,
                             userId: true,
                             version: true,
-                            offerStudnieId: true
+                            offerStudnieId: true,
+                            pricelistVersionId: true
                         }
                     });
+                    const oldData = old
+                        ? parseJsonField<Record<string, unknown>>(old.data, {})
+                        : {};
+                    if (newData.lubricant === undefined && oldData.lubricant !== undefined) {
+                        newData.lubricant = oldData.lubricant;
+                    }
 
                     // P0.1: zapis wymaga prawa względem właściciela.
                     // Create (brak old): tylko dla siebie / subUsera / admin.
@@ -287,7 +355,6 @@ router.put(
                             ? (req.body.baseUpdatedAt as string | undefined)
                             : undefined;
                     if (old && singleBase != null) {
-                        const oldData = parseJsonField<Record<string, unknown>>(old.data, {});
                         const serverUpdatedAt = oldData['updatedAt'];
                         if (
                             typeof serverUpdatedAt === 'string' &&
@@ -322,6 +389,28 @@ router.put(
                             'studnie'
                         );
                     }
+                    const linkedOffer = resolvedOfferId
+                        ? await tx.offers_studnie_rel.findUnique({
+                              where: { id: resolvedOfferId },
+                              select: { data: true }
+                          })
+                        : null;
+                    const lubricantValidation = await validateStudnieOrderLubricant(
+                        newData.lubricant,
+                        authReq.user?.role ?? null,
+                        oldData.lubricant,
+                        newData.wells ?? oldData.wells,
+                        stampForOrder(stamps, resolvedOfferId),
+                        lubricantEnabledInOfferData(linkedOffer?.data) ?? false
+                    );
+                    if (!lubricantValidation.ok) {
+                        throw {
+                            status: lubricantValidation.status ?? 400,
+                            code: lubricantValidation.code,
+                            message: lubricantValidation.error
+                        };
+                    }
+                    const dataStr = JSON.stringify(newData);
 
                     // P0-D2: predykat wersji w zapisie (kolumna wygrywa z blobem).
                     // Twarda blokada: brak wiersza = stara sesja = przepusc (chroni 409).
@@ -451,6 +540,16 @@ router.put(
                 });
             }
             const accessError = e as { status?: number; message?: string; code?: string };
+            if (
+                [400, 403, 409].includes(accessError.status ?? 0) &&
+                (accessError.code?.includes('LUBRICANT') ||
+                    accessError.code === 'ADMIN_APPROVAL_REQUIRED')
+            ) {
+                return res.status(accessError.status ?? 400).json({
+                    error: accessError.message || 'Nieprawidłowy snapshot środka poślizgowego',
+                    code: accessError.code
+                });
+            }
             if (accessError.status === 403 || accessError.status === 404) {
                 return res.status(accessError.status).json({
                     error: accessError.message || 'Brak uprawnień',
@@ -532,7 +631,8 @@ router.patch(
                     offerStudnieId: true,
                     status: true,
                     data: true,
-                    version: true
+                    version: true,
+                    pricelistVersionId: true
                 }
             });
             // P0.1: PATCH wymaga prawa względem właściciela (404 aby nie zdradzać istnienia).
@@ -602,6 +702,31 @@ router.patch(
                         .json({ error: 'Brak uprawnień do zapisu dla tego użytkownika' });
                 }
                 newUserId = req.body.userId;
+            }
+            let productVersionId = o.pricelistVersionId;
+            const linkedOffer = o.offerStudnieId
+                ? await prisma.offers_studnie_rel.findUnique({
+                      where: { id: o.offerStudnieId },
+                      select: { data: true }
+                  })
+                : null;
+            if (isEnabledLubricantSnapshot(updatedData.lubricant)) {
+                const stamps = await loadOrderStamps('studnie', [o.offerStudnieId || '']);
+                productVersionId = stampForOrder(stamps, o.offerStudnieId || '');
+            }
+            const lubricantValidation = await validateStudnieOrderLubricant(
+                updatedData.lubricant,
+                authReq.user?.role ?? null,
+                oldData.lubricant,
+                updatedData.wells,
+                productVersionId,
+                lubricantEnabledInOfferData(linkedOffer?.data) ?? false
+            );
+            if (!lubricantValidation.ok) {
+                return res.status(lubricantValidation.status ?? 400).json({
+                    error: lubricantValidation.error,
+                    code: lubricantValidation.code
+                });
             }
             await prisma.$transaction(async (tx) => {
                 const dataStr = JSON.stringify(updatedData);

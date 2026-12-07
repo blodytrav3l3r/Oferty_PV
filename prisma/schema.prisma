@@ -331,6 +331,8 @@ model offers_rel {
   items              offer_items_rel[]
   // F1 wersjonowanie cenników: null = legacy v1 (sprzed wersji).
   pricelistVersionId String?
+  lubricantVersionId String?
+  lubricantVersion   PricelistVersion? @relation("OfferLubricantVersion", fields: [lubricantVersionId], references: [id], onDelete: Restrict)
 
   @@unique([offer_number], map: "uq_offers_number")
   @@index([userId], map: "idx_offers_user")
@@ -342,6 +344,7 @@ model offers_rel {
   @@index([userId, createdAt, id], map: "idx_offers_user_created_id")
   @@index([userId, updatedAt, id], map: "idx_offers_user_updated_id")
   @@index([pricelistVersionId], map: "idx_offers_pricelistversion")
+  @@index([lubricantVersionId], map: "idx_offers_lubricantversion")
 }
 
 // Główne dokumenty ofert (typ studnie)
@@ -366,6 +369,8 @@ model offers_studnie_rel {
   version            Int      @default(1)
   // F1 wersjonowanie cenników: null = legacy v1.
   pricelistVersionId String?
+  lubricantVersionId String?
+  lubricantVersion   PricelistVersion? @relation("OfferStudnieLubricantVersion", fields: [lubricantVersionId], references: [id], onDelete: Restrict)
 
   @@unique([offer_number], map: "uq_offersstud_number")
   @@index([userId], map: "idx_offersstud_user")
@@ -379,6 +384,7 @@ model offers_studnie_rel {
   @@index([userId, createdAt, id], map: "idx_offersstud_user_created_id")
   @@index([userId, updatedAt, id], map: "idx_offersstud_user_updated_id")
   @@index([pricelistVersionId], map: "idx_offersstud_pricelistversion")
+  @@index([lubricantVersionId], map: "idx_offersstud_lubricantversion")
 }
 
 // Opieka nad oferta (P0.2): historia kontaktow follow-up, append-only.
@@ -1023,6 +1029,9 @@ model PricelistVersion {
   itemsPrecoKonfig  PricelistItemPrecoKonfig[]
   itemsPrecoKinety  PricelistItemPrecoKinety[]
   itemsPrecoZakresy PricelistItemPrecoZakresy[]
+  itemsLubricant    PricelistItemLubricant[]
+  offerSnapshots    offers_rel[]               @relation("OfferLubricantVersion")
+  offerStudnieSnapshots offers_studnie_rel[]    @relation("OfferStudnieLubricantVersion")
 
   @@unique([type, seq])
   @@unique([type, version])
@@ -1050,6 +1059,7 @@ model PricelistItemStudnie {
   name                  String
   category              String
   componentType         String
+  sealTypeId            String?
   dn                    String?
   height                Int?
   weight                Float?
@@ -1125,6 +1135,19 @@ model PricelistItemPrecoZakresy {
   version PricelistVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
 
   @@index([versionId])
+}
+
+model PricelistItemLubricant {
+  id                  String  @id
+  versionId           String  @unique
+  pricePerKg          Decimal @db.Decimal(18, 2)
+  packageKg           Int
+  rates               Json    @db.JsonB
+  qualifyingSealTypes Json    @db.JsonB
+
+  version PricelistVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@map("pricelist_item_lubricant")
 }
 
 // P1 opieka: stan bieżący pilnowania — osobno od historii kontaktów

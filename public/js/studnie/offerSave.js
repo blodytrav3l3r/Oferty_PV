@@ -225,6 +225,8 @@ async function saveOfferStudnie() {
             fields.transportRate,
             currentTransportMode
         );
+        const lubricantUi = await import('./offerLubricant.js');
+        const lubricantSnapshot = await lubricantUi.reconcileStudnieLubricantSnapshot(offerWells);
 
         const base = buildBaseOfferDoc({
             id: simpleId,
@@ -247,12 +249,19 @@ async function saveOfferStudnie() {
             transportSeparate: !!currentTransportSeparate,
             wellDiscounts:
                 typeof wellDiscounts !== 'undefined' ? structuredClone(wellDiscounts || {}) : {},
+            lubricant: lubricantSnapshot,
             totalWeight: pricing.totalWeight,
             totalNetto: _moneyRoundOfferSave(
-                pricing.totalNetto + pricing.totalTransportCostForOffer
+                pricing.totalNetto +
+                    pricing.totalTransportCostForOffer +
+                    lubricantSnapshot.priceNetto
             ),
             totalBrutto: _moneyRoundOfferSave(
-                _moneyRoundOfferSave(pricing.totalNetto + pricing.totalTransportCostForOffer) * 1.23
+                _moneyRoundOfferSave(
+                    pricing.totalNetto +
+                        pricing.totalTransportCostForOffer +
+                        lubricantSnapshot.priceNetto
+                ) * 1.23
             ),
             wizard: {
                 globalParams: getWizardGlobalParams(),

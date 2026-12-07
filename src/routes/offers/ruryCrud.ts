@@ -38,6 +38,8 @@ import {
     decimalMoneyRowsToNumbers
 } from '../../services/pricelist/moneySerialization';
 import { roundMoney } from '../../utils/money';
+import { validateLubricantOfferSnapshot } from '../../services/lubricant/offerSnapshot';
+import { deriveRuryLubricantConnections } from '../../services/lubricant/connections';
 import {
     allocateNextOfferNumber,
     getCurrentOfferNumberYear,
@@ -47,6 +49,16 @@ import {
 
 const router = express.Router();
 
+function offerLubricantSnapshot(data: string | null | undefined): unknown {
+    if (!data) return undefined;
+    try {
+        const parsed = JSON.parse(data) as Record<string, unknown>;
+        return parsed.lubricant;
+    } catch {
+        return undefined;
+    }
+}
+
 export function withRuryPricelistWriteLock(
     handler: (
         req: Parameters<RequestHandler>[0],
@@ -55,9 +67,12 @@ export function withRuryPricelistWriteLock(
 ): RequestHandler {
     return (req, res, next) => {
         void lockFor('rury')
-            .runWithLock(() => handler(req, res))
+            .runWithLock(async () => {
+                const nested = await lockFor('lubricant').runWithLock(() => handler(req, res));
+                return nested.acquired;
+            })
             .then((locked) => {
-                if (!locked.acquired && !res.headersSent) {
+                if ((!locked.acquired || locked.value !== true) && !res.headersSent) {
                     res.status(503).json({
                         error: 'Zapis oferty chwilowo zablokowany',
                         code: 'LOCK_BUSY'
@@ -264,6 +279,8 @@ router.post(
                 clientVersion: number | null;
                 // F3 freeze: tylko create dostaje wersję; update zachowuje starą.
                 pricelistVersionId: string | null;
+                lubricantVersionId: string | null;
+                hasLubricantSnapshot: boolean;
                 // Awans pieczątki po „Przelicz do aktywnego" (tylko update
                 // ze zgodnym stampem — zweryfikowany wyżej przez resolveActive).
                 advanceStamp: boolean;
@@ -388,6 +405,67 @@ router.post(
                     continue;
                 }
 
+                const hasLubricantSnapshot = Object.prototype.hasOwnProperty.call(o, 'lubricant');
+                const lubricantEnabled =
+                    !!o.lubricant &&
+                    typeof o.lubricant === 'object' &&
+                    o.lubricant.enabled === true;
+                let expectedLubricantConnections;
+                if (lubricantEnabled) {
+                    const requestedVersionId =
+                        typeof o.pricelistVersionId === 'string' ? o.pricelistVersionId : null;
+                    const productVersionId = old
+                        ? requestedVersionId && requestedVersionId === activeRuryId
+                            ? requestedVersionId
+                            : (old.pricelistVersionId ?? frozenRuryVersionId)
+                        : frozenRuryVersionId;
+                    if (!productVersionId) {
+                        const issue = {
+                            error: 'Brak przypiętej wersji cennika Rur do weryfikacji środka',
+                            code: 'LUBRICANT_CATALOG_UNAVAILABLE'
+                        };
+                        return res.status(409).json(issue);
+                    }
+                    try {
+                        expectedLubricantConnections = await deriveRuryLubricantConnections(
+                            Array.isArray(o.items) ? o.items : oldItemsByOffer.get(docId) || [],
+                            productVersionId
+                        );
+                    } catch (error) {
+                        return res.status(400).json({
+                            error:
+                                error instanceof Error
+                                    ? error.message
+                                    : 'Nieprawidłowe pozycje Rur',
+                            code:
+                                error && typeof error === 'object' && 'code' in error
+                                    ? String(error.code)
+                                    : 'INVALID_LUBRICANT_CONNECTION_SOURCE'
+                        });
+                    }
+                }
+                const lubricantValidation = await validateLubricantOfferSnapshot(
+                    o.lubricant,
+                    authReq.user?.role ?? null,
+                    offerLubricantSnapshot(old?.data),
+                    expectedLubricantConnections
+                );
+                if (!lubricantValidation.ok) {
+                    const issue = {
+                        error: lubricantValidation.error,
+                        code: lubricantValidation.code
+                    };
+                    if (idemKey)
+                        await completeIdempotencyKey(
+                            idemUser,
+                            idemEndpoint,
+                            idemKey,
+                            lubricantValidation.status ?? 400,
+                            issue
+                        );
+                    return res.status(lubricantValidation.status ?? 400).json(issue);
+                }
+
                 if (!old && !frozenRuryVersionId) {
                     // Etap 1: nowa oferta bez aktywnego cennika nie ma z czego
                     // wycenić — zamiast cichej pieczątki `null` blokujemy zapis.
@@ -428,7 +506,8 @@ router.post(
                             quantity: i.quantity,
                             discount: i.discount,
                             price: decimalMoneyValueToNumber(i.price)
-                        }))
+                        })),
+                        lubricant: offerLubricantSnapshot(old.data)
                     };
                     newHistory.unshift(snapshot);
                     if (newHistory.length > 5) newHistory = newHistory.slice(0, 5);
@@ -501,8 +580,13 @@ router.post(
                     auditNew: {
                         state,
                         transportCost: o.transportCost,
-                        items: o.items
-                    }
+                        items: o.items,
+                        lubricant: o.lubricant
+                    },
+                    lubricantVersionId: hasLubricantSnapshot
+                        ? lubricantValidation.versionId
+                        : (old?.lubricantVersionId ?? null),
+                    hasLubricantSnapshot
                 });
             }
 
@@ -547,7 +631,8 @@ router.post(
                                 ? withOfferNumber(w.dataStr, generatedNumber)
                                 : w.dataStr,
                             // F3 freeze (tylko create — updateData bez zmian).
-                            pricelistVersionId: w.pricelistVersionId
+                            pricelistVersionId: w.pricelistVersionId,
+                            lubricantVersionId: w.lubricantVersionId
                         },
                         updateData: {
                             userId: w.effectiveUserId,
@@ -561,6 +646,9 @@ router.post(
                             transportCost: w.transportCost,
                             history: w.historyStr,
                             data: w.dataStr,
+                            ...(w.hasLubricantSnapshot
+                                ? { lubricantVersionId: w.lubricantVersionId }
+                                : {}),
                             // Awans pieczątki po „Przelicz do aktywnego"
                             // (tylko update ze stampem == ACTIVE).
                             ...(w.advanceStamp && w.pricelistVersionId
@@ -684,6 +772,9 @@ router.put(
                     createdAt: string | null;
                     state: string | null;
                     transportCost: number | null;
+                    data: string | null;
+                    lubricantVersionId: string | null;
+                    pricelistVersionId: string | null;
                 }
             >();
             const putOldItems = new Map<
@@ -707,7 +798,10 @@ router.put(
                             updatedAt: true,
                             createdAt: true,
                             state: true,
-                            transportCost: true
+                            transportCost: true,
+                            data: true,
+                            lubricantVersionId: true,
+                            pricelistVersionId: true
                         }
                     })) || [];
                 for (const d of existingDocs) {
@@ -790,6 +884,9 @@ router.put(
                 // Awans pieczątki po „Przelicz do aktywnego" (update + stamp
                 // == ACTIVE; null = pieczątka stoi).
                 stamp: string | null;
+                lubricantVersionId: string | null;
+                hasLubricantSnapshot: boolean;
+                lubricant: unknown;
                 historyStr: string;
                 updatedAt: string;
                 auditOld: Record<string, unknown> | null;
@@ -827,6 +924,52 @@ router.put(
                 let historyArr: unknown[] = [];
                 let auditOld: Record<string, unknown> | null = null;
                 const oldDoc = putOldDocs.get(docId);
+                const hasLubricantSnapshot = Object.prototype.hasOwnProperty.call(o, 'lubricant');
+                const lubricantEnabled =
+                    !!o.lubricant &&
+                    typeof o.lubricant === 'object' &&
+                    o.lubricant.enabled === true;
+                let expectedLubricantConnections;
+                if (lubricantEnabled) {
+                    const productVersionId = requestedPutStamp
+                        ? requestedPutStamp
+                        : (oldDoc?.pricelistVersionId ?? null);
+                    if (!productVersionId) {
+                        return res.status(409).json({
+                            error: 'Brak przypiętej wersji cennika Rur do weryfikacji środka',
+                            code: 'LUBRICANT_CATALOG_UNAVAILABLE'
+                        });
+                    }
+                    try {
+                        expectedLubricantConnections = await deriveRuryLubricantConnections(
+                            Array.isArray(o.items) ? o.items : putOldItems.get(docId) || [],
+                            productVersionId
+                        );
+                    } catch (error) {
+                        return res.status(400).json({
+                            error:
+                                error instanceof Error
+                                    ? error.message
+                                    : 'Nieprawidłowe pozycje Rur',
+                            code:
+                                error && typeof error === 'object' && 'code' in error
+                                    ? String(error.code)
+                                    : 'INVALID_LUBRICANT_CONNECTION_SOURCE'
+                        });
+                    }
+                }
+                const lubricantValidation = await validateLubricantOfferSnapshot(
+                    o.lubricant,
+                    authReq.user?.role ?? null,
+                    offerLubricantSnapshot(oldDoc?.data),
+                    expectedLubricantConnections
+                );
+                if (!lubricantValidation.ok) {
+                    return res.status(lubricantValidation.status ?? 400).json({
+                        error: lubricantValidation.error,
+                        code: lubricantValidation.code
+                    });
+                }
                 if (oldDoc) {
                     try {
                         historyArr = JSON.parse(oldDoc.history || '[]');
@@ -847,7 +990,8 @@ router.put(
                             quantity: i.quantity,
                             discount: i.discount,
                             price: decimalMoneyValueToNumber(i.price)
-                        }))
+                        })),
+                        lubricant: offerLubricantSnapshot(oldDoc.data)
                     };
                     historyArr.unshift(auditOld);
                     if (historyArr.length > 5) historyArr = historyArr.slice(0, 5);
@@ -895,6 +1039,11 @@ router.put(
                     serverVersion,
                     clientVersion,
                     stamp: requestedPutStamp || null,
+                    lubricantVersionId: hasLubricantSnapshot
+                        ? lubricantValidation.versionId
+                        : (oldDoc?.lubricantVersionId ?? null),
+                    hasLubricantSnapshot,
+                    lubricant: o.lubricant,
                     historyStr: JSON.stringify(historyArr),
                     updatedAt: modifiedAt,
                     auditOld
@@ -928,7 +1077,8 @@ router.put(
                             updatedAt: w.updatedAt,
                             transportCost: w.transportCost,
                             history: w.historyStr,
-                            data: w.dataStr
+                            data: w.dataStr,
+                            lubricantVersionId: w.lubricantVersionId
                         },
                         updateData: {
                             userId: putUserId,
@@ -942,6 +1092,9 @@ router.put(
                             transportCost: w.transportCost,
                             history: w.historyStr,
                             data: w.dataStr,
+                            ...(w.hasLubricantSnapshot
+                                ? { lubricantVersionId: w.lubricantVersionId }
+                                : {}),
                             // Awans pieczątki po „Przelicz do aktywnego"
                             // (tylko update ze stampem == ACTIVE).
                             ...(w.stamp ? { pricelistVersionId: w.stamp } : {})
@@ -957,7 +1110,8 @@ router.put(
                         {
                             state: w.state,
                             transportCost: w.transportCost,
-                            items: w.items
+                            items: w.items,
+                            lubricant: w.lubricant
                         },
                         w.auditOld,
                         tx
@@ -1106,6 +1260,7 @@ router.post('/:id/duplicate', requireAuth, writeOffersLimiter, async (req, res) 
                     data: source.data || '{}',
                     // F3 freeze: duplikat dziedziczy wersję źródła (snapshot w JSON).
                     pricelistVersionId: source.pricelistVersionId ?? null,
+                    lubricantVersionId: source.lubricantVersionId ?? null,
                     version: 1
                 }
             });

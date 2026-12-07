@@ -1,0 +1,28 @@
+{
+    "packageKg": 5,
+    "pricePerKg": 45,
+    "rates": [
+        { "dn": "200", "kgPerConnection": 0.06666666666666667 },
+        { "dn": "300", "kgPerConnection": 0.1 },
+        { "dn": "400", "kgPerConnection": 0.13157894736842105 },
+        { "dn": "500", "kgPerConnection": 0.17857142857142858 },
+        { "dn": "600", "kgPerConnection": 0.2 },
+        { "dn": "800", "kgPerConnection": 0.22727272727272727 },
+        { "dn": "1000", "kgPerConnection": 0.2631578947368421 },
+        { "dn": "1200", "kgPerConnection": 0.29411764705882354 },
+        { "dn": "1400", "kgPerConnection": 0.30303030303030304 },
+        { "dn": "1500", "kgPerConnection": 0.3125 },
+        { "dn": "1600", "kgPerConnection": 0.3229 },
+        { "dn": "1800", "kgPerConnection": 0.3333333333333333 },
+        { "dn": "2000", "kgPerConnection": 0.3333333333333333 },
+        { "dn": "600/900", "kgPerConnection": 0.14285714285714285 },
+        { "dn": "800/1200", "kgPerConnection": 0.3333333333333333 },
+        { "dn": "1000/1500", "kgPerConnection": 0.5 }
+    ],
+    "qualifyingSealTypes": {
+        "GSG": true,
+        "NBR": true,
+        "SDV": true,
+        "SDV_PO": true
+    }
+}

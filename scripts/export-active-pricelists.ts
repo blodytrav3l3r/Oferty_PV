@@ -3,7 +3,7 @@
  * export-active-pricelists.ts
  *
  * Read-only eksport obowiązujących cenników z bazy PostgreSQL do formatu
- * pakietu `sok-active-pricelists` (v1), używanego przez świeże instalacje.
+ * pakietu `sok-active-pricelists` (v2), używanego przez świeże instalacje.
  *
  * Nie zapisuje niczego w bazie. Plik wynikowy powstaje tylko z jawnym `--out`;
  * domyślnie skrypt wypisuje podsumowanie (i różnice względem obecnego pakietu).
@@ -111,7 +111,8 @@ function emptyRows(): ActivePackageRows {
         pricelist_item_studnie: [],
         pricelist_item_preco_konfig: [],
         pricelist_item_preco_kinety: [],
-        pricelist_item_preco_zakresy: []
+        pricelist_item_preco_zakresy: [],
+        pricelist_item_lubricant: []
     };
 }
 
@@ -171,7 +172,7 @@ async function loadRows(type: ActivePackageType, versionId: string): Promise<Act
             'pricelist_item_studnie',
             await prisma.pricelistItemStudnie.findMany({ where: { versionId } })
         );
-    } else {
+    } else if (type === 'preco') {
         add(
             'pricelist_item_preco_konfig',
             await prisma.pricelistItemPrecoKonfig.findMany({ where: { versionId } })
@@ -183,6 +184,11 @@ async function loadRows(type: ActivePackageType, versionId: string): Promise<Act
         add(
             'pricelist_item_preco_zakresy',
             await prisma.pricelistItemPrecoZakresy.findMany({ where: { versionId } })
+        );
+    } else {
+        add(
+            'pricelist_item_lubricant',
+            await prisma.pricelistItemLubricant.findMany({ where: { versionId } })
         );
     }
     return rows;
@@ -215,7 +221,8 @@ async function buildPackage(): Promise<ActivePackage> {
         activeOverrides: {
             rury: overrides.rury ?? undefined,
             studnie: overrides.studnie ?? undefined,
-            preco: overrides.preco ?? undefined
+            preco: overrides.preco ?? undefined,
+            lubricant: overrides.lubricant ?? undefined
         }
     });
     return artifact;
@@ -315,6 +322,14 @@ function writeSeeds(dir: string, artifact: ActivePackage): void {
     writeJson(path.join(dir, 'seed_rury.json'), rury);
     writeJson(path.join(dir, 'seed_studnie.json'), studnie);
     writeJson(path.join(dir, 'seed_preco.json'), [buildSeedPreco(artifact.items.preco)]);
+    const [lubricant] = artifact.items.lubricant.pricelist_item_lubricant;
+    if (!lubricant) throw new Error('Brak konfiguracji aktywnego cennika lubricant');
+    writeJson(path.join(dir, 'seed_lubricant.json'), {
+        packageKg: lubricant.packageKg,
+        pricePerKg: Number(lubricant.pricePerKg),
+        rates: lubricant.rates,
+        qualifyingSealTypes: lubricant.qualifyingSealTypes
+    });
 }
 
 function reportDrift(artifact: ActivePackage): number {

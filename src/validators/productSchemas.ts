@@ -24,6 +24,11 @@ export const productStudniePatchSchema = z
         name: z.string().optional(),
         category: z.string().optional(),
         componentType: z.string().optional(),
+        sealTypeId: z
+            .string()
+            .regex(/^[A-Za-z0-9_-]+$/)
+            .nullable()
+            .optional(),
         dn: z.union([z.string(), z.number()]).nullable().optional(),
         height: z.number().nullable().optional(),
         weight: z.number().nullable().optional(),

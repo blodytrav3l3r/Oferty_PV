@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { roundMoney, roundMoneyFieldsDeep } from '../utils/money';
 import { hasForbiddenTextChars } from '../utils/textSafety';
 import { ORGANIZATION_UNIT_VALUES } from '../constants/organizationUnits';
+import { lubricantOfferSnapshotSchema } from './lubricantOfferSchemas';
 
 // Limity wejścia (security: DoS przez wielkie tablice). Sufit udokumentowany
 // to ~3000 studni (src/mountRoutes.ts); cap 5000 = zapas + zgodny z UI
@@ -183,6 +184,7 @@ const offerBaseSchema = z
         organizationUnit: z.enum(ORGANIZATION_UNIT_VALUES).or(z.literal('')).nullable().optional(),
         transportCost: z.number().finite().min(0).transform(roundMoney).default(0),
         transportAllocation: transportAllocationSchema.optional(),
+        lubricant: lubricantOfferSnapshotSchema.optional(),
         items: z.array(offerItemSchema),
         data: offerDataSchema.optional()
     })

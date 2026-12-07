@@ -73,6 +73,8 @@ export function versionExportFilename(type: string, version: string): string {
               ? 'Studnie'
               : type === 'preco'
                 ? 'Preco'
-                : type;
+                : type === 'lubricant'
+                  ? 'Srodek_Poslizgowy'
+                  : type;
     return `Cennik_${safeExportPart(rawLabel)}_${safeExportPart(version)}_Export.xlsx`;
 }

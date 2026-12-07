@@ -212,6 +212,17 @@ export function buildRurySectionHTML(data: RuryOfferData): {
       </tr>`;
         grandTotalNet += transportTotal;
     }
+    const lubricant = data.lubricant;
+    if (lubricant?.enabled && Number(lubricant.priceNetto) > 0) {
+        const quantityKg = Number(lubricant.quantityKg) || 0;
+        const packageKg = Number(lubricant.packageKg) || 5;
+        const priceNetto = Number(lubricant.priceNetto) || 0;
+        transportSummaryRow += `<tr>
+        <td class="text-center">Środek poślizgowy — ${quantityKg} kg (${quantityKg / packageKg} wiader)</td>
+        <td class="text-center">${formatCurrency(priceNetto)} PLN</td>
+      </tr>`;
+        grandTotalNet += priceNetto;
+    }
     grandTotalNet = roundMoney(grandTotalNet);
 
     const podsumowanie = `<div class="summary-section">

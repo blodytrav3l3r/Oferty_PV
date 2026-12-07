@@ -24,6 +24,11 @@ export const productsStudnieRowSchema = z
         name: z.string(),
         category: z.string(),
         componentType: z.string(),
+        sealTypeId: z
+            .string()
+            .regex(/^[A-Za-z0-9_-]+$/)
+            .nullable()
+            .optional(),
         dn: z.string().nullable().optional(),
         height: z.number().int().nullable().optional(),
         weight: z.number().nullable().optional(),

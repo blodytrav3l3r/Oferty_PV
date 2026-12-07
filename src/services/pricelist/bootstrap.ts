@@ -14,7 +14,12 @@ import prisma from '../../prismaClient';
 import { chunkedCreateMany } from '../../utils/prismaBatch';
 import { sha256Canonical } from './canonical';
 import { versionLabel } from './lifecycle';
-import { getSeedPrecoItems, getSeedRuryItems, getSeedStudnieItems } from './seedData';
+import {
+    getSeedLubricantItems,
+    getSeedPrecoItems,
+    getSeedRuryItems,
+    getSeedStudnieItems
+} from './seedData';
 import { PRICELIST_TYPES } from './validation';
 import type { PricelistType } from './validation';
 import { logger } from '../../utils/logger';
@@ -29,7 +34,8 @@ type ItemTable =
     | 'pricelistItemStudnie'
     | 'pricelistItemPrecoKonfig'
     | 'pricelistItemPrecoKinety'
-    | 'pricelistItemPrecoZakresy';
+    | 'pricelistItemPrecoZakresy'
+    | 'pricelistItemLubricant';
 
 interface LoadGroup {
     table: ItemTable;
@@ -51,7 +57,10 @@ const LOADERS: Record<PricelistType, (versionId: string) => LoadGroup[]> = {
             { table: 'pricelistItemPrecoKinety', rows: kinety as ItemRow[] },
             { table: 'pricelistItemPrecoZakresy', rows: zakresy as ItemRow[] }
         ];
-    }
+    },
+    lubricant: (versionId) => [
+        { table: 'pricelistItemLubricant', rows: getSeedLubricantItems(versionId) as ItemRow[] }
+    ]
 };
 
 export interface BaselineVersionInfo {

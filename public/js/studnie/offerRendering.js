@@ -48,6 +48,23 @@ function renderOfferSummary() {
     }
 
     updateOfferSummaryUI(totals);
+    const lubricantControls = document.getElementById('studnie-lubricant-controls');
+    if (lubricantControls) {
+        import('./offerLubricant.js')
+            .then(async (lubricant) => {
+                const previousSnapshot = lubricantControls.dataset.snapshot || '';
+                await lubricant.reconcileStudnieLubricantSnapshot(wells || []);
+                if (previousSnapshot !== lubricantControls.dataset.snapshot) renderOfferSummary();
+            })
+            .catch((error) => {
+                if (typeof logger !== 'undefined')
+                    logger.warn(
+                        'offerRendering',
+                        'Nie udało się przeliczyć środka poślizgowego',
+                        error
+                    );
+            });
+    }
 
     const saveBtn = document.getElementById('btn-save-studnie-offer');
     const createOrderBtn = document.getElementById('btn-create-order-offer');

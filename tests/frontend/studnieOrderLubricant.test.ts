@@ -1,0 +1,86 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+interface OrderLubricantApi {
+    buildOrderLubricantSnapshotFromCalculation: (result: any) => any;
+    sumOrderNettoWithLubricant: (base: number, snapshot: any) => number;
+}
+
+function loadApi(): OrderLubricantApi {
+    const source = fs.readFileSync(
+        path.join(__dirname, '../../public/js/studnie/orderCrud.js'),
+        'utf8'
+    );
+    const build = source.match(
+        /function buildOrderLubricantSnapshotFromCalculation\(result\) \{[\s\S]*?\n\}/
+    )?.[0];
+    const sum = source.match(
+        /function sumOrderNettoWithLubricant\(baseNetto, lubricantSnapshot\) \{[\s\S]*?\n\}/
+    )?.[0];
+    if (!build || !sum) throw new Error('Nie znaleziono helperów snapshotu środka dla zamówienia');
+    const context = {
+        _moneyRoundOrder: (value: number) => Math.round((value + Number.EPSILON) * 100) / 100,
+        module: { exports: {} as Record<string, unknown> }
+    };
+    vm.runInNewContext(
+        `${build}\n${sum}\nmodule.exports = { buildOrderLubricantSnapshotFromCalculation, sumOrderNettoWithLubricant };`,
+        context
+    );
+    return context.module.exports as unknown as OrderLubricantApi;
+}
+
+describe('snapshot środka poślizgowego w zamówieniu studni', () => {
+    test('utrwala wersję cennika, ilość ręczną i połączenia dla wybranych studni', () => {
+        const api = loadApi();
+        const response = {
+            version: { id: 'lubricant-1', version: 'L1', sha256: 'a'.repeat(64) },
+            connections: [
+                { dn: 1000, connections: 2, sealTypeId: 'GSG' },
+                { dn: 1200, connections: 1, sealTypeId: 'NBR' }
+            ],
+            calculation: {
+                rawKg: 0.9,
+                quantityKg: 5,
+                packageKg: 5,
+                packageCount: 1,
+                priceNetto: 225,
+                manualOverride: true,
+                adminApproved: false,
+                rates: [
+                    {
+                        dn: '1000',
+                        connections: 2,
+                        kgPerConnection: 0.2,
+                        rawKg: 0.4,
+                        source: 'TABLE'
+                    }
+                ]
+            }
+        };
+
+        expect(api.buildOrderLubricantSnapshotFromCalculation(response)).toEqual({
+            enabled: true,
+            rawKg: 0.9,
+            quantityKg: 5,
+            packageKg: 5,
+            packageCount: 1,
+            priceNetto: 225,
+            manualOverride: true,
+            adminApproved: false,
+            connections: response.connections,
+            rates: response.calculation.rates,
+            version: response.version
+        });
+    });
+
+    test('dolicza pozycję raz i nie dolicza wyłączonego snapshotu', () => {
+        const api = loadApi();
+        expect(api.sumOrderNettoWithLubricant(100.1, { enabled: true, priceNetto: 225 })).toBe(
+            325.1
+        );
+        expect(api.sumOrderNettoWithLubricant(100.1, { enabled: false, priceNetto: 225 })).toBe(
+            100.1
+        );
+    });
+});

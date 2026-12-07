@@ -136,6 +136,9 @@ async function exportOfferPDF(id) {
     });
     // Osobna pozycja: koszt nie siedzi w cenach jednostkowych — dolicz raz do sumy.
     if (offer.transportSeparate) totalNetto += _moneyRoundExports(transportCost);
+    const lubricantSnapshot = offer.lubricant && offer.lubricant.enabled ? offer.lubricant : null;
+    const lubricantPrice = lubricantSnapshot ? Number(lubricantSnapshot.priceNetto) || 0 : 0;
+    totalNetto += lubricantPrice;
     totalNetto = _moneyRoundExports(totalNetto);
 
     const totalVat = _moneyRoundExports(totalNetto * 0.23);
@@ -234,6 +237,7 @@ async function exportOfferPDF(id) {
   </table>
   ${transportHtml}
   <div class="summary">
+    ${lubricantSnapshot && lubricantPrice > 0 ? `<div class="summary-row"><span>Środek poślizgowy (${Number(lubricantSnapshot.quantityKg) || 0} kg, ${Number(lubricantSnapshot.packageCount) || 0} wiader):</span><span>${fmt(lubricantPrice)} PLN</span></div>` : ''}
     <div class="summary-row"><span>RAZEM netto (produkty + transport):</span><span>${fmt(totalNetto)} PLN</span></div>
     ${offer.transportSeparate && offer.externalTransportCost != null ? `<div class="summary-row transport"><span>w tym transport (kwota z importu)</span><span>${fmt(transportCost)} PLN</span></div>` : costPerTrip > 0 ? `<div class="summary-row transport"><span>w tym transport: ${escapeHtml(offer.transportKm || '?')} km × ${fmt(offer.transportRate || 0)} PLN/km = ${fmt(costPerTrip)} PLN/kurs × ${typeof formatTransportCount === 'function' ? formatTransportCount(exportTransports, offerMode) : transportResult.totalTransports} kursów</span><span>${fmt(transportCost)} PLN</span></div>` : ''}
     <div class="summary-row"><span>RAZEM netto:</span><span>${fmt(totalNetto)} PLN</span></div>
@@ -824,6 +828,29 @@ function importOfferFromXlsx() {
                         );
                     });
                     totalNetto = _moneyRoundExports(totalNetto);
+
+                    let lubricantSnapshot = null;
+                    if (meta.lubricant) {
+                        try {
+                            const importedLubricant = JSON.parse(meta.lubricant);
+                            if (importedLubricant?.enabled === true) {
+                                const lubricantModule = await import('./offerLubricant.js');
+                                await lubricantModule.restore(importedLubricant);
+                                lubricantSnapshot =
+                                    await lubricantModule.recalculateForItems(items);
+                                totalNetto = _moneyRoundExports(
+                                    totalNetto + (Number(lubricantSnapshot.priceNetto) || 0)
+                                );
+                            } else if (importedLubricant && typeof importedLubricant === 'object') {
+                                lubricantSnapshot = importedLubricant;
+                            }
+                        } catch (error) {
+                            throw new Error(
+                                `Nie udało się odtworzyć środka poślizgowego z XLSX: ${error.message}`
+                            );
+                        }
+                    }
+
                     // Osobna pozycja: koszt nie siedzi w cenach jednostkowych.
                     if (importFlags.transportSeparate)
                         totalNetto = _moneyRoundExports(totalNetto + transportCost);
@@ -863,6 +890,7 @@ function importOfferFromXlsx() {
                                 : transportResult.totalTransports,
                         externalTransportCost,
                         transportCost,
+                        lubricant: lubricantSnapshot,
                         ...(!importFlags.transportSeparate ? { transportAllocation } : {}),
                         totalNetto,
                         totalBrutto: _moneyRoundExports(totalNetto * 1.23),

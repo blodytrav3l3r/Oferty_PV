@@ -513,6 +513,15 @@ export const studnieOfferExportSchema = z
         transportRate: z.number().nonnegative().optional().default(0),
         transportSeparate: z.boolean().optional(),
         transportTotal: z.number().nonnegative().finite().optional(),
+        lubricant: z
+            .object({
+                enabled: z.boolean(),
+                quantityKg: z.number().nonnegative().finite(),
+                packageKg: z.number().positive().finite(),
+                priceNetto: z.number().nonnegative().finite()
+            })
+            .strict()
+            .optional(),
         orderNumber: z.string().optional(),
         offerNumber: z.string().optional()
     })

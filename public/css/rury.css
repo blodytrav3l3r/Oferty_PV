@@ -40,7 +40,7 @@ body.rury-page #order-mode-banner {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--tile-gap-md);
+    gap: 1rem;
     margin-bottom: var(--tile-gap-sm-plus);
     padding-bottom: var(--tile-gap-sm-plus);
     border-bottom: 1px solid var(--border);
@@ -500,7 +500,7 @@ html[data-theme='light'] .rury-table tbody td input[disabled] {
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 1rem;
+    gap: var(--tile-gap-md);
 }
 /* Przyciski krokowe: 48px okrągłe, ikona 22px — bazowe .btn svg (16px) i
    .btn-round-44 (44px) wyglądały na tym polu jak mikro-znaki. */
@@ -1139,6 +1139,51 @@ html[data-theme='light'] .pehd-badge {
 .rury-transport-info {
     margin-top: 0.6rem;
     margin-bottom: 1rem;
+}
+
+.rury-lubricant-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--tile-gap-md);
+    flex-wrap: wrap;
+}
+
+.rury-lubricant-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--tile-gap-xs-plus);
+    font-weight: var(--fw-semibold);
+}
+
+.rury-lubricant-summary {
+    flex: 1;
+    min-width: 16rem;
+    text-align: right;
+}
+
+.rury-lubricant-diff--increase {
+    color: var(--danger-hover);
+}
+
+.rury-lubricant-diff--decrease {
+    color: var(--success-hover);
+}
+
+.rury-lubricant-diff--equal {
+    color: var(--text-muted);
+}
+
+.rury-lubricant-quantity-label {
+    display: flex;
+    align-items: center;
+    gap: var(--tile-gap-xs);
+    margin-top: var(--tile-gap-xs);
+    color: var(--text-secondary);
+    font-size: var(--fs-xs);
+}
+.rury-lubricant-quantity-label input {
+    width: 5rem;
 }
 
 /* ── Empty state ── */

@@ -130,6 +130,7 @@ router.get('/:id', requireAuth, async (req, res) => {
             transportCost: decimalMoneyValueToNumber(offer.transportCost) ?? 0,
             // F3 freeze (null = legacy).
             pricelistVersionId: offer.pricelistVersionId ?? null,
+            lubricantVersionId: offer.lubricantVersionId ?? null,
             history: ruryHistory,
             ...cleanSpread
         };

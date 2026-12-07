@@ -98,6 +98,16 @@ function updateOfferSummaryUI(totals) {
                 : 0);
         finalWeight += s.weight;
     });
+    const lubricantControls = document.getElementById('studnie-lubricant-controls');
+    if (lubricantControls && lubricantControls.dataset.snapshot) {
+        try {
+            const lubricantSnapshot = JSON.parse(lubricantControls.dataset.snapshot);
+            if (lubricantSnapshot.enabled) finalNetto += Number(lubricantSnapshot.priceNetto) || 0;
+        } catch (error) {
+            if (typeof logger !== 'undefined')
+                logger.warn('offerSummaryUI', 'Nieprawidłowy snapshot środka poślizgowego', error);
+        }
+    }
 
     if (totalEl) totalEl.textContent = fmt(finalNetto) + ' PLN';
     if (bruttoEl) bruttoEl.textContent = 'Brutto: ' + fmt(finalNetto * 1.23) + ' PLN';

@@ -38,6 +38,7 @@ jest.mock('../../src/prismaClient', () => ({
     __esModule: true,
     default: {
         pricelistVersion: { findFirst: jest.fn(async () => ({ id: 'v-active-test' })) },
+        pricelistItemRury: { findMany: jest.fn() },
         settings: { findUnique: jest.fn(async () => null) },
         offers_rel: {
             findMany: jest.fn(),
@@ -116,6 +117,48 @@ describe('Rury Offers CRUD — warstwa zapisu', () => {
     });
 
     describe('POST /api/offers (upsert rur)', () => {
+        it('odrzuca snapshot, który nie obejmuje rur z przypiętego cennika', async () => {
+            const productId = 'RTB-0-10-25-K00';
+            (prisma.offers_rel.findMany as jest.Mock).mockResolvedValue([]);
+            (prisma.offer_items_rel.findMany as jest.Mock).mockResolvedValue([]);
+            (prisma.pricelistItemRury.findMany as jest.Mock).mockResolvedValue([
+                { id: `v-active-test:${productId}`, category: 'Rury Betonowe' }
+            ]);
+
+            const res = await request(app)
+                .post('/api/offers')
+                .send({
+                    data: [
+                        {
+                            userId: 'user-id',
+                            status: 'draft',
+                            items: [{ productId, quantity: 2, price: 100 }],
+                            lubricant: {
+                                enabled: true,
+                                rawKg: 0,
+                                packageKg: 5,
+                                quantityKg: 0,
+                                packageCount: 0,
+                                priceNetto: 0,
+                                manualOverride: false,
+                                adminApproved: false,
+                                connections: [],
+                                rates: [],
+                                version: {
+                                    id: 'lubricant-v1',
+                                    version: 'Lv1',
+                                    sha256: 'a'.repeat(64)
+                                }
+                            }
+                        }
+                    ]
+                });
+
+            expect(res.status).toBe(400);
+            expect(res.body.code).toBe('LUBRICANT_CONNECTIONS_MISMATCH');
+            expect(prisma.offers_rel.upsert).not.toHaveBeenCalled();
+        });
+
         it('tworzy nową ofertę i wywołuje upsert + createMany', async () => {
             (prisma.offers_rel.findMany as jest.Mock).mockResolvedValue([]);
             (prisma.offer_items_rel.findMany as jest.Mock).mockResolvedValue([]);

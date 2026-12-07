@@ -273,6 +273,7 @@ export function projectVersionToLiveShape(
 ): LiveSheetRows {
     if (type === 'rury') return projectRury(sections.rury ?? []);
     if (type === 'studnie') return projectStudnie(sections.studnie ?? []);
+    if (type === 'lubricant') return { 'Środek poślizgowy': sections.lubricant ?? [] };
     return projectPreco(sections);
 }
 

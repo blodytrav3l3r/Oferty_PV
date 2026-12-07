@@ -13,6 +13,7 @@ import path from 'path';
 import { ZAKRESY_TYPES } from '../../constants/precoSizes';
 import { resolveDataDir } from '../../utils/paths';
 import { productsStudnieRowSchema } from '../../validators/priceDefaultsSchemas';
+import { lubricantPricelistSchema } from '../../validators/lubricantSchemas';
 
 export type SeedRow = Record<string, unknown>;
 
@@ -20,7 +21,15 @@ let cache: {
     rury: SeedRow[];
     studnie: SeedRow[];
     preco: Record<string, SeedRow>;
+    lubricant: LubricantSeedConfig;
 } | null = null;
+
+export type LubricantSeedConfig = {
+    packageKg: number;
+    pricePerKg: number;
+    rates: Array<{ dn: string; kgPerConnection: number }>;
+    qualifyingSealTypes: Record<string, boolean>;
+};
 
 function readJson(fileName: string): unknown {
     return JSON.parse(fs.readFileSync(path.join(resolveDataDir(), fileName), 'utf-8'));
@@ -58,10 +67,13 @@ function load(): NonNullable<typeof cache> {
     const preco = Array.isArray(precoRaw)
         ? ((precoRaw[0] ?? {}) as Record<string, SeedRow>)
         : (precoRaw as Record<string, SeedRow>);
+    const lubricantResult = lubricantPricelistSchema.safeParse(readJson('seed_lubricant.json'));
+    if (!lubricantResult.success) throw new Error('Niepoprawna konfiguracja w seed_lubricant.json');
     cache = {
         rury: readJson('seed_rury.json') as SeedRow[],
         studnie,
-        preco
+        preco,
+        lubricant: lubricantResult.data
     };
     return cache;
 }
@@ -79,6 +91,31 @@ export function getSeedStudnie(): SeedRow[] {
 /** Zagnieżdżony cennik PRECO (jeden wpis = wszystkie DN) — shape `?source=default`. */
 export function getSeedPrecoNested(): SeedRow {
     return JSON.parse(JSON.stringify(load().preco)) as SeedRow;
+}
+
+/** Konfiguracja środka poślizgowego do odpowiedzi cennika/default. */
+export function getSeedLubricantConfig(): LubricantSeedConfig {
+    const config = load().lubricant;
+    return {
+        ...config,
+        rates: config.rates.map((rate) => ({ ...rate })),
+        qualifyingSealTypes: { ...config.qualifyingSealTypes }
+    };
+}
+
+/** Konfiguracja w kształcie wersjonowanego wiersza bazy i pakietu aktywnego. */
+export function getSeedLubricantItems(versionId: string): SeedRow[] {
+    const { packageKg, pricePerKg, rates, qualifyingSealTypes } = getSeedLubricantConfig();
+    return [
+        {
+            id: `${versionId}:config`,
+            versionId,
+            packageKg,
+            pricePerKg,
+            rates,
+            qualifyingSealTypes
+        }
+    ];
 }
 
 function toBool(value: unknown): boolean {
@@ -107,6 +144,7 @@ export function getSeedStudnieItems(versionId: string): SeedRow[] {
         name: r.name,
         category: r.category,
         componentType: r.componentType,
+        sealTypeId: r.sealTypeId ?? null,
         dn: r.dn != null ? String(r.dn) : null,
         height: r.height ?? null,
         weight: r.weight ?? null,

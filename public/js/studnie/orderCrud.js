@@ -42,6 +42,86 @@ if (typeof window !== 'undefined') window.buildWellsExportEntry = buildWellsExpo
 let isSavingCurrentOrder = false;
 let isSavingOrderStudnie = false;
 
+function disabledOrderLubricantSnapshot() {
+    return {
+        enabled: false,
+        rawKg: 0,
+        quantityKg: 0,
+        packageKg: 5,
+        packageCount: 0,
+        priceNetto: 0,
+        manualOverride: false,
+        adminApproved: false,
+        connections: [],
+        rates: [],
+        version: null
+    };
+}
+
+function buildOrderLubricantSnapshotFromCalculation(result) {
+    return {
+        enabled: true,
+        rawKg: result.calculation.rawKg,
+        quantityKg: result.calculation.quantityKg,
+        packageKg: result.calculation.packageKg,
+        packageCount: result.calculation.packageCount,
+        priceNetto: result.calculation.priceNetto,
+        manualOverride: result.calculation.manualOverride,
+        adminApproved: result.calculation.adminApproved,
+        connections: result.connections,
+        rates: result.calculation.rates,
+        version: result.version
+    };
+}
+
+function sumOrderNettoWithLubricant(baseNetto, lubricantSnapshot) {
+    return _moneyRoundOrder(
+        Number(baseNetto || 0) +
+            Number(
+                (lubricantSnapshot && lubricantSnapshot.enabled && lubricantSnapshot.priceNetto) ||
+                    0
+            )
+    );
+}
+
+async function calculateOrderLubricantSnapshot(sourceSnapshot, selectedWells) {
+    if (!sourceSnapshot || !sourceSnapshot.enabled) return disabledOrderLubricantSnapshot();
+    const [{ calculateLubricant }, studnieLubricant] = await Promise.all([
+        import('../shared/lubricantClient.js'),
+        import('./offerLubricant.js')
+    ]);
+    const connections = studnieLubricant.buildStudnieLubricantConnections(
+        selectedWells,
+        Array.isArray(studnieProducts) ? studnieProducts : []
+    );
+    const result = await calculateLubricant(connections, {
+        versionId: sourceSnapshot.version && sourceSnapshot.version.id,
+        manualQuantityKg: sourceSnapshot.manualOverride ? sourceSnapshot.quantityKg : undefined,
+        adminApproval: sourceSnapshot.adminApproved === true
+    });
+    return buildOrderLubricantSnapshotFromCalculation(result);
+}
+
+async function reconcileOrderLubricantSnapshot(order, orderWells) {
+    const lubricantUi = await import('./offerLubricant.js');
+    const current = lubricantUi.getStudnieLubricantSnapshot() || (order && order.lubricant);
+    if (!current || !current.enabled) return disabledOrderLubricantSnapshot();
+    const { buildStudnieLubricantConnections } = lubricantUi;
+    const { calculateLubricant } = await import('../shared/lubricantClient.js');
+    const connections = buildStudnieLubricantConnections(
+        orderWells,
+        Array.isArray(studnieProducts) ? studnieProducts : []
+    );
+    const unchanged = JSON.stringify(connections) === JSON.stringify(current.connections || []);
+    if (unchanged) return structuredClone(current);
+    const result = await calculateLubricant(connections, {
+        versionId: current.version && current.version.id,
+        manualQuantityKg: current.manualOverride ? current.quantityKg : undefined,
+        adminApproval: current.adminApproved === true
+    });
+    return buildOrderLubricantSnapshotFromCalculation(result);
+}
+
 async function createOrderFromOffer() {
     try {
         if (typeof orderEditMode !== 'undefined' && orderEditMode) {
@@ -273,6 +353,10 @@ async function finalizeOrderFromOffer(offer, selectedWells, kartaBudowyData) {
         typeof toOrderWellsDTO === 'function'
             ? toOrderWellsDTO(selectedWellsCopy)
             : selectedWellsCopy;
+    const orderLubricant = await calculateOrderLubricantSnapshot(
+        offer.lubricant,
+        selectedWellsCopy
+    );
     // P0.2: pomiar redukcji DTO na tym samym logicznym payloadzie (before/after).
     try {
         if (typeof Blob !== 'undefined' && selectedWellsCopy.length > 0) {
@@ -327,6 +411,7 @@ async function finalizeOrderFromOffer(offer, selectedWells, kartaBudowyData) {
         paymentTerms: offer.paymentTerms,
         validity: offer.validity,
         wells: orderWellsDTO,
+        lubricant: orderLubricant,
         visiblePrzejsciaTypes: Array.from(visiblePrzejsciaTypes),
         customPrzejsciaTypes:
             typeof customPrzejsciaTypes !== 'undefined'
@@ -341,7 +426,8 @@ async function finalizeOrderFromOffer(offer, selectedWells, kartaBudowyData) {
             transportKm: offer.transportKm,
             transportRate: offer.transportRate,
             transportMode: normalizeTransportMode(offer.transportMode),
-            transportSeparate: !!offer.transportSeparate
+            transportSeparate: !!offer.transportSeparate,
+            lubricant: structuredClone(orderLubricant)
         },
         transportKm: offer.transportKm,
         transportRate: offer.transportRate,
@@ -431,7 +517,7 @@ async function finalizeOrderFromOffer(offer, selectedWells, kartaBudowyData) {
                 : 0),
         0
     );
-    const finalOrderNetto = _moneyRoundOrder(totalNetto + frozenSum);
+    const finalOrderNetto = sumOrderNettoWithLubricant(totalNetto + frozenSum, orderLubricant);
 
     order.totalWeight = totalWeight;
     order.totalNetto = finalOrderNetto;
@@ -562,6 +648,7 @@ async function saveOrderStudnieUnsafe() {
         typeof toOrderWellsDTO === 'function'
             ? toOrderWellsDTO(structuredClone(wells))
             : structuredClone(wells);
+    order.lubricant = await reconcileOrderLubricantSnapshot(order, wells);
     if (typeof window.wellDiscounts !== 'undefined') {
         order.wellDiscounts = structuredClone(window.wellDiscounts);
     }
@@ -601,7 +688,10 @@ async function saveOrderStudnieUnsafe() {
             transportKmVal *
             transportRateVal;
     }
-    const orderTotal = _moneyRoundOrder(totalNetto + totalTransportCostForOffer);
+    const orderTotal = sumOrderNettoWithLubricant(
+        totalNetto + totalTransportCostForOffer,
+        order.lubricant
+    );
     order.totalNetto = orderTotal;
     order.totalBrutto = _moneyRoundOrder(orderTotal * 1.23);
 
@@ -628,7 +718,8 @@ async function saveOrderStudnieUnsafe() {
             totalWeight: order.totalWeight,
             totalNetto: order.totalNetto,
             totalBrutto: order.totalBrutto,
-            wellsExport: order.wellsExport
+            wellsExport: order.wellsExport,
+            lubricant: order.lubricant
         });
         if (!saved) return;
     } else {
@@ -837,6 +928,8 @@ async function enterOrderEditMode(orderId) {
         );
 
         orderEditMode = { orderId: order.id, order: order };
+        const lubricantUi = await import('./offerLubricant.js');
+        lubricantUi.setStudnieLubricantSnapshot(order.lubricant || null);
         // P1 HIGH: baza do optimistic concurrency.
         order._baseUpdatedAt = order.updatedAt || null;
         editingOfferIdStudnie = order.offerId || order.offerStudnieId || null;
@@ -884,7 +977,7 @@ async function enterOrderEditMode(orderId) {
                     rate;
                 tc = _offerTotalWeight > 0 ? _fullOfferCost * (_t / _offerTotalWeight) : 0;
             }
-            order.totalNetto = _moneyRoundOrder(_w + tc);
+            order.totalNetto = sumOrderNettoWithLubricant(_w + tc, order.lubricant);
             order.totalBrutto = _moneyRoundOrder(order.totalNetto * 1.23);
         }
 
@@ -1077,6 +1170,8 @@ async function loadOrderSnapshot(rebuiltData, orderId) {
     try {
         const order = rebuiltData;
         orderEditMode = { orderId: orderId, order: order };
+        const lubricantUi = await import('./offerLubricant.js');
+        lubricantUi.setStudnieLubricantSnapshot(order.lubricant || null);
         // P1 HIGH: baza do optimistic concurrency.
         order._baseUpdatedAt = order.updatedAt || null;
         editingOfferIdStudnie = order.offerId || order.offerStudnieId || null;
@@ -1241,6 +1336,7 @@ async function saveCurrentOrderUnsafe(options = {}) {
         typeof toOrderWellsDTO === 'function'
             ? toOrderWellsDTO(structuredClone(wells))
             : structuredClone(wells);
+    order.lubricant = await reconcileOrderLubricantSnapshot(order, wells);
     if (typeof window.wellDiscounts !== 'undefined') {
         order.wellDiscounts = structuredClone(window.wellDiscounts);
     }
@@ -1338,7 +1434,7 @@ async function saveCurrentOrderUnsafe(options = {}) {
             transportRateVal;
         frozenTotal = offerTotalWeight > 0 ? (fullOfferCost * totalWeight) / offerTotalWeight : 0;
     }
-    const orderTotal = _moneyRoundOrder(totalNetto + frozenTotal);
+    const orderTotal = sumOrderNettoWithLubricant(totalNetto + frozenTotal, order.lubricant);
     order.totalNetto = orderTotal;
     order.totalBrutto = _moneyRoundOrder(orderTotal * 1.23);
 
@@ -1370,6 +1466,7 @@ async function saveCurrentOrderUnsafe(options = {}) {
             customPrzejsciaTypes: order.customPrzejsciaTypes,
             updatedAt: order.updatedAt,
             wellsExport: order.wellsExport,
+            lubricant: order.lubricant,
             totalWeight: order.totalWeight,
             totalNetto: order.totalNetto,
             totalBrutto: order.totalBrutto,
@@ -1402,6 +1499,7 @@ async function saveCurrentOrderUnsafe(options = {}) {
                 kartaBudowy: order.kartaBudowy,
                 updatedAt: order.updatedAt,
                 wellsExport: order.wellsExport,
+                lubricant: order.lubricant,
                 totalWeight: order.totalWeight,
                 totalNetto: order.totalNetto,
                 totalBrutto: order.totalBrutto,

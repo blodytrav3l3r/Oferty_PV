@@ -190,7 +190,21 @@ async function generateOfferHtml() {
     const summaryHtml = buildOfferSummaryHtml(
         summaries,
         totalNettoAll,
-        separatePrint && totalTransportCost > 0 ? { total: totalTransportCost } : null
+        separatePrint && totalTransportCost > 0 ? { total: totalTransportCost } : null,
+        (() => {
+            const panel = document.getElementById('studnie-lubricant-controls');
+            if (!panel || !panel.dataset.snapshot) return null;
+            try {
+                return JSON.parse(panel.dataset.snapshot);
+            } catch (error) {
+                logger.warn(
+                    'offerPrintManager',
+                    'Nieprawidłowy snapshot środka poślizgowego',
+                    error
+                );
+                return null;
+            }
+        })()
     );
 
     // Uwagi / warunki
@@ -669,6 +683,7 @@ async function exportStudnieOrderAsOffer_action(orderId, format) {
     const currentOrder = typeof getCurrentOfferOrder === 'function' ? getCurrentOfferOrder() : null;
     const orderNumber = currentOrder?.orderNumber || orderId;
     const offerNumber = currentOrder?.offerNumber || getVal('offer-number') || '';
+    const lubricantSnapshot = currentOrder?.lubricant || null;
     const transportSeparate =
         typeof isTransportSeparateRow === 'function' && isTransportSeparateRow(null);
     const transportResult = calculateWellTransportMap(items, true);
@@ -731,6 +746,14 @@ async function exportStudnieOrderAsOffer_action(orderId, format) {
         transportKm,
         transportRate,
         transportSeparate,
+        lubricant: lubricantSnapshot
+            ? {
+                  enabled: lubricantSnapshot.enabled === true,
+                  quantityKg: Number(lubricantSnapshot.quantityKg) || 0,
+                  packageKg: Number(lubricantSnapshot.packageKg) || 5,
+                  priceNetto: Number(lubricantSnapshot.priceNetto) || 0
+              }
+            : undefined,
         transportTotal: hasFrozenTransport
             ? [...transportMap.values()].reduce((sum, share) => sum + share, 0)
             : transportResult.totalTransportCost,

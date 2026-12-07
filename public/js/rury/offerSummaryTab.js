@@ -448,6 +448,50 @@ function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAlloc
         }
     }
 
+    const lubricantSummary = document.getElementById('rury-lubricant-summary');
+    const lubricantSnapshot = lubricantSummary
+        ? {
+              enabled: lubricantSummary.dataset.enabled === 'true',
+              priceNetto: Number(lubricantSummary.dataset.priceNetto) || 0,
+              quantityKg: Number(lubricantSummary.dataset.quantityKg) || 0
+          }
+        : null;
+    const currentLubricantPrice =
+        lubricantSnapshot && lubricantSnapshot.enabled
+            ? Number(lubricantSnapshot.priceNetto) || 0
+            : 0;
+    const offerLubricantSnapshot = showPriceComparison
+        ? orderData.originalSnapshot.lubricant
+        : null;
+    const offerLubricantPrice =
+        offerLubricantSnapshot && offerLubricantSnapshot.enabled
+            ? Number(offerLubricantSnapshot.priceNetto) || 0
+            : 0;
+    if (currentLubricantPrice > 0 || offerLubricantPrice > 0) {
+        totalNetto += currentLubricantPrice;
+        if (showPriceComparison) totalOffer += offerLubricantPrice;
+        const lubricantDiff = currentLubricantPrice - offerLubricantPrice;
+        const diffClass =
+            lubricantDiff > 0
+                ? 'rury-lubricant-diff--increase'
+                : lubricantDiff < 0
+                  ? 'rury-lubricant-diff--decrease'
+                  : 'rury-lubricant-diff--equal';
+        const diffSign = lubricantDiff >= 0 ? '+' : '';
+        const quantityKg =
+            Number(
+                (lubricantSnapshot && lubricantSnapshot.quantityKg) ||
+                    (offerLubricantSnapshot && offerLubricantSnapshot.quantityKg)
+            ) || 0;
+        html += `<tbody><tr class="rury-lubricant-offer-row">
+            <td></td><td>—</td>
+            <td>Środek poślizgowy (${quantityKg} kg)</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+            <td>${fmt(currentLubricantPrice)} PLN</td>
+            ${showPriceComparison ? `<td>${fmt(offerLubricantPrice)} PLN</td><td class="${diffClass}">${diffSign}${fmt(lubricantDiff)} PLN</td>` : ''}
+        </tr></tbody>`;
+    }
+
     if (showPriceComparison && Object.keys(catGroups).length > 0) {
         const sortedCats = Object.keys(catGroups).sort((a, b) => {
             const ia = CATEGORIES.indexOf(a);

@@ -187,6 +187,7 @@ export async function generateStudnieOrderDOCX(orderId: string): Promise<Buffer>
             paymentTerms: ctx.paymentTerms,
             orderNumber: ctx.orderNumber,
             transportSeparate: !!orderData.transportSeparate,
+            lubricant: ctx.lubricant || null,
             productionOrderNumber: ctx.productionOrderNumber
         },
         client,

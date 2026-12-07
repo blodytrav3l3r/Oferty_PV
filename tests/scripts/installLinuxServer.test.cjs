@@ -39,7 +39,7 @@ function stableJson(value) {
 }
 
 const { sha256: packageHash, ...packagePayload } = pricelistPackage;
-assert.equal(pricelistPackage.sourceSchema, 'sok-bundled-active-pricelists-v1');
+assert.equal(pricelistPackage.sourceSchema, 'sok-bundled-active-pricelists-v2');
 assert.equal(
     crypto.createHash('sha256').update(stableJson(packagePayload), 'utf8').digest('hex'),
     packageHash,
@@ -67,10 +67,10 @@ assert.equal(
     0,
     `active-pricelist package validation failed: ${validatePackage.stderr}`
 );
-assert.match(validatePackage.stdout, /3 aktywne wersje, 1023 pozycji/);
+assert.match(validatePackage.stdout, /4 aktywne wersje, 1024 pozycji/);
 assert.deepEqual(
     Object.values(pricelistPackage.versions).map((version) => version.status),
-    ['APPROVED', 'APPROVED', 'APPROVED']
+    ['APPROVED', 'APPROVED', 'APPROVED', 'APPROVED']
 );
 assert.ok(
     Object.values(pricelistPackage.versions).every(
@@ -80,7 +80,7 @@ assert.ok(
 );
 assert.equal(
     Object.values(pricelistPackage.counts).reduce((total, count) => total + count, 0),
-    1023
+    1024
 );
 assert.doesNotMatch(
     backupScript,

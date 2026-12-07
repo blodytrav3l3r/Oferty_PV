@@ -21,6 +21,7 @@ import {
 } from '../../validators/priceDefaultsSchemas';
 import { roundMoney } from '../../utils/money';
 import { decimalMoneyRowsToNumbers } from './moneySerialization';
+import { lubricantPricelistSchema } from '../../validators/lubricantSchemas';
 import type {
     PrecoKinetyRow,
     PrecoKonfigRow,
@@ -29,7 +30,7 @@ import type {
     ProductsStudnieRow
 } from '../../validators/priceDefaultsSchemas';
 
-export const PRICELIST_TYPES = ['rury', 'studnie', 'preco'] as const;
+export const PRICELIST_TYPES = ['rury', 'studnie', 'preco', 'lubricant'] as const;
 export type PricelistType = (typeof PRICELIST_TYPES)[number];
 
 export type PricelistStatus = 'DRAFT' | 'APPROVED';
@@ -97,7 +98,8 @@ export interface PrecoRows {
     kinety: PrecoKinetyRow[];
     zakresy: PrecoZakresyRow[];
 }
-export type VersionRows = RuryRows | StudnieRows | PrecoRows;
+export type LubricantRows = z.infer<typeof lubricantPricelistSchema>;
+export type VersionRows = RuryRows | StudnieRows | PrecoRows | LubricantRows;
 
 export interface CreateDraftOptions {
     effectiveFrom?: string;
@@ -143,7 +145,7 @@ export function requireType(value: unknown): PricelistType {
         throw new PricelistVersionError(
             422,
             'INVALID_TYPE',
-            `Nieprawidłowy typ cennika: ${String(value)} (dozwolone: rury, studnie, preco)`
+            `Nieprawidłowy typ cennika: ${String(value)} (dozwolone: rury, studnie, preco, lubricant)`
         );
     }
     return value;
@@ -278,6 +280,11 @@ export function validateRows(type: PricelistType, rows: unknown): VersionRows {
         if (!parsed.success) throwRowsError('studnie', parsed.error.issues);
         return parsed.data.map((row) => roundMoneyFields(row, STUDNIE_MONEY_FIELDS));
     }
+    if (type === 'lubricant') {
+        const parsed = lubricantPricelistSchema.safeParse(rows);
+        if (!parsed.success) throwRowsError('lubricant', parsed.error.issues);
+        return { ...parsed.data, pricePerKg: roundMoney(parsed.data.pricePerKg) };
+    }
     const parsed = precoRowsSchema.safeParse(rows);
     if (!parsed.success) throwRowsError('preco', parsed.error.issues);
     return {
@@ -340,6 +347,20 @@ export async function insertVersionItems(
             await chunkedCreateMany(tx.pricelistItemStudnie, data, VERSION_ITEMS_CHUNK);
         return;
     }
+    if (type === 'lubricant') {
+        const config = rows as LubricantRows;
+        await tx.pricelistItemLubricant.create({
+            data: {
+                id: `${versionId}:config`,
+                versionId,
+                pricePerKg: roundMoney(config.pricePerKg),
+                packageKg: config.packageKg,
+                rates: config.rates,
+                qualifyingSealTypes: config.qualifyingSealTypes
+            }
+        });
+        return;
+    }
     const preco = rows as PrecoRows;
     const konfig = preco.konfig.map((row) => ({
         ...row,
@@ -376,6 +397,10 @@ export async function deleteVersionItems(
     }
     if (type === 'studnie') {
         await tx.pricelistItemStudnie.deleteMany(where);
+        return;
+    }
+    if (type === 'lubricant') {
+        await tx.pricelistItemLubricant.deleteMany(where);
         return;
     }
     await tx.pricelistItemPrecoKonfig.deleteMany(where);
@@ -488,6 +513,7 @@ export type ItemDelegates = Pick<
     | 'pricelistItemPrecoKonfig'
     | 'pricelistItemPrecoKinety'
     | 'pricelistItemPrecoZakresy'
+    | 'pricelistItemLubricant'
 >;
 
 export async function loadVersionItems(
@@ -521,6 +547,19 @@ export async function loadVersionItems(
                 ),
                 STUDNIE_MONEY_FIELDS
             )
+        };
+    }
+    if (type === 'lubricant') {
+        const item = await client.pricelistItemLubricant.findUnique({ where: { versionId } });
+        return {
+            lubricant: item
+                ? [
+                      {
+                          ...item,
+                          pricePerKg: Number(item.pricePerKg)
+                      } as unknown as Record<string, unknown>
+                  ]
+                : []
         };
     }
     const [konfig, kinety, zakresy] = await Promise.all([

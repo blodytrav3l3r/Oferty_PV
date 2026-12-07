@@ -17,6 +17,7 @@ export interface LubricantRateUsage {
 
 export interface LubricantCalculation {
     rawKg: number;
+    packageKg: number;
     packageCount: number;
     quantityKg: number;
     priceNetto: number;
@@ -30,35 +31,34 @@ export interface LubricantCalculationOptions {
     manualQuantityKg?: number;
 }
 
-const PACKAGE_KG = 5;
-const PRICE_PER_PACKAGE = 225;
+export interface LubricantPricingConfig {
+    packageKg: number;
+    pricePerKg: number;
+    rates: readonly { dn: string; kgPerConnection: number }[];
+}
 
-const KG_PER_CONNECTION: Readonly<Record<string, number>> = Object.freeze({
-    '200': 1 / 15,
-    '300': 1 / 10,
-    '400': 1 / 7.6,
-    '500': 1 / 5.6,
-    '600': 1 / 5,
-    '800': 1 / 4.4,
-    '1000': 1 / 3.8,
-    '1200': 1 / 3.4,
-    '1400': 1 / 3.3,
-    '1500': 0.3125,
-    // DN1600 jest bezpośrednio zatwierdzonym kg/połączenie; nie wyliczać z odwrotności zaokrąglonego opisu.
-    '1600': 0.3229,
-    '1800': 1 / 3,
-    '2000': 1 / 3,
-    '600/900': 1 / 7,
-    '800/1200': 1 / 3,
-    '1000/1500': 1 / 2
+const DEFAULT_PRICING: LubricantPricingConfig = Object.freeze({
+    packageKg: 5,
+    pricePerKg: 45,
+    rates: Object.freeze([
+        { dn: '200', kgPerConnection: 1 / 15 },
+        { dn: '300', kgPerConnection: 1 / 10 },
+        { dn: '400', kgPerConnection: 1 / 7.6 },
+        { dn: '500', kgPerConnection: 1 / 5.6 },
+        { dn: '600', kgPerConnection: 1 / 5 },
+        { dn: '800', kgPerConnection: 1 / 4.4 },
+        { dn: '1000', kgPerConnection: 1 / 3.8 },
+        { dn: '1200', kgPerConnection: 1 / 3.4 },
+        { dn: '1400', kgPerConnection: 1 / 3.3 },
+        { dn: '1500', kgPerConnection: 0.3125 },
+        { dn: '1600', kgPerConnection: 0.3229 },
+        { dn: '1800', kgPerConnection: 1 / 3 },
+        { dn: '2000', kgPerConnection: 1 / 3 },
+        { dn: '600/900', kgPerConnection: 1 / 7 },
+        { dn: '800/1200', kgPerConnection: 1 / 3 },
+        { dn: '1000/1500', kgPerConnection: 1 / 2 }
+    ])
 });
-
-const NUMERIC_RATES = Object.freeze(
-    Object.entries(KG_PER_CONNECTION)
-        .filter(([dn]) => /^\d+$/.test(dn))
-        .map(([dn, kgPerConnection]) => ({ dn: Number(dn), kgPerConnection }))
-        .sort((left, right) => left.dn - right.dn)
-);
 
 function normalizeDn(dn: number | string): string {
     const normalized = String(dn).trim();
@@ -66,8 +66,23 @@ function normalizeDn(dn: number | string): string {
     return /^\d+(?:\.\d+)?$/.test(normalized) ? String(Number(normalized)) : normalized;
 }
 
-function resolveRate(dn: string): { kgPerConnection: number; source: LubricantRateSource } {
-    const exactRate = KG_PER_CONNECTION[dn];
+function resolveRate(
+    dn: string,
+    pricing: LubricantPricingConfig
+): { kgPerConnection: number; source: LubricantRateSource } {
+    if (!Number.isFinite(pricing.packageKg) || pricing.packageKg <= 0) {
+        throw new RangeError('Nieprawidłowa wielkość opakowania środka poślizgowego');
+    }
+    if (!Number.isFinite(pricing.pricePerKg) || pricing.pricePerKg < 0) {
+        throw new RangeError('Nieprawidłowa cena środka poślizgowego');
+    }
+    const rates = pricing.rates.map((rate) => {
+        if (!Number.isFinite(rate.kgPerConnection) || rate.kgPerConnection <= 0) {
+            throw new RangeError(`Nieprawidłowa stawka środka poślizgowego dla DN ${rate.dn}`);
+        }
+        return { ...rate, key: normalizeDn(rate.dn) };
+    });
+    const exactRate = rates.find((rate) => rate.key === dn)?.kgPerConnection;
     if (exactRate !== undefined) return { kgPerConnection: exactRate, source: 'TABLE' };
 
     if (!/^\d+(?:\.\d+)?$/.test(dn)) {
@@ -75,14 +90,19 @@ function resolveRate(dn: string): { kgPerConnection: number; source: LubricantRa
     }
 
     const numericDn = Number(dn);
-    const upperIndex = NUMERIC_RATES.findIndex((rate) => rate.dn > numericDn);
-    const isBelowTable = numericDn < NUMERIC_RATES[0].dn;
+    const numericRates = rates
+        .filter(({ key }) => /^\d+(?:\.\d+)?$/.test(key))
+        .map(({ key, kgPerConnection }) => ({ dn: Number(key), kgPerConnection }))
+        .sort((left, right) => left.dn - right.dn);
+    if (numericRates.length < 2) throw new RangeError('Brak numerycznych stawek do interpolacji');
+    const upperIndex = numericRates.findIndex((rate) => rate.dn > numericDn);
+    const isBelowTable = numericDn < numericRates[0].dn;
     const isAboveTable = upperIndex === -1;
     const isExtrapolated = isBelowTable || isAboveTable;
-    const leftIndex = isBelowTable ? 0 : isAboveTable ? NUMERIC_RATES.length - 2 : upperIndex - 1;
-    const rightIndex = isBelowTable ? 1 : isAboveTable ? NUMERIC_RATES.length - 1 : upperIndex;
-    const left = NUMERIC_RATES[leftIndex];
-    const right = NUMERIC_RATES[rightIndex];
+    const leftIndex = isBelowTable ? 0 : isAboveTable ? numericRates.length - 2 : upperIndex - 1;
+    const rightIndex = isBelowTable ? 1 : isAboveTable ? numericRates.length - 1 : upperIndex;
+    const left = numericRates[leftIndex];
+    const right = numericRates[rightIndex];
     const ratio = (numericDn - left.dn) / (right.dn - left.dn);
     const kgPerConnection =
         left.kgPerConnection + ratio * (right.kgPerConnection - left.kgPerConnection);
@@ -95,7 +115,8 @@ function resolveRate(dn: string): { kgPerConnection: number; source: LubricantRa
 
 export function calculateLubricant(
     input: readonly LubricantConnectionCount[],
-    options: LubricantCalculationOptions = {}
+    options: LubricantCalculationOptions = {},
+    pricing: LubricantPricingConfig = DEFAULT_PRICING
 ): LubricantCalculation {
     if (!Array.isArray(input))
         throw new TypeError('Lista połączeń środka poślizgowego jest wymagana');
@@ -110,7 +131,7 @@ export function calculateLubricant(
     });
 
     const rates = Array.from(grouped, ([dn, connections]) => {
-        const { kgPerConnection, source } = resolveRate(dn);
+        const { kgPerConnection, source } = resolveRate(dn, pricing);
         const rawKg = kgPerConnection * connections;
         if (!Number.isFinite(rawKg))
             throw new RangeError(`Nieprawidłowe zużycie środka dla DN ${dn}`);
@@ -123,12 +144,14 @@ export function calculateLubricant(
     const manualOverride = options.manualQuantityKg !== undefined;
     const quantityKg = manualOverride
         ? options.manualQuantityKg!
-        : Math.ceil(rawKg / PACKAGE_KG) * PACKAGE_KG;
-    if (!Number.isFinite(quantityKg) || quantityKg < 0 || quantityKg % PACKAGE_KG !== 0) {
-        throw new RangeError('Ręczna ilość środka musi być nieujemną wielokrotnością 5 kg');
+        : Math.ceil(rawKg / pricing.packageKg) * pricing.packageKg;
+    if (!Number.isFinite(quantityKg) || quantityKg < 0 || quantityKg % pricing.packageKg !== 0) {
+        throw new RangeError(
+            `Ręczna ilość środka musi być nieujemną wielokrotnością ${pricing.packageKg} kg`
+        );
     }
 
-    const packageCount = quantityKg / PACKAGE_KG;
+    const packageCount = quantityKg / pricing.packageKg;
     const requiresApproval = rates.some((rate) => rate.source !== 'TABLE');
     const warnings = rates
         .filter((rate) => rate.source !== 'TABLE')
@@ -139,9 +162,10 @@ export function calculateLubricant(
 
     return {
         rawKg,
+        packageKg: pricing.packageKg,
         packageCount,
         quantityKg,
-        priceNetto: roundMoney(packageCount * PRICE_PER_PACKAGE),
+        priceNetto: roundMoney(packageCount * pricing.packageKg * pricing.pricePerKg),
         manualOverride,
         rates,
         warnings,

@@ -3,6 +3,8 @@ import express from 'express';
 import studnieRoutes from '../../src/routes/offers/index';
 import prisma from '../../src/prismaClient';
 import { logAudit } from '../../src/services/auditService';
+import { validateLubricantOfferSnapshot } from '../../src/services/lubricant/offerSnapshot';
+import { deriveStudnieLubricantConnections } from '../../src/services/lubricant/connections';
 
 const mockUser: any = { id: 'user-id', role: 'user', subUsers: [] };
 
@@ -23,6 +25,25 @@ jest.mock('../../src/middleware/rateLimiters', () => ({
 
 jest.mock('../../src/services/auditService', () => ({
     logAudit: jest.fn()
+}));
+
+jest.mock('../../src/services/lubricant/offerSnapshot', () => ({
+    isEnabledLubricantSnapshot: (value: any) => value?.enabled === true,
+    validateLubricantOfferSnapshot: jest.fn(async (value: unknown) => ({
+        ok: true,
+        versionId:
+            value && typeof value === 'object' && 'enabled' in value && value.enabled
+                ? 'l-active-test'
+                : null,
+        snapshot: value ?? null
+    }))
+}));
+
+jest.mock('../../src/services/lubricant/connections', () => ({
+    deriveStudnieLubricantConnections: jest.fn(async () => [
+        { dn: '1000', connections: 1, sealTypeId: 'GSG' }
+    ]),
+    LubricantConnectionSourceError: class LubricantConnectionSourceError extends Error {}
 }));
 
 jest.mock('../../src/utils/logger', () => ({
@@ -106,6 +127,14 @@ beforeEach(() => {
     });
     (prisma.pricelistVersion.findFirst as jest.Mock).mockResolvedValue({ id: 'v-active-test' });
     (prisma.settings.findUnique as jest.Mock).mockResolvedValue(null);
+    (deriveStudnieLubricantConnections as jest.Mock).mockResolvedValue([
+        { dn: '1000', connections: 1, sealTypeId: 'GSG' }
+    ]);
+    (validateLubricantOfferSnapshot as jest.Mock).mockImplementation(async (value: any) => ({
+        ok: true,
+        versionId: value?.enabled ? 'l-active-test' : null,
+        snapshot: value ?? null
+    }));
 });
 
 describe('Studnie Offers CRUD — autoryzacja (IDOR)', () => {
@@ -193,6 +222,82 @@ describe('Studnie Offers CRUD — autoryzacja (IDOR)', () => {
             const auditCall = (logAudit as jest.Mock).mock.calls[0];
             expect(auditCall[3]).toBe('create');
             expect(auditCall[6]).toBeDefined();
+        });
+
+        it('waliduje i przypina snapshot środka poślizgowego do wersji oferty', async () => {
+            (prisma.offers_studnie_rel.findMany as jest.Mock).mockResolvedValue([]);
+            (prisma.offers_studnie_rel.create as jest.Mock).mockResolvedValue({});
+            const lubricant = {
+                enabled: true,
+                rawKg: 0.1,
+                quantityKg: 5,
+                packageKg: 5,
+                packageCount: 1,
+                priceNetto: 225,
+                manualOverride: false,
+                adminApproved: false,
+                connections: [{ dn: 1000, connections: 1, sealTypeId: 'GSG' }],
+                rates: [],
+                version: { id: 'l-active-test', version: 'L1', sha256: 'a'.repeat(64) }
+            };
+
+            const res = await request(app)
+                .post('/api/offers/studnie')
+                .send({
+                    data: [
+                        {
+                            id: 's-lubricant',
+                            clientName: 'ACME',
+                            status: 'draft',
+                            wells: validWellPayload,
+                            lubricant
+                        }
+                    ]
+                });
+
+            const created = (prisma.offers_studnie_rel.create as jest.Mock).mock.calls[0][0].data;
+            expect(res.statusCode).toBe(200);
+            expect(validateLubricantOfferSnapshot).toHaveBeenCalledWith(
+                lubricant,
+                'user',
+                undefined,
+                [{ dn: '1000', connections: 1, sealTypeId: 'GSG' }]
+            );
+            expect(deriveStudnieLubricantConnections).toHaveBeenCalledWith(
+                validWellPayload,
+                'v-active-test'
+            );
+            expect(created.lubricantVersionId).toBe('l-active-test');
+            expect(JSON.parse(created.data).lubricant).toEqual(lubricant);
+        });
+
+        it('odrzuca snapshot wymagający zatwierdzenia administratora', async () => {
+            (prisma.offers_studnie_rel.findMany as jest.Mock).mockResolvedValue([]);
+            (validateLubricantOfferSnapshot as jest.Mock).mockResolvedValue({
+                ok: false,
+                status: 403,
+                code: 'ADMIN_APPROVAL_REQUIRED',
+                error: 'Wymagane zatwierdzenie administratora',
+                versionId: null,
+                snapshot: null
+            });
+
+            const res = await request(app)
+                .post('/api/offers/studnie')
+                .send({
+                    data: [
+                        {
+                            id: 's-lubricant-unapproved',
+                            status: 'draft',
+                            wells: validWellPayload,
+                            lubricant: { enabled: true }
+                        }
+                    ]
+                });
+
+            expect(res.statusCode).toBe(403);
+            expect(res.body.code).toBe('ADMIN_APPROVAL_REQUIRED');
+            expect(prisma.offers_studnie_rel.create).not.toHaveBeenCalled();
         });
 
         it('odrzuca nową pozycję studni z pustą konfiguracją', async () => {

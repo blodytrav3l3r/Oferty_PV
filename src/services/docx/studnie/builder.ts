@@ -171,12 +171,24 @@ export function buildStudnieSectionChildren(
         offerData.transportSeparate === true ||
         offerData.transportSeparate === 1 ||
         offerData.transportSeparate === '1';
+    const lubricant =
+        offerData.lubricant && typeof offerData.lubricant === 'object'
+            ? (offerData.lubricant as {
+                  enabled?: unknown;
+                  quantityKg?: unknown;
+                  priceNetto?: unknown;
+              })
+            : null;
+    const savedTotal = Number(offerData.totalNetto);
+    const savedWellsTotal = Number.isFinite(savedTotal)
+        ? savedTotal - (lubricant?.enabled ? Number(lubricant.priceNetto ?? 0) : 0)
+        : undefined;
     const {
         paragraphs: dnParagraphs,
         summaries,
         grandTotal,
         transportTotal
-    } = buildWellTables(wells, separateTransport, isOrder ? undefined : offerData.totalNetto);
+    } = buildWellTables(wells, separateTransport, isOrder ? undefined : savedWellsTotal);
     children.push(...dnParagraphs);
 
     // 4b. Osobna pozycja transportu (TR-STUDNIE) przed podsumowaniem
@@ -193,9 +205,17 @@ export function buildStudnieSectionChildren(
         });
         grand += transportTotal;
     }
+    const lubricantSummary =
+        lubricant?.enabled && Number(lubricant.priceNetto) > 0
+            ? {
+                  quantityKg: Number(lubricant.quantityKg) || 0,
+                  priceNetto: Number(lubricant.priceNetto) || 0
+              }
+            : undefined;
+    if (lubricantSummary) grand += lubricantSummary.priceNetto;
 
     // 5. Podsumowanie
-    children.push(...buildSummarySection(summaries, grand));
+    children.push(...buildSummarySection(summaries, grand, lubricantSummary));
 
     // 6. Uwagi
     if (notes) {

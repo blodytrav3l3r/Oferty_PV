@@ -21,6 +21,12 @@ export interface RuryOfferData {
     investLocationDescription?: string;
     investContacts?: Array<{ name?: string; phone?: string; email?: string }>;
     items: unknown[];
+    lubricant?: {
+        enabled: boolean;
+        quantityKg: number;
+        packageKg: number;
+        priceNetto: number;
+    } | null;
     transportSeparate?: boolean;
     transportMode?: string;
     transportKm?: number;
@@ -75,6 +81,12 @@ export interface StudnieOfferData {
         zwienczenie?: string;
         transportCost?: number | null;
     }>;
+    lubricant?: {
+        enabled: boolean;
+        quantityKg: number;
+        packageKg: number;
+        priceNetto: number;
+    } | null;
     transportCost: number;
     transportSeparate?: boolean;
     transportKm?: number;

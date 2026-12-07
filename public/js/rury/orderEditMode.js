@@ -113,6 +113,8 @@ async function enterRuryOrderEditMode(orderId) {
             orderCurrentItems = structuredClone(orderData.items);
         }
 
+        await import('./offerLubricant.js').then((module) => module.restore(orderData.lubricant));
+
         if (orderData.kartaBudowy) {
             setTimeout(() => applyCopiedKartaBudowyData(orderData.kartaBudowy), 200);
         }

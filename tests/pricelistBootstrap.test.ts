@@ -55,6 +55,7 @@ function makeClient(input: { versions?: VersionRow[] } = {}) {
         pricelistItemPrecoKonfig: table(),
         pricelistItemPrecoKinety: table(),
         pricelistItemPrecoZakresy: table(),
+        pricelistItemLubricant: table(),
         $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(client))
     };
     return { client: client as unknown as typeof prismaClient, versions, items };
@@ -64,12 +65,12 @@ const SEED_RURY = getSeedRury().length;
 const SEED_STUDNIE = getSeedStudnie().length;
 
 describe('bootstrap cennika: wersja bazowa z seed_*.json', () => {
-    it('brak wersji → trzy APPROVED v1 z jednym effectiveFrom', async () => {
+    it('brak wersji → cztery APPROVED v1 z jednym effectiveFrom', async () => {
         const { client, versions, items } = makeClient();
         const created = await ensureBaselineVersions(client, NOW);
 
-        expect(created.map((c) => c.type)).toEqual(['rury', 'studnie', 'preco']);
-        expect(versions).toHaveLength(3);
+        expect(created.map((c) => c.type)).toEqual(['rury', 'studnie', 'preco', 'lubricant']);
+        expect(versions).toHaveLength(4);
         for (const v of versions) {
             // Kontrakt ID tras: bez `:` z ISO, inaczej export/clone-draft → 400 INVALID_ID.
             expect(v.id).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
@@ -83,13 +84,15 @@ describe('bootstrap cennika: wersja bazowa z seed_*.json', () => {
         expect(versions.map((v) => v.version).sort()).toEqual([
             'Pv1-20261028',
             'Rv1-20261028',
-            'Sv1-20261028'
+            'Sv1-20261028',
+            'Lv1-20261028'
         ]);
         // Pozycje z seeda (klucz `<versionId>:<seedId>`), bez odczytu LIVE.
         const ruryItems = items.filter((r) => String(r.id).startsWith(`${versions[0].id}:`));
         expect(ruryItems).toHaveLength(SEED_RURY);
         expect(items.filter((r) => r.versionId === versions[1].id)).toHaveLength(SEED_STUDNIE);
         expect(items.filter((r) => r.versionId === versions[2].id).length).toBeGreaterThan(0);
+        expect(items.filter((r) => r.versionId === versions[3].id)).toHaveLength(1);
     });
 
     it('drugie wywołanie jest no-op (idempotencja)', async () => {
@@ -97,7 +100,7 @@ describe('bootstrap cennika: wersja bazowa z seed_*.json', () => {
         await ensureBaselineVersions(client, NOW);
         const again = await ensureBaselineVersions(client, NOW);
         expect(again).toEqual([]);
-        expect(versions).toHaveLength(3);
+        expect(versions).toHaveLength(4);
     });
 
     it('oś z samym szkicem nie dostaje APPROVED (ręczna praca nietknięta)', async () => {

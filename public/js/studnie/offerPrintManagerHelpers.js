@@ -111,7 +111,7 @@ function buildDiameterTableHtml(dn, wellsGroup, globalLpOffset, transportCostMap
     return { html, count: wellsGroup.length, totalPrice: groupTotal, nextLp: lp };
 }
 
-function buildOfferSummaryHtml(summaries, totalNettoAll, transportExtra) {
+function buildOfferSummaryHtml(summaries, totalNettoAll, transportExtra, lubricantSnapshot) {
     let html = `<div class="summary-section">
         <h3>Podsumowanie oferty</h3>
         <table class="summary-table">`;
@@ -125,6 +125,18 @@ function buildOfferSummaryHtml(summaries, totalNettoAll, transportExtra) {
     });
 
     let grandNetto = totalNettoAll;
+    const lubricantPrice =
+        lubricantSnapshot && lubricantSnapshot.enabled
+            ? Number(lubricantSnapshot.priceNetto) || 0
+            : 0;
+    if (lubricantPrice > 0) {
+        grandNetto += lubricantPrice;
+        html += `<tr>
+            <td class="text-center">Środek poślizgowy (${Number(lubricantSnapshot.quantityKg) || 0} kg)</td>
+            <td class="text-center">${Number(lubricantSnapshot.packageCount) || 0} wiader</td>
+            <td class="text-center bold">${fmt(lubricantPrice)} PLN</td>
+        </tr>`;
+    }
     const sepTotal = transportExtra ? Number(transportExtra.total) || 0 : 0;
     if (sepTotal > 0) {
         grandNetto += sepTotal;

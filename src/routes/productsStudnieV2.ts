@@ -6,6 +6,7 @@ import { PRICELIST_WRITE_LIMITER } from '../middleware/rateLimiters';
 import { pricelistStudnieDataSchema } from '../validators/offerSchemas';
 import { requireFinitePrice, InvalidPriceError } from '../validators/finiteNumbers';
 import { roundMoney } from '../utils/money';
+import { resolveSealTypeId } from '../services/lubricant/sealTypes';
 import { pricelistLock } from '../middleware/writeLock';
 import { buildXlsx } from '../utils/minimalXlsx';
 import {
@@ -43,6 +44,7 @@ type StudnieProductRaw = {
     name: string;
     category: string;
     componentType: string;
+    sealTypeId: string | null;
     dn: string | null;
     height: number | null;
     weight: number | null;
@@ -81,6 +83,7 @@ interface StudnieProductLegacy {
     name: string;
     category: string;
     componentType: string;
+    sealTypeId: string | null;
     dn: number | string | null;
     height: number | null;
     weight: number | null;
@@ -120,6 +123,7 @@ function fromLegacy(p: Record<string, unknown>): StudnieProductRaw {
         name: String(p.name ?? ''),
         category: String(p.category ?? ''),
         componentType: String(p.componentType ?? ''),
+        sealTypeId: resolveSealTypeId(p),
         dn: p.dn != null ? String(p.dn) : null,
         height: p.height != null ? Number(p.height) : null,
         weight: p.weight != null ? Number(p.weight) : null,
@@ -178,6 +182,7 @@ function toLegacy(p: StudnieProductRaw): StudnieProductLegacy {
         name: p.name,
         category: p.category,
         componentType: p.componentType,
+        sealTypeId: p.sealTypeId,
         dn: dnVal,
         height: p.height,
         weight: p.weight,

@@ -32,6 +32,17 @@ function clearOfferForm() {
     clearOfferFormFields(generateOfferNumberStudnie);
     if (typeof clearOrderNumberField === 'function') clearOrderNumberField();
     wells = [];
+    const lubricantControls = document.getElementById('studnie-lubricant-controls');
+    if (lubricantControls) lubricantControls.dataset.snapshot = '';
+    import('./offerLubricant.js')
+        .then((lubricant) => lubricant.setStudnieLubricantSnapshot(null))
+        .then(() => {
+            if (typeof renderOfferSummary === 'function') renderOfferSummary();
+        })
+        .catch((error) => {
+            if (typeof logger !== 'undefined')
+                logger.warn('offerManager', 'Nie udało się wyczyścić pozycji środka', error);
+        });
     wellCounter = 1;
     currentWellIndex = 0;
     wellDiscounts = {}; // Reset rabatow
@@ -198,6 +209,8 @@ async function loadSavedOfferStudnie(id_or_doc, optionalId, targetSection, preve
     visiblePrzejsciaTypes = new Set(normalized.visiblePrzejsciaTypes || []);
 
     wells = structuredClone(normalized.wells || []);
+    const lubricant = await import('./offerLubricant.js');
+    lubricant.setStudnieLubricantSnapshot(normalized.lubricant || null);
     migrateWellData(wells);
     // Typy custom: zapisane na ofercie + back-compat z pozycji isCustom.
     customPrzejsciaTypes =

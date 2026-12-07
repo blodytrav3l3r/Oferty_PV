@@ -758,15 +758,20 @@ function updateOfferSummary() {
     const totalTransportCostCalc = _moneyRoundTransport(
         importedTransport ? importedTransport.cost : displayTransports * costPerTrip
     );
+    const lubricantSummary = document.getElementById('rury-lubricant-summary');
+    const lubricantPrice =
+        lubricantSummary?.dataset.enabled === 'true'
+            ? Number(lubricantSummary.dataset.priceNetto) || 0
+            : 0;
     const finalTotalNetto = _moneyRoundTransport(
-        totalProductsNetto + totalTransportCostCalc + totalZabezpieczenie
+        totalProductsNetto + totalTransportCostCalc + totalZabezpieczenie + lubricantPrice
     );
     // VAT liczony od zaokrąglonej sumy netto; brutto = netto + zaokrąglony VAT.
     const totalVat = _moneyRoundTransport(finalTotalNetto * 0.23);
     const totalBrutto = _moneyRoundTransport(finalTotalNetto + totalVat);
 
     const elProducts = document.getElementById('sum-netto-products');
-    if (elProducts) elProducts.textContent = fmt(totalProductsNetto) + ' PLN';
+    if (elProducts) elProducts.textContent = fmt(totalProductsNetto + lubricantPrice) + ' PLN';
 
     const elTransport = document.getElementById('sum-transport-cost');
     if (elTransport) {

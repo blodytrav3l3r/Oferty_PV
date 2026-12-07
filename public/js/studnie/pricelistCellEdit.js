@@ -69,7 +69,7 @@ function editStudnieCell(el, field, id) {
     if (!product) return;
     const oldVal = product[field] ?? '';
     const input = document.createElement('input');
-    const isTextField = ['name', 'id', 'dn', 'spocznikH', 'category'].includes(field);
+    const isTextField = ['name', 'id', 'dn', 'spocznikH', 'category', 'sealTypeId'].includes(field);
     input.type = isTextField ? 'text' : 'number';
     if (input.type === 'number') input.step = 'any';
     input.className = 'edit-input';

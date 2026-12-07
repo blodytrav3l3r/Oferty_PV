@@ -48,7 +48,8 @@ function normalizeOfferData(doc) {
             'createdByUserId',
             'createdByUserName',
             'userId',
-            'pricelistVersionId'
+            'pricelistVersionId',
+            'lubricant'
         ];
         for (const key of fields) {
             const val = doc.data[key];

@@ -108,6 +108,7 @@ const EXPORT_COLUMNS = [
     { key: 'name', header: 'Nazwa' },
     { key: 'category', header: 'Kategoria' },
     { key: 'componentType', header: 'Typ komponentu' },
+    { key: 'sealTypeId', header: 'Rodzaj uszczelki ID' },
     { key: 'dn', header: 'DN' },
     { key: 'height', header: 'Wysokość mm' },
     { key: 'weight', header: 'Waga kg' },

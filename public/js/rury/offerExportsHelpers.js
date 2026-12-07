@@ -184,6 +184,29 @@ function buildOfferXlsxRows(offer, transportAllocation, costPerTrip, xlsxTranspo
         });
     });
 
+    const lubricant = offer.lubricant?.enabled ? offer.lubricant : null;
+    const lubricantPrice = Number(lubricant?.priceNetto) || 0;
+    const lubricantQuantity = Number(lubricant?.quantityKg) || 0;
+    if (lubricant && lubricantPrice > 0) {
+        const pricePerKg = lubricantQuantity > 0 ? lubricantPrice / lubricantQuantity : 0;
+        rows.push([
+            '',
+            'LUBRICANT',
+            `Środek poślizgowy (${lubricantQuantity} kg, ${Number(lubricant.packageCount) || 0} wiader)`,
+            '',
+            pricePerKg,
+            lubricantQuantity,
+            '',
+            '',
+            pricePerKg,
+            '',
+            lubricantPrice,
+            _moneyRoundXlsx(lubricantPrice * 1.23),
+            ''
+        ]);
+        totalNetto += lubricantPrice;
+    }
+
     // Osobna pozycja: koszt nie siedzi w cenach jednostkowych — dolicz raz do sumy.
     if (offer.transportSeparate) totalNetto += _moneyRoundXlsx(transportCost);
     totalNetto = _moneyRoundXlsx(totalNetto);
@@ -243,6 +266,7 @@ function buildOfferXlsxMetaRows(offer, itemRowMap = /** @type {Record<number, nu
     ]);
     metaRows.push(['transportMode', offer.transportMode || 'full']);
     metaRows.push(['transportSeparate', offer.transportSeparate ? '1' : '0']);
+    metaRows.push(['lubricant', JSON.stringify(offer.lubricant || null)]);
     if (offer.transportAllocation) {
         metaRows.push(['transportAllocation', JSON.stringify(offer.transportAllocation)]);
     }

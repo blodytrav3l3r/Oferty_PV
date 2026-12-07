@@ -16,6 +16,15 @@ import { isUniqueConstraintError, mapPrismaError } from '../../utils/prismaError
 import { HOT_TX_OPTS } from '../../utils/hotTx';
 import { roundMoney } from '../../utils/money';
 import {
+    isEnabledLubricantSnapshot,
+    validateLubricantOfferSnapshot,
+    type LubricantSnapshotValidation
+} from '../../services/lubricant/offerSnapshot';
+import {
+    deriveStudnieLubricantConnections,
+    LubricantConnectionSourceError
+} from '../../services/lubricant/connections';
+import {
     claimIdempotencyKey,
     completeIdempotencyKey,
     idempotencyKeyFrom
@@ -37,6 +46,54 @@ import {
 
 const router = express.Router();
 const uuidv4 = crypto.randomUUID.bind(crypto);
+
+function offerLubricantSnapshot(data: string | null | undefined): unknown {
+    if (!data) return undefined;
+    try {
+        return (JSON.parse(data) as Record<string, unknown>).lubricant;
+    } catch {
+        return undefined;
+    }
+}
+
+async function validateStudnieLubricantForWells(
+    value: unknown,
+    role: string | null,
+    previousValue: unknown,
+    wells: unknown,
+    pricelistVersionId: string | null | undefined
+): Promise<LubricantSnapshotValidation> {
+    if (!isEnabledLubricantSnapshot(value)) {
+        return validateLubricantOfferSnapshot(value, role, previousValue);
+    }
+    if (!pricelistVersionId) {
+        return {
+            ok: false,
+            status: 409,
+            code: 'LUBRICANT_PRODUCT_VERSION_UNAVAILABLE',
+            error: 'Nie można zweryfikować uszczelek bez przypiętej wersji cennika studni',
+            versionId: null,
+            snapshot: null
+        };
+    }
+    try {
+        const expectedConnections = await deriveStudnieLubricantConnections(
+            wells,
+            pricelistVersionId
+        );
+        return validateLubricantOfferSnapshot(value, role, previousValue, expectedConnections);
+    } catch (error) {
+        if (!(error instanceof LubricantConnectionSourceError)) throw error;
+        return {
+            ok: false,
+            status: 400,
+            code: error.code,
+            error: error.message,
+            versionId: null,
+            snapshot: null
+        };
+    }
+}
 
 const ORDERED_WELL_WHITELIST = new Set<string>([]);
 
@@ -639,6 +696,7 @@ router.post(
                 version: number | null;
                 totalPrice: number | null;
                 pricelistVersionId: string | null;
+                lubricantVersionId: string | null;
                 offer_number: string | null;
             }> =
                 incomingIds.length > 0
@@ -654,6 +712,7 @@ router.post(
                                   version: true,
                                   totalPrice: true,
                                   pricelistVersionId: true,
+                                  lubricantVersionId: true,
                                   offer_number: true
                               }
                           }),
@@ -802,6 +861,54 @@ router.post(
                     }
                     retryGeneratedResults.push({ id: docId, ok: true, number: old.offer_number });
                     continue;
+                }
+
+                const nestedData =
+                    o.data && typeof o.data === 'object' && !Array.isArray(o.data)
+                        ? (o.data as Record<string, unknown>)
+                        : null;
+                const hasLubricantSnapshot =
+                    Object.prototype.hasOwnProperty.call(o, 'lubricant') ||
+                    Boolean(
+                        nestedData && Object.prototype.hasOwnProperty.call(nestedData, 'lubricant')
+                    );
+                const previousLubricant = offerLubricantSnapshot(old?.data);
+                const lubricantValue = hasLubricantSnapshot
+                    ? Object.prototype.hasOwnProperty.call(o, 'lubricant')
+                        ? o.lubricant
+                        : nestedData?.lubricant
+                    : previousLubricant;
+                const requestedProductStamp =
+                    old && typeof o.pricelistVersionId === 'string' ? o.pricelistVersionId : '';
+                const productVersionId = old
+                    ? requestedProductStamp && requestedProductStamp === activeStudnieId
+                        ? requestedProductStamp
+                        : (old.pricelistVersionId ?? frozenStudnieVersionId)
+                    : frozenStudnieVersionId;
+                const lubricantWells =
+                    getIncomingWellsIfProvided(o as Record<string, unknown>) ??
+                    extractWellsFromOfferData(old?.data ?? null);
+                const lubricantValidation = await validateStudnieLubricantForWells(
+                    lubricantValue,
+                    authReq.user?.role ?? null,
+                    previousLubricant,
+                    lubricantWells,
+                    productVersionId
+                );
+                if (!lubricantValidation.ok) {
+                    const issue = {
+                        error: lubricantValidation.error,
+                        code: lubricantValidation.code
+                    };
+                    if (idemKey)
+                        await completeIdempotencyKey(
+                            idemUser,
+                            idemEndpoint,
+                            idemKey,
+                            lubricantValidation.status ?? 400,
+                            issue
+                        );
+                    return res.status(lubricantValidation.status ?? 400).json(issue);
                 }
                 if (!old && !frozenStudnieVersionId) {
                     // Etap 1: nowa oferta bez aktywnego cennika nie ma z czego
@@ -958,6 +1065,14 @@ router.post(
                     generateOfferNumber: _generateNumber,
                     ...blobSrc
                 } = o as Record<string, unknown>;
+                if (hasLubricantSnapshot) {
+                    blobSrc.lubricant = Object.prototype.hasOwnProperty.call(o, 'lubricant')
+                        ? o.lubricant
+                        : nestedData?.lubricant;
+                } else if (old) {
+                    const previousLubricant = offerLubricantSnapshot(old.data);
+                    if (previousLubricant !== undefined) blobSrc.lubricant = previousLubricant;
+                }
                 const postClientVersion = typeof o.version === 'number' ? o.version : null;
                 // Pieczątka: awans tylko dla update i tylko do bieżącej ACTIVE;
                 // rozjazd = 409 (fail całego batcha jak 403 wyżej). Create
@@ -1010,7 +1125,10 @@ router.post(
                         wellCount,
                         totalPrice,
                         // F3 freeze: nowy dokument = aktywna wersja (null = legacy).
-                        pricelistVersionId: frozenStudnieVersionId
+                        pricelistVersionId: frozenStudnieVersionId,
+                        ...(hasLubricantSnapshot
+                            ? { lubricantVersionId: lubricantValidation.versionId }
+                            : {})
                     },
                     update: {
                         userId: effectiveUserId,
@@ -1027,7 +1145,10 @@ router.post(
                         totalPrice,
                         // Awans pieczątki po „Przelicz do aktywnego"
                         // (tylko update ze stampem == ACTIVE).
-                        ...(requestedStamp ? { pricelistVersionId: requestedStamp } : {})
+                        ...(requestedStamp ? { pricelistVersionId: requestedStamp } : {}),
+                        ...(hasLubricantSnapshot
+                            ? { lubricantVersionId: lubricantValidation.versionId }
+                            : {})
                     },
                     auditAction,
                     auditOld,
@@ -1143,6 +1264,8 @@ router.put(
                 totalPrice: number | null;
                 version: number | null;
                 history: string | null;
+                lubricantVersionId: string | null;
+                pricelistVersionId: string | null;
                 state: string | null;
                 createdAt: string | null;
                 updatedAt: string | null;
@@ -1159,6 +1282,8 @@ router.put(
                                   totalPrice: true,
                                   version: true,
                                   history: true,
+                                  lubricantVersionId: true,
+                                  pricelistVersionId: true,
                                   state: true,
                                   createdAt: true,
                                   updatedAt: true
@@ -1284,6 +1409,47 @@ router.put(
                 // P0-D2: version to kolumna (top-level o.version), nie blob o.data.
                 const putClientVersion = typeof o.version === 'number' ? o.version : null;
                 const putOld = existingById.get(docId);
+                const nestedData =
+                    o.data && typeof o.data === 'object' && !Array.isArray(o.data)
+                        ? (o.data as Record<string, unknown>)
+                        : null;
+                const hasLubricantSnapshot =
+                    Object.prototype.hasOwnProperty.call(o, 'lubricant') ||
+                    Boolean(
+                        nestedData && Object.prototype.hasOwnProperty.call(nestedData, 'lubricant')
+                    );
+                const previousLubricant = offerLubricantSnapshot(putOld?.data);
+                const lubricantValue = hasLubricantSnapshot
+                    ? Object.prototype.hasOwnProperty.call(o, 'lubricant')
+                        ? o.lubricant
+                        : nestedData?.lubricant
+                    : previousLubricant;
+                const requestedProductStamp =
+                    putOld && typeof o.pricelistVersionId === 'string' ? o.pricelistVersionId : '';
+                let productVersionId = putOld
+                    ? requestedProductStamp && requestedProductStamp === putActiveStudnieId
+                        ? requestedProductStamp
+                        : putOld.pricelistVersionId
+                    : putActiveStudnieId;
+                if (!productVersionId && isEnabledLubricantSnapshot(lubricantValue)) {
+                    productVersionId = (await resolveActive('studnie'))?.id ?? null;
+                }
+                const lubricantWells =
+                    getIncomingWellsIfProvided(o) ??
+                    extractWellsFromOfferData(putOld?.data ?? null);
+                const lubricantValidation = await validateStudnieLubricantForWells(
+                    lubricantValue,
+                    authReq.user?.role ?? null,
+                    previousLubricant,
+                    lubricantWells,
+                    productVersionId
+                );
+                if (!lubricantValidation.ok) {
+                    return res.status(lubricantValidation.status ?? 400).json({
+                        error: lubricantValidation.error,
+                        code: lubricantValidation.code
+                    });
+                }
                 // Pieczątka: awans tylko dla update i tylko do bieżącej ACTIVE;
                 // rozjazd = 409 (fail całego batcha jak 403 wyżej).
                 const requestedPutStamp =
@@ -1300,6 +1466,26 @@ router.put(
                 // nie może wycinać studni: chore dane ze starego wiersza.
                 // Jawne wells (także puste []) lub jawne data = zamierzony zapis.
                 let putDataStr = o.data ? JSON.stringify(o.data) : '{}';
+                const hasPutData =
+                    o.data !== null && typeof o.data === 'object' && !Array.isArray(o.data);
+                if (
+                    !hasPutData &&
+                    (o as Record<string, unknown>).wells === undefined &&
+                    putOld?.data
+                ) {
+                    putDataStr = putOld.data;
+                } else if (hasLubricantSnapshot || putOld?.data) {
+                    const putData = hasPutData
+                        ? { ...(o.data as Record<string, unknown>) }
+                        : (JSON.parse(putDataStr) as Record<string, unknown>);
+                    const previousLubricant = offerLubricantSnapshot(putOld?.data);
+                    if (hasLubricantSnapshot)
+                        putData.lubricant = Object.prototype.hasOwnProperty.call(o, 'lubricant')
+                            ? o.lubricant
+                            : nestedData?.lubricant;
+                    else if (previousLubricant !== undefined) putData.lubricant = previousLubricant;
+                    putDataStr = JSON.stringify(putData);
+                }
                 let putTotalPrice = totalPricePut;
                 if (
                     (o as Record<string, unknown>).wells === undefined &&
@@ -1410,7 +1596,10 @@ router.put(
                         history: JSON.stringify(putHistory),
                         data: putDataStr,
                         wellCount: putWellCount,
-                        totalPrice: putTotalPrice
+                        totalPrice: putTotalPrice,
+                        ...(hasLubricantSnapshot
+                            ? { lubricantVersionId: lubricantValidation.versionId }
+                            : {})
                     },
                     update: {
                         userId: putUserId,
@@ -1425,6 +1614,9 @@ router.put(
                         data: putDataStr,
                         wellCount: putWellCount,
                         totalPrice: putTotalPrice,
+                        ...(hasLubricantSnapshot
+                            ? { lubricantVersionId: lubricantValidation.versionId }
+                            : {}),
                         // Awans pieczątki po „Przelicz do aktywnego"
                         // (tylko update ze stampem == ACTIVE).
                         ...(requestedPutStamp ? { pricelistVersionId: requestedPutStamp } : {})

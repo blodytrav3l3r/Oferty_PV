@@ -297,6 +297,10 @@ async function finalizeOrderFromOffer(offer, kartaBudowyData) {
             )
         );
 
+        const lubricantModule = await import('./offerLubricant.js');
+        const lubricantOriginalSnapshot = lubricantModule.getSnapshot();
+        const lubricantSnapshot = await lubricantModule.snapshotForSave(snapshotItems);
+
         const orderItems = structuredClone(snapshotItems);
         orderItems.forEach((it) => {
             it.orderedQuantity = it.orderedQuantity || it.quantity || 0;
@@ -346,6 +350,7 @@ async function finalizeOrderFromOffer(offer, kartaBudowyData) {
                 '',
             originalSnapshot: {
                 items: snapshotItems,
+                lubricant: lubricantOriginalSnapshot,
                 transportSourceItems: structuredClone(offer.items || []),
                 transportKm,
                 transportRate,
@@ -389,6 +394,7 @@ async function finalizeOrderFromOffer(offer, kartaBudowyData) {
             ...(!currentRuryTransportSeparate ? { transportAllocation: orderAllocation } : {}),
             zabezpieczenieTransportuEnabled: !!window.zabezpieczenieTransportuEnabled,
             items: orderItems,
+            lubricant: lubricantSnapshot || null,
             kartaBudowy: kartaBudowyData,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -455,6 +461,14 @@ async function saveRuryOrder() {
             : null;
     const snapshot = orderData.originalSnapshot;
     const snapshotItems = snapshot?.transportSourceItems || snapshot?.items || [];
+    let lubricantSnapshot;
+    try {
+        const lubricantModule = await import('./offerLubricant.js');
+        lubricantSnapshot = await lubricantModule.snapshotForSave(orderCurrentItems || []);
+    } catch (error) {
+        showToast(error?.message || 'Nie udało się przeliczyć środka poślizgowego', 'error');
+        return;
+    }
     const snapshotCost = snapshot
         ? Number(snapshot.transportCost) ||
           withOfferTransportFlags(snapshot, () => getRuryTransportCount(snapshotItems)) *
@@ -483,6 +497,7 @@ async function saveRuryOrder() {
     const updatedOrderData = {
         ...orderData,
         items: structuredClone(orderCurrentItems || []),
+        lubricant: lubricantSnapshot || orderData.lubricant || null,
         transportKm: Number(document.getElementById('transport-km')?.value || 0),
         transportRate: Number(document.getElementById('transport-rate')?.value || 0),
         transportMode: currentRuryTransportMode || 'full',

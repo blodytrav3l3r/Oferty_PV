@@ -57,7 +57,8 @@ async function verifyOrInsert(artifact: ActivePackage, apply: boolean): Promise<
                     itemsStudnie: true,
                     itemsPrecoKonfig: true,
                     itemsPrecoKinety: true,
-                    itemsPrecoZakresy: true
+                    itemsPrecoZakresy: true,
+                    itemsLubricant: true
                 }
             });
             if (
@@ -79,6 +80,10 @@ async function verifyOrInsert(artifact: ActivePackage, apply: boolean): Promise<
                     unknown
                 >[],
                 pricelist_item_preco_zakresy: rows.itemsPrecoZakresy as unknown as Record<
+                    string,
+                    unknown
+                >[],
+                pricelist_item_lubricant: rows.itemsLubricant as unknown as Record<
                     string,
                     unknown
                 >[]
@@ -116,7 +121,7 @@ async function verifyOrInsert(artifact: ActivePackage, apply: boolean): Promise<
     }
     if (!apply) {
         console.info(
-            `Dry-run: można zaimportować 3 wersje i ${Object.values(artifact.counts).reduce((sum, count) => sum + count, 0)} pozycji; SHA-256 ${artifact.sha256}.`
+            `Dry-run: można zaimportować ${TYPES.length} wersje i ${Object.values(artifact.counts).reduce((sum, count) => sum + count, 0)} pozycji; SHA-256 ${artifact.sha256}.`
         );
         return;
     }
@@ -158,6 +163,10 @@ async function verifyOrInsert(artifact: ActivePackage, apply: boolean): Promise<
                 await tx.pricelistItemPrecoZakresy.createMany({
                     data: typedRows.pricelist_item_preco_zakresy as Prisma.PricelistItemPrecoZakresyCreateManyInput[]
                 });
+            if (typedRows.pricelist_item_lubricant.length)
+                await tx.pricelistItemLubricant.createMany({
+                    data: typedRows.pricelist_item_lubricant as Prisma.PricelistItemLubricantCreateManyInput[]
+                });
         }
         for (const type of TYPES) {
             const versionId = artifact.activeOverrides[type];
@@ -167,7 +176,7 @@ async function verifyOrInsert(artifact: ActivePackage, apply: boolean): Promise<
                 });
         }
     });
-    console.info(`Zaimportowano 3 aktywne cenniki; SHA-256 ${artifact.sha256}.`);
+    console.info(`Zaimportowano ${TYPES.length} aktywne cenniki; SHA-256 ${artifact.sha256}.`);
 }
 
 async function main(): Promise<void> {
@@ -189,7 +198,7 @@ async function main(): Promise<void> {
     if (validateOnly) {
         const totalItems = Object.values(artifact.counts).reduce((sum, count) => sum + count, 0);
         console.info(
-            `Pakiet cenników poprawny: 3 aktywne wersje, ${totalItems} pozycji; SHA-256 ${artifact.sha256}.`
+            `Pakiet cenników poprawny: ${TYPES.length} aktywne wersje, ${totalItems} pozycji; SHA-256 ${artifact.sha256}.`
         );
         return;
     }

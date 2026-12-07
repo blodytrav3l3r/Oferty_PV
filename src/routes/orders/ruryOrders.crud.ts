@@ -38,6 +38,11 @@ import {
     syncOrderPositionIds
 } from '../../services/orderPositionIds';
 import { IdPzkAllocatorError } from '../../services/idPzkAllocator';
+import { deriveRuryLubricantConnections } from '../../services/lubricant/connections';
+import {
+    lubricantEnabledInOfferData,
+    validateLubricantOfferSnapshot
+} from '../../services/lubricant/offerSnapshot';
 
 const router = express.Router();
 
@@ -257,14 +262,27 @@ router.put(
                     const clientVersion =
                         typeof clientVersionRaw === 'number' ? clientVersionRaw : null;
                     const newData = { ...rest };
-                    const dataStr = JSON.stringify(newData);
 
                     const createdAt = normalizeDate(createdAtRaw);
 
                     const old = await tx.orders_rury_rel.findUnique({
                         where: { id: docId },
-                        select: { data: true, userId: true, version: true, offerId: true }
+                        select: {
+                            data: true,
+                            userId: true,
+                            version: true,
+                            offerId: true,
+                            pricelistVersionId: true
+                        }
                     });
+                    const previousData = parseJsonField<Record<string, unknown>>(old?.data, {});
+                    const previousLubricant = previousData.lubricant;
+                    if (
+                        !Object.prototype.hasOwnProperty.call(newData, 'lubricant') &&
+                        previousLubricant
+                    ) {
+                        newData.lubricant = previousLubricant;
+                    }
 
                     // P0.1: zapis wymaga prawa względem STAREGO właściciela,
                     // zmiana opiekuna — dodatkowo względem NOWEGO.
@@ -288,6 +306,65 @@ router.put(
                     if (!old || nextOfferId !== (old.offerId || '')) {
                         await assertOrderOfferLinkAccess(tx, authReq.user, nextOfferId, 'rury');
                     }
+                    const lubricant = newData.lubricant;
+                    const linkedOffer = nextOfferId
+                        ? await tx.offers_rel.findUnique({
+                              where: { id: nextOfferId },
+                              select: { data: true }
+                          })
+                        : null;
+                    const linkedOfferLubricantEnabled =
+                        lubricantEnabledInOfferData(linkedOffer?.data) ?? false;
+                    let expectedConnections;
+                    if (
+                        lubricant &&
+                        typeof lubricant === 'object' &&
+                        !Array.isArray(lubricant) &&
+                        (lubricant as Record<string, unknown>).enabled === true
+                    ) {
+                        const productVersionId = stampForOrder(stamps, nextOfferId);
+                        if (!productVersionId) {
+                            throw {
+                                status: 409,
+                                code: 'LUBRICANT_CATALOG_UNAVAILABLE',
+                                message: 'Brak przypiętej wersji cennika Rur do weryfikacji środka'
+                            };
+                        }
+                        try {
+                            expectedConnections = await deriveRuryLubricantConnections(
+                                Array.isArray(newData.items) ? newData.items : previousData.items,
+                                productVersionId,
+                                true
+                            );
+                        } catch (error) {
+                            throw {
+                                status: 400,
+                                code:
+                                    error && typeof error === 'object' && 'code' in error
+                                        ? String(error.code)
+                                        : 'INVALID_LUBRICANT_CONNECTION_SOURCE',
+                                message:
+                                    error instanceof Error
+                                        ? error.message
+                                        : 'Nieprawidłowe pozycje zamówienia Rur'
+                            };
+                        }
+                    }
+                    const validation = await validateLubricantOfferSnapshot(
+                        lubricant,
+                        authReq.user?.role ?? null,
+                        previousLubricant,
+                        expectedConnections,
+                        linkedOfferLubricantEnabled
+                    );
+                    if (!validation.ok) {
+                        throw {
+                            status: validation.status ?? 400,
+                            code: validation.code,
+                            message: validation.error
+                        };
+                    }
+                    const dataStr = JSON.stringify(newData);
                     // P0-D2: predykat wersji w zapisie (kolumna wygrywa z blobem).
                     // Twarda blokada: brak wiersza = stara sesja = przepusc (chroni 409).
                     await assertDocLockForWrite(tx, {
@@ -375,8 +452,9 @@ router.put(
                 return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
             }
             const accessError = e as { status?: number; message?: string; code?: string };
-            if (accessError.status === 403 || accessError.status === 404) {
-                return res.status(accessError.status).json({
+            const accessStatus = accessError.status;
+            if ([400, 403, 404, 409].includes(accessStatus ?? 0)) {
+                return res.status(accessStatus ?? 400).json({
                     error: accessError.message || 'Brak uprawnień',
                     ...(accessError.code ? { code: accessError.code } : {})
                 });
@@ -446,7 +524,15 @@ router.patch(
 
             const o = await prisma.orders_rury_rel.findUnique({
                 where: { id: docId },
-                select: { id: true, userId: true, status: true, data: true, version: true }
+                select: {
+                    id: true,
+                    userId: true,
+                    status: true,
+                    data: true,
+                    version: true,
+                    offerId: true,
+                    pricelistVersionId: true
+                }
             });
             // P0.1: PATCH wymaga prawa względem właściciela (404 aby nie zdradzać istnienia).
             const isEditAllowed = canWriteDoc(authReq.user, o?.userId);
@@ -472,6 +558,63 @@ router.patch(
             // P0-D2: version to kolumna, nie blob.
             const patchVersion = typeof req.body.version === 'number' ? req.body.version : null;
             delete updatedData.version;
+
+            const linkedOffer = o.offerId
+                ? await prisma.offers_rel.findUnique({
+                      where: { id: o.offerId },
+                      select: { data: true }
+                  })
+                : null;
+            const linkedOfferLubricantEnabled =
+                lubricantEnabledInOfferData(linkedOffer?.data) ?? false;
+            let expectedConnections;
+            if (
+                updatedData.lubricant &&
+                typeof updatedData.lubricant === 'object' &&
+                !Array.isArray(updatedData.lubricant) &&
+                (updatedData.lubricant as Record<string, unknown>).enabled === true
+            ) {
+                const stamps = await loadOrderStamps('rury', [o.offerId || '']);
+                const productVersionId =
+                    o.pricelistVersionId ?? stampForOrder(stamps, o.offerId || '');
+                if (!productVersionId) {
+                    return res.status(409).json({
+                        error: 'Brak przypiętej wersji cennika Rur do weryfikacji środka',
+                        code: 'LUBRICANT_CATALOG_UNAVAILABLE'
+                    });
+                }
+                try {
+                    expectedConnections = await deriveRuryLubricantConnections(
+                        updatedData.items,
+                        productVersionId,
+                        true
+                    );
+                } catch (error) {
+                    return res.status(400).json({
+                        error:
+                            error instanceof Error
+                                ? error.message
+                                : 'Nieprawidłowe pozycje zamówienia Rur',
+                        code:
+                            error && typeof error === 'object' && 'code' in error
+                                ? String(error.code)
+                                : 'INVALID_LUBRICANT_CONNECTION_SOURCE'
+                    });
+                }
+            }
+            const lubricantValidation = await validateLubricantOfferSnapshot(
+                updatedData.lubricant,
+                authReq.user?.role ?? null,
+                oldData.lubricant,
+                expectedConnections,
+                linkedOfferLubricantEnabled
+            );
+            if (!lubricantValidation.ok) {
+                return res.status(lubricantValidation.status ?? 400).json({
+                    error: lubricantValidation.error,
+                    code: lubricantValidation.code
+                });
+            }
 
             const newStatus = req.body.status || o.status;
             // P0.1: zmiana opiekuna wymaga prawa względem NOWEGO userId.
@@ -536,6 +679,16 @@ router.patch(
             searchCache.invalidateAll();
             res.json({ ok: true });
         } catch (e: unknown) {
+            const lubricantError = e as { status?: number; code?: string; message?: string };
+            if (
+                [400, 403, 409].includes(lubricantError.status ?? 0) &&
+                lubricantError.code !== 'VERSION_CONFLICT'
+            ) {
+                return res.status(lubricantError.status ?? 400).json({
+                    error: lubricantError.message || 'Nieprawidłowy snapshot środka poślizgowego',
+                    ...(lubricantError.code ? { code: lubricantError.code } : {})
+                });
+            }
             if (e instanceof OrderPositionIdentityError) {
                 return res.status(409).json({ error: e.message, code: 'ORDER_POSITION_IDENTITY' });
             }

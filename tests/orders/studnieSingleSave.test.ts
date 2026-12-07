@@ -3,6 +3,8 @@ import express from 'express';
 import studnieOrdersRouter from '../../src/routes/orders/studnieOrders.crud';
 import prisma from '../../src/prismaClient';
 import { logAudit } from '../../src/services/auditService';
+import { validateLubricantOfferSnapshot } from '../../src/services/lubricant/offerSnapshot';
+import { deriveStudnieLubricantConnections } from '../../src/services/lubricant/connections';
 
 const mockedLogAudit = logAudit as unknown as jest.Mock;
 const mockedAllocateOrderPositionIds = jest.requireMock('../../src/services/idPzkAllocator')
@@ -23,6 +25,62 @@ jest.mock('../../src/middleware/rateLimiters', () => ({
 
 jest.mock('../../src/services/auditService', () => ({
     logAudit: jest.fn()
+}));
+
+jest.mock('../../src/services/lubricant/offerSnapshot', () => ({
+    isEnabledLubricantSnapshot: (value: any) => value?.enabled === true,
+    lubricantEnabledInOfferData: (data: unknown) => {
+        try {
+            const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+            return typeof parsed?.lubricant?.enabled === 'boolean'
+                ? parsed.lubricant.enabled
+                : null;
+        } catch {
+            return null;
+        }
+    },
+    validateLubricantOfferSnapshot: jest.fn(
+        async (
+            value: any,
+            _role: unknown,
+            _previous: unknown,
+            _connections: unknown,
+            expectedEnabled: boolean | null
+        ) => {
+            if (expectedEnabled === true && value?.enabled !== true) {
+                return {
+                    ok: false,
+                    status: 400,
+                    code: 'LUBRICANT_OFFER_STATE_MISMATCH',
+                    error: 'state mismatch'
+                };
+            }
+            if (
+                value?.enabled !== undefined &&
+                expectedEnabled != null &&
+                value.enabled !== expectedEnabled
+            ) {
+                return {
+                    ok: false,
+                    status: 400,
+                    code: 'LUBRICANT_OFFER_STATE_MISMATCH',
+                    error: 'state mismatch'
+                };
+            }
+            return {
+                ok: true,
+                versionId: value?.enabled ? 'l-active-test' : null,
+                snapshot: value ?? null
+            };
+        }
+    )
+}));
+
+jest.mock('../../src/services/lubricant/connections', () => ({
+    deriveStudnieLubricantConnections: jest.fn(async () => [
+        { dn: '1000', connections: 2, sealTypeId: 'GSG' }
+    ]),
+    LubricantConnectionSourceError: class LubricantConnectionSourceError extends Error {}
 }));
 
 jest.mock('../../src/services/idPzkAllocator', () => ({
@@ -109,6 +167,9 @@ beforeEach(() => {
     let nextIdPzk = 1n;
     (prisma.pricelistVersion.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.settings.findUnique as jest.Mock).mockResolvedValue(null);
+    (deriveStudnieLubricantConnections as jest.Mock).mockResolvedValue([
+        { dn: '1000', connections: 2, sealTypeId: 'GSG' }
+    ]);
     (prisma.order_positions.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.order_positions.create as jest.Mock).mockImplementation(async () => ({
         idPzk: nextIdPzk++
@@ -132,12 +193,158 @@ beforeEach(() => {
         userId: 'user-id'
     });
     (prisma.offers_studnie_rel.findMany as jest.Mock).mockResolvedValue([
-        { id: 'offer-1', pricelistVersionId: null }
+        { id: 'offer-1', pricelistVersionId: 'v-offer-test' }
     ]);
+    (validateLubricantOfferSnapshot as jest.Mock).mockImplementation(
+        async (
+            value: any,
+            _role: unknown,
+            _previous: unknown,
+            _connections: unknown,
+            expectedEnabled: boolean | null
+        ) => {
+            if (expectedEnabled === true && value?.enabled !== true) {
+                return {
+                    ok: false,
+                    status: 400,
+                    code: 'LUBRICANT_OFFER_STATE_MISMATCH',
+                    error: 'state mismatch'
+                };
+            }
+            if (
+                value?.enabled !== undefined &&
+                expectedEnabled != null &&
+                value.enabled !== expectedEnabled
+            ) {
+                return {
+                    ok: false,
+                    status: 400,
+                    code: 'LUBRICANT_OFFER_STATE_MISMATCH',
+                    error: 'state mismatch'
+                };
+            }
+            return {
+                ok: true,
+                versionId: value?.enabled ? 'l-active-test' : null,
+                snapshot: value ?? null
+            };
+        }
+    );
     mockedPrisma.$transaction.mockImplementation(async (fn: any) => fn(prisma));
 });
 
 describe('P1 HIGH — single-order save + optimistic concurrency', () => {
+    test('PUT waliduje snapshot środka względem uszczelek z wells i pieczątki oferty', async () => {
+        const wells = [{ id: 'well-1', dn: 1000, connections: 99 }];
+        const lubricant = { enabled: true, connections: [{ dn: 1000, connections: 99 }] };
+        mockedPrisma.orders_studnie_rel.findUnique.mockResolvedValue(null);
+        (prisma.offers_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
+            id: 'offer-1',
+            userId: 'user-id',
+            data: JSON.stringify({ lubricant: { enabled: true } })
+        });
+
+        const res = await request(createApp())
+            .put('/api/orders-studnie')
+            .send({
+                data: [
+                    {
+                        id: 'o-lubricant',
+                        offerStudnieId: 'offer-1',
+                        wells,
+                        lubricant
+                    }
+                ]
+            });
+
+        expect(res.status).toBe(200);
+        expect(deriveStudnieLubricantConnections).toHaveBeenCalledWith(wells, 'v-offer-test');
+        expect(validateLubricantOfferSnapshot).toHaveBeenCalledWith(
+            lubricant,
+            'user',
+            undefined,
+            [{ dn: '1000', connections: 2, sealTypeId: 'GSG' }],
+            true
+        );
+    });
+
+    test('PATCH waliduje snapshot względem wells zamówienia i cennika powiązanej oferty', async () => {
+        const wells = [{ id: 'well-existing', dn: 1000 }];
+        const lubricant = { enabled: true, connections: [{ dn: 1000, connections: 99 }] };
+        (prisma.orders_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
+            id: 'o-patch-lubricant',
+            userId: 'user-id',
+            offerStudnieId: 'offer-1',
+            status: 'new',
+            version: 1,
+            pricelistVersionId: 'v-stale-order-stamp',
+            data: JSON.stringify({ wells })
+        });
+        (prisma.offers_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
+            id: 'offer-1',
+            userId: 'user-id',
+            data: JSON.stringify({ lubricant: { enabled: true } })
+        });
+
+        const res = await request(createApp())
+            .patch('/api/orders-studnie/o-patch-lubricant')
+            .send({ lubricant });
+
+        expect(res.status).toBe(200);
+        expect(deriveStudnieLubricantConnections).toHaveBeenCalledWith(wells, 'v-offer-test');
+        expect(validateLubricantOfferSnapshot).toHaveBeenCalledWith(
+            lubricant,
+            'user',
+            undefined,
+            [{ dn: '1000', connections: 2, sealTypeId: 'GSG' }],
+            true
+        );
+    });
+
+    test('PATCH odrzuca wyłączenie środka aktywnego w powiązanej ofercie', async () => {
+        (prisma.orders_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
+            id: 'o-disable-lubricant',
+            userId: 'user-id',
+            offerStudnieId: 'offer-1',
+            status: 'new',
+            version: 1,
+            data: JSON.stringify({ wells: [] })
+        });
+        (prisma.offers_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
+            id: 'offer-1',
+            userId: 'user-id',
+            data: JSON.stringify({ lubricant: { enabled: true } })
+        });
+
+        const res = await request(createApp())
+            .patch('/api/orders-studnie/o-disable-lubricant')
+            .send({
+                lubricant: {
+                    enabled: false,
+                    rawKg: 0,
+                    quantityKg: 0,
+                    packageKg: 5,
+                    packageCount: 0,
+                    priceNetto: 0,
+                    manualOverride: false,
+                    adminApproved: false,
+                    connections: [],
+                    rates: [],
+                    version: null
+                }
+            });
+
+        expect(validateLubricantOfferSnapshot).toHaveBeenCalledWith(
+            expect.objectContaining({ enabled: false }),
+            'user',
+            undefined,
+            undefined,
+            true
+        );
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('LUBRICANT_OFFER_STATE_MISMATCH');
+    });
+
     test('PUT create reserves IDs for a large well list in one batch', async () => {
         const wells = Array.from({ length: 1038 }, (_value, index) => ({
             id: `well-${index + 1}`

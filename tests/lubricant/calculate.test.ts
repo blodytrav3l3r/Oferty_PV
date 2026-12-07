@@ -81,6 +81,21 @@ describe('calculateLubricant', () => {
         expect(result.rates.every((rate) => rate.source === 'TABLE')).toBe(true);
     });
 
+    it('uses the active version rates and package price supplied by the server adapter', () => {
+        const result = calculateLubricant(
+            [{ dn: 200, connections: 51 }],
+            {},
+            {
+                packageKg: 10,
+                pricePerKg: 20,
+                rates: [{ dn: '200', kgPerConnection: 0.1 }]
+            }
+        );
+
+        expect(result.rawKg).toBeCloseTo(5.1);
+        expect(result).toMatchObject({ quantityKg: 10, packageCount: 1, priceNetto: 200 });
+    });
+
     it('accepts a manual override only in nonnegative 5 kg increments', () => {
         const result = calculateLubricant([{ dn: 200, connections: 1 }], {
             manualQuantityKg: 10
