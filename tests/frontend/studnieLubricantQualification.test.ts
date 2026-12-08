@@ -455,8 +455,9 @@ describe('kwalifikacja środka poślizgowego dla zestawu uszczelek studni', () =
 
         expect(table).toContain('Y-S-ADHP · Środek poślizgowy (5 kg)');
         expect(table).toContain('225.00 PLN');
-        expect(print).toContain('Y-S-ADHP · Środek poślizgowy');
+        expect(print).toContain('<td class="text-center">Środek poślizgowy</td>');
         expect(print).toContain('<td class="text-center">5 kg</td>');
+        expect(print).not.toContain('Y-S-ADHP');
         expect(print).toContain('225.00 PLN');
         expect(print).toContain('325.00 PLN');
     });
