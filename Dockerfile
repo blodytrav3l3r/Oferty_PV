@@ -42,7 +42,7 @@ COPY src/ ./src/
 COPY public/ ./public/
 COPY prisma/ ./prisma/
 COPY scripts/ ./scripts/
-COPY data/seed_preco.json data/seed_rury.json data/seed_studnie.json ./data/
+COPY data/seed_preco.json data/seed_rury.json data/seed_studnie.json data/seed_lubricant.json ./data/
 COPY data/pricelists/active-pricelists.json ./data/pricelists/
 
 # Odczytujemy tylko metadane HEAD z kontekstu; .git nie trafia do warstwy obrazu.

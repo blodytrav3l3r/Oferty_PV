@@ -28,6 +28,7 @@ describe('PostgreSQL Docker startup and bootstrap', () => {
             '!data/seed_preco.json',
             '!data/seed_rury.json',
             '!data/seed_studnie.json',
+            '!data/seed_lubricant.json',
             '!data/pricelists/',
             '!data/pricelists/active-pricelists.json',
             '!.git/',
@@ -57,6 +58,9 @@ describe('PostgreSQL Docker startup and bootstrap', () => {
         expect(dockerfile).toContain('docker-build-commit.cjs');
         expect(dockerfile).toContain(
             'COPY data/pricelists/active-pricelists.json ./data/pricelists/'
+        );
+        expect(dockerfile).toMatch(
+            /^COPY data\/seed_preco\.json data\/seed_rury\.json data\/seed_studnie\.json data\/seed_lubricant\.json \.\/data\/$/m
         );
         for (const excluded of ['**/.env*', '**/.claude/', '**/.codex/', '**/graphify-out/']) {
             expect(rules.indexOf(excluded)).toBeGreaterThan(

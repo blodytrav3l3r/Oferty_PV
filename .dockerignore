@@ -20,6 +20,7 @@ data/**
 !data/seed_preco.json
 !data/seed_rury.json
 !data/seed_studnie.json
+!data/seed_lubricant.json
 !data/pricelists/
 data/pricelists/**
 !data/pricelists/active-pricelists.json
