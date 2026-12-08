@@ -63,6 +63,16 @@
                 <button
                     type="button"
                     class="btn btn-sm btn-secondary"
+                    id="pv-lubricant-save"
+                    data-pv-lubricant-save
+                    disabled
+                    title="Zapisz zmiany w cenniku środka poślizgowego"
+                >
+                    <i data-lucide="save" aria-hidden="true"></i> Zapisz
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
                     id="btn-save-preco-rail"
                     data-csp="savePrecoFromUI"
                     title="Zapisz zmiany w cenniku PRECO"
@@ -72,7 +82,7 @@
             </div>
         </div>
     </div>
-    <div class="gap-1" style="display: flex; margin-bottom: 0.8rem; flex-wrap: wrap">
+    <div id="studnie-pricelist-tabs" class="gap-1">
         <button
             type="button"
             class="cennik-tab active"
@@ -185,4 +195,10 @@
         </button>
     </div>
     <div id="studnie-pricelist-body"></div>
+    <div
+        id="pv-lubricant-page"
+        class="pv-lubricant-page"
+        aria-labelledby="pv-title-text"
+        hidden
+    ></div>
 </div>

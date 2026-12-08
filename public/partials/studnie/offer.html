@@ -271,44 +271,31 @@
                     <!-- info o transporcie wg. JS -->
                 </div>
             </div>
-            <!-- RAZEM NETTO -->
-            <div class="summary-card" style="align-items: center">
-                <div class="studnie-summary-label">RAZEM Netto</div>
-                <div class="studnie-summary-value success" id="sum-total-netto">0,00 PLN</div>
-                <div class="studnie-summary-sub" id="sum-brutto-details">Brutto: 0,00 PLN</div>
-            </div>
-            <!-- RABATY -->
-            <div
-                class="summary-card"
-                data-csp="openOfferDiscountsPopup"
-                style="align-items: stretch; cursor: pointer; transition: background 0.2s"
-                data-csp-2="$styleSet"
-                data-csp-2-on="mouseover"
-                data-csp-2-args='["background", "rgba(var(--white-rgb), 0.05)"]'
-                data-csp-3="$styleSet"
-                data-csp-3-on="mouseout"
-                data-csp-3-args='["background", "transparent"]'
-            >
-                <div style="text-align: center; margin-bottom: 0.2rem">
-                    <span class="studnie-summary-label" style="margin: 0"
-                        >Zarządzanie Rabatami</span
-                    >
-                </div>
-                <div id="offer-active-discounts-info" style="width: 100%; min-height: 22px">
-                    <!-- Populated by updateOfferSummaryUI -->
-                </div>
-            </div>
             <!-- ŚRODEK POŚLIZGOWY -->
             <section
                 class="summary-card studnie-lubricant-card"
                 aria-labelledby="studnie-lubricant-title"
             >
-                <h3 id="studnie-lubricant-title" class="studnie-summary-label">
-                    Środek poślizgowy
-                </h3>
+                <div class="studnie-lubricant-card__heading">
+                    <h3 id="studnie-lubricant-title" class="studnie-summary-label">
+                        Środek poślizgowy
+                    </h3>
+                </div>
+                <div
+                    id="studnie-lubricant-summary"
+                    class="studnie-lubricant-summary"
+                    aria-live="polite"
+                >
+                    <strong class="studnie-lubricant-total" data-studnie-lubricant-price
+                        >0,00 PLN</strong
+                    >
+                    <small class="studnie-lubricant-amount" data-studnie-lubricant-amount
+                        >Wyłączony</small
+                    >
+                </div>
                 <fieldset
                     class="studnie-lubricant-choices"
-                    aria-describedby="studnie-lubricant-details"
+                    aria-describedby="studnie-lubricant-summary studnie-lubricant-details"
                 >
                     <legend class="sr-only">Doliczyć środek poślizgowy do oferty?</legend>
                     <label class="studnie-lubricant-toggle" for="studnie-lubricant-disabled">
@@ -336,7 +323,7 @@
                     class="studnie-lubricant-details"
                     aria-live="polite"
                 >
-                    Dodaj uszczelkę, aby sprawdzić cennik.
+                    Dodaj uszczelkę, aby sprawdzić.
                 </span>
                 <div
                     id="studnie-lubricant-controls"
@@ -344,6 +331,33 @@
                     hidden
                 ></div>
             </section>
+            <!-- RAZEM NETTO -->
+            <div class="summary-card" style="align-items: center">
+                <div class="studnie-summary-label">RAZEM Netto</div>
+                <div class="studnie-summary-value success" id="sum-total-netto">0,00 PLN</div>
+                <div class="studnie-summary-sub" id="sum-brutto-details">Brutto: 0,00 PLN</div>
+            </div>
+            <!-- RABATY -->
+            <div
+                class="summary-card"
+                data-csp="openOfferDiscountsPopup"
+                style="align-items: stretch; cursor: pointer; transition: background 0.2s"
+                data-csp-2="$styleSet"
+                data-csp-2-on="mouseover"
+                data-csp-2-args='["background", "rgba(var(--white-rgb), 0.05)"]'
+                data-csp-3="$styleSet"
+                data-csp-3-on="mouseout"
+                data-csp-3-args='["background", "transparent"]'
+            >
+                <div style="text-align: center; margin-bottom: 0.2rem">
+                    <span class="studnie-summary-label" style="margin: 0"
+                        >Zarządzanie Rabatami</span
+                    >
+                </div>
+                <div id="offer-active-discounts-info" style="width: 100%; min-height: 22px">
+                    <!-- Populated by updateOfferSummaryUI -->
+                </div>
+            </div>
             <!-- AKCJE -->
             <div class="summary-card summary-card-actions">
                 <div class="summary-card-actions-grid">

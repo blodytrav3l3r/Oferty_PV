@@ -212,6 +212,19 @@ async function createOrderFromOffer() {
         return;
     }
 
+    const lubricantPackageInput = document.getElementById('offer-summary-lubricant-packages');
+    const lubricantPackageCount = lubricantPackageInput
+        ? Number(lubricantPackageInput.value)
+        : undefined;
+    if (
+        lubricantPackageInput &&
+        (!Number.isSafeInteger(lubricantPackageCount) || lubricantPackageCount < 1)
+    ) {
+        showToast('Podaj dodatnią, całkowitą liczbę wiaderek środka poślizgowego', 'warning');
+        lubricantPackageInput.focus();
+        return;
+    }
+
     let selectedItemsClone;
     try {
         selectedItemsClone = structuredClone(selectedItems);
@@ -223,6 +236,7 @@ async function createOrderFromOffer() {
     window.pendingOrderCreationData = {
         offer,
         selectedItems: selectedItemsClone,
+        lubricantPackageCount,
         kartaBudowyTemplateOrders: existingOrdersForOffer
     };
 
@@ -299,7 +313,10 @@ async function finalizeOrderFromOffer(offer, kartaBudowyData) {
 
         const lubricantModule = await import('./offerLubricant.js');
         const lubricantOriginalSnapshot = lubricantModule.getSnapshot();
-        const lubricantSnapshot = await lubricantModule.snapshotForSave(snapshotItems);
+        const lubricantSnapshot = await lubricantModule.snapshotForSave(
+            snapshotItems,
+            window.pendingOrderCreationData.lubricantPackageCount
+        );
 
         const orderItems = structuredClone(snapshotItems);
         orderItems.forEach((it) => {

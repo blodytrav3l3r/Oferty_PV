@@ -306,43 +306,45 @@ function writeQualificationToControls() {
             if (disabled) disabled.checked = true;
         }
     }
-    if (!currentSnapshot.enabled) renderSnapshotDetails(currentSnapshot);
+    if (!currentSnapshot.enabled) renderSnapshotDetails();
 }
 
 function writeSnapshotToControls(snapshot) {
     const panel = document.getElementById('studnie-lubricant-controls');
     if (!panel) return;
     panel.dataset.snapshot = JSON.stringify(snapshot);
+    const summary = document.getElementById('studnie-lubricant-summary');
+    const price = summary?.querySelector('[data-studnie-lubricant-price]');
+    const amount = summary?.querySelector('[data-studnie-lubricant-amount]');
+    if (price)
+        price.textContent = `${Number(snapshot.priceNetto || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PLN`;
+    if (amount)
+        amount.textContent = snapshot.enabled ? `${snapshot.quantityKg || 0} kg` : 'Wyłączony';
     const enabled = document.getElementById('studnie-lubricant-enabled');
     const disabled = document.getElementById('studnie-lubricant-disabled');
     if (enabled) enabled.checked = !!snapshot.enabled;
     if (disabled) disabled.checked = !snapshot.enabled;
     if (enabled) enabled.disabled = !currentQualification.eligible;
-    renderSnapshotDetails(snapshot);
+    renderSnapshotDetails();
 }
 
-function renderSnapshotDetails(snapshot) {
+function renderSnapshotDetails() {
     const details = document.getElementById('studnie-lubricant-details');
     if (!details) return;
-    if (!snapshot.enabled) {
-        if (currentQualification.mixed) {
-            details.textContent = `Cennik obejmuje: ${currentQualification.includedSealTypes.join(', ')}. Pomija: ${currentQualification.excludedSealTypes.join(', ')}.`;
-        } else if (currentQualification.eligible) {
-            details.textContent = 'Wybrane uszczelki kwalifikują się do środka z cennika.';
-        } else if (
-            currentQualification.connectionsKey &&
-            currentQualification.connectionsKey !== '[]'
-        ) {
-            details.textContent = 'Wybrane uszczelki nie wymagają środka według cennika.';
-        } else {
-            details.textContent = 'Dodaj uszczelkę, aby sprawdzić cennik.';
-        }
+    if (currentQualification.mixed) {
+        details.textContent = `Uwzględnia: ${currentQualification.includedSealTypes.join(', ')}. Pomija: ${currentQualification.excludedSealTypes.join(', ')}.`;
         return;
     }
-    const amount = `${snapshot.quantityKg} kg • ${snapshot.packageCount} wiader • ${snapshot.priceNetto.toFixed(2)} zł netto`;
-    details.textContent = currentQualification.mixed
-        ? `${amount}. Cennik obejmuje: ${currentQualification.includedSealTypes.join(', ')}. Pomija: ${currentQualification.excludedSealTypes.join(', ')}.`
-        : amount;
+    if (currentQualification.eligible) {
+        details.textContent = currentSnapshot.enabled ? '' : 'Uszczelki kwalifikują się.';
+    } else if (
+        currentQualification.connectionsKey &&
+        currentQualification.connectionsKey !== '[]'
+    ) {
+        details.textContent = 'Uszczelki nie wymagają środka.';
+    } else {
+        details.textContent = 'Dodaj uszczelkę, aby sprawdzić.';
+    }
 }
 
 async function calculateFromControls({ useActiveVersion = false } = {}) {

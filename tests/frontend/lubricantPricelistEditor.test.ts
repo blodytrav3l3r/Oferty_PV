@@ -25,6 +25,20 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         expect(panel).toContain('kgPerConnection');
     });
 
+    it('pokazuje i zapisuje zużycie z dokładnością do dwóch miejsc po przecinku', () => {
+        const start = panel.indexOf('function formatLubricantInputRate(');
+        const end = panel.indexOf('\n    }', start) + '\n    }'.length;
+        expect(start).toBeGreaterThanOrEqual(0);
+        const formatRate = new Function(
+            `${panel.slice(start, end)}; return formatLubricantInputRate;`
+        )() as (value: number) => string;
+
+        expect(formatRate(0.06666666666666667)).toBe('0.07');
+        expect(formatRate(0.1)).toBe('0.10');
+        expect(formatRate(0.145)).toBe('0.15');
+        expect(panel).toContain('step="0.01" required data-pv-lubricant-rate=');
+    });
+
     it('sortuje średnice rosnąco, a DN złożone porównuje po pierwszym członie', () => {
         const start = panel.indexOf('function sortLubricantRates(');
         expect(start).toBeGreaterThanOrEqual(0);
@@ -98,7 +112,7 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
     });
 
     it('w #/cennik przełącza główną oś i zostawia edytor poza railem', () => {
-        expect(panel).toContain("isCennikHost() && document.getElementById('pv-lubricant-page')");
+        expect(panel).toContain("document.getElementById('pv-lubricant-page')");
         expect(panel).toContain('if (isCennikHost() && switchCennikType(next)) return;');
         expect(panel).toContain('resetLubricantDefaults(null, null)');
     });

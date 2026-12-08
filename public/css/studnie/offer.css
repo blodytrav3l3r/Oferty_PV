@@ -257,39 +257,81 @@
     display: none;
 }
 .studnie-offer-summary-grid {
-    grid-template-columns: 0.8fr 0.95fr 0.85fr 1.1fr 2.6fr 1.5fr;
+    grid-template-columns: 0.8fr 0.95fr 0.85fr 0.85fr 1.1fr 1.5fr;
     display: grid;
     align-items: stretch;
     text-align: center;
 }
 .studnie-lubricant-card {
-    align-items: flex-start;
-    gap: var(--tile-gap-xs);
-    text-align: left;
+    align-items: stretch;
+    gap: var(--tile-gap-2xs);
+    padding: var(--tile-gap-sm);
+    text-align: center;
+}
+.studnie-lubricant-card__heading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
 }
 .studnie-lubricant-card .studnie-summary-label {
-    margin-bottom: 0;
+    margin: 0;
+    font-size: var(--fs-sm);
+    line-height: 1.2;
+}
+.studnie-lubricant-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--tile-gap-2xs);
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+.studnie-lubricant-total {
+    color: var(--warn);
+    font-size: var(--fs-5xl);
+    font-weight: var(--fw-bold);
+    line-height: 1.15;
+}
+.studnie-lubricant-amount {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
 }
 .studnie-lubricant-choices {
     display: flex;
-    gap: var(--tile-gap-sm);
+    align-items: center;
+    justify-content: center;
+    gap: var(--tile-gap-2xs);
     margin: 0;
     padding: 0;
     border: 0;
 }
 .studnie-lubricant-toggle {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: var(--tile-gap-xs);
-    color: var(--text-primary);
-    font-size: var(--fs-sm);
+    gap: var(--tile-gap-2xs);
+    padding: var(--tile-gap-2xs) var(--tile-gap-xs);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2xs);
+    color: var(--text-secondary);
+    font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
     cursor: pointer;
+}
+.studnie-lubricant-toggle:has(input:checked) {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent-text);
+}
+.studnie-lubricant-toggle input {
+    margin: 0;
+    accent-color: var(--accent);
 }
 .studnie-lubricant-details {
     color: var(--text-muted);
     font-size: var(--fs-xs);
     line-height: 1.4;
+    text-align: center;
 }
 .studnie-lubricant-toggle input:disabled {
     cursor: not-allowed;
@@ -358,6 +400,12 @@
     font-size: var(--fs-base);
     color: var(--text-muted);
     margin-top: 0.2rem;
+}
+
+@media (min-width: 769px) and (max-width: 1000px) {
+    .studnie-offer-summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 768px) {

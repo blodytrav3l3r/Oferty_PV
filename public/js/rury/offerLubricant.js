@@ -52,27 +52,87 @@ function sameConnections(left, right) {
     return JSON.stringify(left) === JSON.stringify(right);
 }
 
+function formatLubricantNumber(value, maximumFractionDigits = 2) {
+    const number = Number(value);
+    return (Number.isFinite(number) ? number : 0).toLocaleString('pl-PL', {
+        minimumFractionDigits: Math.min(2, maximumFractionDigits),
+        maximumFractionDigits
+    });
+}
+
+function renderLubricantBreakdown(currentSnapshot, isEnabled) {
+    const container = document.getElementById('rury-lubricant-breakdown');
+    if (!container) return;
+    container.hidden = !isEnabled;
+    if (!isEnabled) return;
+
+    const previousDetails = /** @type {HTMLDetailsElement|null} */ (
+        container.querySelector('details')
+    );
+    const wasInitialized = container.dataset.initialized === 'true';
+    const shouldOpen = wasInitialized ? !!previousDetails?.open : true;
+    const rates = Array.isArray(currentSnapshot.rates) ? [...currentSnapshot.rates] : [];
+    const connectionCount = rates.reduce(
+        (total, rate) => total + (Number(rate.connections) || 0),
+        0
+    );
+    const packageCount = Number(currentSnapshot.packageCount) || 0;
+    const packageKg = Number(currentSnapshot.packageKg) || 0;
+    const calculation =
+        rates.length || packageCount > 0
+            ? `<div class="table-wrap"><table class="rury-lubricant-breakdown__table">
+                <thead><tr>
+                    <th scope="col">Produkt</th>
+                    <th scope="col" class="text-right">Połączenia</th>
+                    <th scope="col" class="text-right">Zużycie (kg)</th>
+                    <th scope="col" class="text-right">Ilość wiaderek</th>
+                    <th scope="col" class="text-right">Cena</th>
+                </tr></thead><tbody><tr>
+                    <td>Środek poślizgowy</td>
+                    <td class="text-right">${formatLubricantNumber(connectionCount, 0)} szt.</td>
+                    <td class="text-right">${formatLubricantNumber(currentSnapshot.rawKg)} kg</td>
+                    <td class="text-right">${formatLubricantNumber(packageCount, 0)} szt. × ${formatLubricantNumber(packageKg, 0)} kg</td>
+                    <td class="text-right">${formatLubricantNumber(currentSnapshot.priceNetto)} PLN</td>
+                </tr></tbody>
+            </table></div>
+            <p class="rury-lubricant-breakdown__empty">Wersja cennika: <strong>${escapeHtml(String(currentSnapshot.version?.version || '—'))}</strong></p>`
+            : `<p class="rury-lubricant-breakdown__empty">${currentSnapshot.version ? 'Brak połączeń do przeliczenia.' : 'Pobieranie kalkulacji z aktywnego cennika…'}</p>`;
+
+    container.innerHTML = `<details class="rury-lubricant-breakdown__details">
+        <summary class="cat-header rury-lubricant-breakdown__header">
+            <span><i data-lucide="droplet"></i> Kalkulacja środka poślizgowego <span class="cat-count">(${formatLubricantNumber(connectionCount, 0)} połączeń)</span></span>
+            <i data-lucide="chevron-down" class="rury-lubricant-breakdown__chevron" aria-hidden="true"></i>
+        </summary>
+        <div class="rury-lubricant-breakdown__content">${calculation}</div>
+    </details>`;
+    const details = /** @type {HTMLDetailsElement|null} */ (container.querySelector('details'));
+    if (details) details.open = shouldOpen;
+    container.dataset.initialized = 'true';
+    if (window.lucide) window.lucide.createIcons();
+}
+
 function showSnapshot() {
-    const toggle = document.getElementById('rury-lubricant-enabled');
-    const quantity = document.getElementById('rury-lubricant-quantity');
+    const enabledChoice = document.getElementById('rury-lubricant-enabled');
+    const disabledChoice = document.getElementById('rury-lubricant-disabled');
     const summary = document.getElementById('rury-lubricant-summary');
-    if (toggle && 'checked' in toggle) toggle.checked = enabled;
-    if (toggle && 'disabled' in toggle) toggle.disabled = !!window.orderEditMode;
-    if (quantity && 'value' in quantity)
-        quantity.value = snapshot.manualOverride ? String(snapshot.quantityKg) : '';
+    if (enabledChoice && 'checked' in enabledChoice) enabledChoice.checked = enabled;
+    if (disabledChoice && 'checked' in disabledChoice) disabledChoice.checked = !enabled;
+    if (enabledChoice && 'disabled' in enabledChoice)
+        enabledChoice.disabled = !!window.orderEditMode;
+    if (disabledChoice && 'disabled' in disabledChoice)
+        disabledChoice.disabled = !!window.orderEditMode;
     if (!summary) return;
     summary.dataset.enabled = String(enabled && snapshot.priceNetto > 0);
     summary.dataset.priceNetto = String(snapshot.priceNetto || 0);
     summary.dataset.quantityKg = String(snapshot.quantityKg || 0);
     summary.dataset.packageCount = String(snapshot.packageCount || 0);
-    if (!enabled) {
-        summary.textContent = 'Wyłączony — bez dodatkowej pozycji i kosztu';
-        return;
-    }
-    const rateSources =
-        [...new Set(snapshot.rates.map((rate) => rate.source))].join(', ') || 'brak połączeń';
-    const approval = snapshot.adminApproved ? ' · zatwierdzone przez administratora' : '';
-    summary.textContent = `${snapshot.packageCount} opak. × ${snapshot.packageKg} kg = ${snapshot.quantityKg} kg · ${snapshot.priceNetto.toFixed(2)} PLN netto · ${rateSources}${approval}`;
+    summary.dataset.packageKg = String(snapshot.packageKg || 0);
+    const price = summary.querySelector('[data-rury-lubricant-price]');
+    const quantity = summary.querySelector('[data-rury-lubricant-quantity]');
+    if (price)
+        price.textContent = `${Number(snapshot.priceNetto || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PLN`;
+    if (quantity) quantity.textContent = enabled ? `${snapshot.quantityKg || 0} kg` : 'Wyłączony';
+    renderLubricantBreakdown(snapshot, enabled);
 }
 
 export function getSnapshot() {
@@ -121,31 +181,6 @@ async function requestCalculation(items, manualQuantityKg = undefined) {
     }
 }
 
-export async function setManualQuantity(value, items) {
-    if (value === '') {
-        snapshot = { ...snapshot, manualOverride: false };
-        const sequence = ++requestSequence;
-        const result = await requestCalculation(items);
-        if (sequence !== requestSequence || !enabled) return snapshot;
-        snapshot = toSnapshot(result);
-        showSnapshot();
-        renderOfferTotals();
-        return snapshot;
-    }
-    const manualQuantityKg = Number(value);
-    if (!Number.isInteger(manualQuantityKg) || manualQuantityKg < 0 || manualQuantityKg % 5 !== 0) {
-        throw new Error('Ręczna ilość środka musi być nieujemną wielokrotnością 5 kg');
-    }
-    if (!enabled) throw new Error('Najpierw włącz pozycję środka poślizgowego');
-    const sequence = ++requestSequence;
-    const result = await requestCalculation(items, manualQuantityKg);
-    if (sequence !== requestSequence || !enabled) return snapshot;
-    snapshot = toSnapshot(result);
-    showSnapshot();
-    renderOfferTotals();
-    return snapshot;
-}
-
 function toSnapshot(result) {
     const calculation = result.calculation;
     return {
@@ -188,8 +223,8 @@ async function refresh(items) {
     if (replacedManualOverride) snapshot = { ...snapshot, manualOverride: false };
     const sequence = ++requestSequence;
     showSnapshot();
-    const summary = document.getElementById('rury-lubricant-summary');
-    if (summary) summary.textContent = 'Przeliczanie środka poślizgowego…';
+    const quantity = document.querySelector('[data-rury-lubricant-quantity]');
+    if (quantity) quantity.textContent = 'Pobieranie ceny z cennika…';
     try {
         const result = await requestCalculation(items);
         if (sequence !== requestSequence || !enabled) return snapshot;
@@ -205,10 +240,9 @@ async function refresh(items) {
         return snapshot;
     } catch (error) {
         if (sequence !== requestSequence) return snapshot;
-        if (summary)
-            summary.textContent = error.message || 'Nie udało się przeliczyć środka poślizgowego';
+        if (quantity) quantity.textContent = 'Nie udało się pobrać ceny z cennika';
         if (typeof showToast === 'function')
-            showToast(summary?.textContent || 'Błąd kalkulacji', 'warning');
+            showToast(error.message || 'Nie udało się przeliczyć środka poślizgowego', 'warning');
         throw error;
     }
 }
@@ -253,8 +287,15 @@ export function scheduleRefresh(items) {
     }, 250);
 }
 
-export async function snapshotForSave(items) {
+export async function snapshotForSave(items, packageCount = undefined) {
     if (!enabled) return structuredClone(snapshot);
+    if (packageCount !== undefined) {
+        const count = Number(packageCount);
+        if (!Number.isSafeInteger(count) || count < 1)
+            throw new RangeError('Liczba wiaderek musi być dodatnią liczbą całkowitą');
+        const result = await requestCalculation(items, count * snapshot.packageKg);
+        return toSnapshot(result);
+    }
     return refresh(items);
 }
 
@@ -267,17 +308,12 @@ document.addEventListener('change', (event) => {
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) return;
     const items = window.currentOfferItems || [];
-    if (target.id === 'rury-lubricant-enabled') {
-        setEnabled(target.checked, items).catch((error) => {
+    if (target.id === 'rury-lubricant-enabled' || target.id === 'rury-lubricant-disabled') {
+        setEnabled(target.id === 'rury-lubricant-enabled', items).catch((error) => {
             enabled = false;
             snapshot = disabledSnapshot(snapshot);
             showSnapshot();
             if (typeof showToast === 'function') showToast(error.message, 'error');
-        });
-    } else if (target.id === 'rury-lubricant-quantity') {
-        setManualQuantity(target.value, items).catch((error) => {
-            if (typeof showToast === 'function') showToast(error.message, 'error');
-            showSnapshot();
         });
     }
 });

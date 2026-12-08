@@ -81,6 +81,9 @@ function renderOfferSummaryTab() {
 }
 
 function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAllocation) {
+    const previousLubricantOrderInput = document.getElementById('offer-summary-lubricant-packages');
+    const previousLubricantOrderCount = Number(previousLubricantOrderInput?.value);
+    const currentOfferId = window.editingOfferId || '';
     const container = document.getElementById('offer-tab-summary-body');
     if (!container) return;
 
@@ -453,7 +456,9 @@ function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAlloc
         ? {
               enabled: lubricantSummary.dataset.enabled === 'true',
               priceNetto: Number(lubricantSummary.dataset.priceNetto) || 0,
-              quantityKg: Number(lubricantSummary.dataset.quantityKg) || 0
+              quantityKg: Number(lubricantSummary.dataset.quantityKg) || 0,
+              packageCount: Number(lubricantSummary.dataset.packageCount) || 0,
+              packageKg: Number(lubricantSummary.dataset.packageKg) || 0
           }
         : null;
     const currentLubricantPrice =
@@ -483,11 +488,32 @@ function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAlloc
                 (lubricantSnapshot && lubricantSnapshot.quantityKg) ||
                     (offerLubricantSnapshot && offerLubricantSnapshot.quantityKg)
             ) || 0;
+        const packageCount =
+            Number(
+                (lubricantSnapshot && lubricantSnapshot.packageCount) ||
+                    (offerLubricantSnapshot && offerLubricantSnapshot.packageCount)
+            ) || 0;
+        const packageKg =
+            Number(
+                (lubricantSnapshot && lubricantSnapshot.packageKg) ||
+                    (offerLubricantSnapshot && offerLubricantSnapshot.packageKg)
+            ) || 0;
+        const packageQuantityKg = packageCount * packageKg || quantityKg;
+        const selectedPackageCount =
+            previousLubricantOrderInput?.dataset.offerId === currentOfferId &&
+            Number.isSafeInteger(previousLubricantOrderCount) &&
+            previousLubricantOrderCount > 0
+                ? previousLubricantOrderCount
+                : Math.max(packageCount, 1);
         html += `<tbody><tr class="rury-lubricant-offer-row">
             <td></td><td>—</td>
-            <td>Środek poślizgowy (${quantityKg} kg)</td>
-            <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
-            <td>${fmt(currentLubricantPrice)} PLN</td>
+            <td class="offer-summary-product-cell">Środek poślizgowy — opakowanie ${packageKg || packageQuantityKg} kg</td>
+            <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+            <td style="text-align:center; font-weight: var(--fw-semibold); white-space:nowrap;">${packageCount} szt.</td>
+            <td class="text-center text-nowrap offer-summary-order-cell" data-csp-stop="1">
+                <span class="rury-input-suffix-wrap"><input type="number" id="offer-summary-lubricant-packages" data-offer-id="${escapeHtmlAttr(currentOfferId)}" class="order-partial-qty" value="${selectedPackageCount}" min="1" step="1" title="Liczba wiaderek do zamówienia" aria-label="Liczba wiaderek środka poślizgowego do zamówienia [szt.]"><span class="rury-input-suffix" aria-hidden="true">szt.</span></span>
+            </td>
+            <td style="font-weight: var(--fw-bold); color:var(--success); white-space:nowrap;">${fmt(currentLubricantPrice)} PLN</td>
             ${showPriceComparison ? `<td>${fmt(offerLubricantPrice)} PLN</td><td class="${diffClass}">${diffSign}${fmt(lubricantDiff)} PLN</td>` : ''}
         </tr></tbody>`;
     }

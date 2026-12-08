@@ -222,6 +222,46 @@ body.pv-cennik-host #section-pricelist {
     padding-right: var(--tile-gap-lg);
 }
 
+/* Widok cennika w module Studnie przewija własną sekcję, gdy treść nie mieści się w oknie. */
+body.studnie-page > .main > #partial-pricelist {
+    display: contents;
+}
+
+body.studnie-page > .main > #partial-pricelist > #section-pricelist.active {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+body.studnie-page > .main > #partial-pricelist > #section-pricelist.active::-webkit-scrollbar {
+    width: 6px;
+}
+
+body.studnie-page
+    > .main
+    > #partial-pricelist
+    > #section-pricelist.active::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: var(--radius-2xs);
+}
+
+body.studnie-page
+    > .main
+    > #partial-pricelist
+    > #section-pricelist.active::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: var(--radius-2xs);
+}
+
+body.studnie-page
+    > .main
+    > #partial-pricelist
+    > #section-pricelist.active::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+
 /* Treść odsuwa się od lewego raila (desktop). Header zostaje pełnej szerokości.
  * !important, bo studnie.css ustawia `body.studnie-page > .main { margin: 0 !important }`. */
 @media (min-width: 1025px) {
@@ -255,6 +295,24 @@ body.pv-cennik-host #studnie-pricelist-body {
     max-width: 1120px;
     margin: 0 auto;
     padding: var(--tile-gap-md) 0;
+}
+
+#studnie-pricelist-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: var(--tile-gap-md);
+}
+
+#section-pricelist.pv-lubricant-active #studnie-pricelist-tabs,
+#section-pricelist.pv-lubricant-active #studnie-pricelist-readonly-state,
+#section-pricelist.pv-lubricant-active #studnie-pricelist-dirty-state {
+    display: none;
+}
+
+body.pv-lubricant-active #btn-save-pricelist,
+body.pv-lubricant-active #btn-save-studnie-pricelist,
+body.pv-lubricant-active #btn-save-preco-rail {
+    display: none;
 }
 
 .pv-lubricant-page__card {
@@ -442,50 +500,76 @@ body.pv-cennik-host #studnie-pricelist-body {
 
 .pv-lubricant-add-rate {
     display: grid;
-    grid-template-columns: minmax(100px, 0.7fr) minmax(150px, 1fr) auto;
+    grid-template-columns: minmax(150px, 0.8fr) minmax(220px, 1.2fr) auto;
     align-items: end;
-    gap: var(--tile-gap-sm);
+    gap: var(--tile-gap-md) var(--tile-gap-sm);
     max-width: 760px;
+    padding: var(--tile-gap-sm-plus);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
 }
 
-.pv-lubricant-add-rate label {
-    grid-row: 1;
+.pv-lubricant-add-rate__heading {
+    grid-column: 1 / -1;
+}
+
+.pv-lubricant-add-rate__heading h5 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+}
+
+.pv-lubricant-add-rate__heading p {
+    margin: 0.2rem 0 0;
+    font-size: var(--fs-xs);
+}
+
+.pv-lubricant-add-rate__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tile-gap-2xs);
+    min-width: 0;
     color: var(--text-secondary);
     font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
 }
 
-.pv-lubricant-add-rate label:nth-of-type(2) {
-    grid-column: 2;
+.pv-lubricant-add-rate__input {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
 }
 
-.pv-lubricant-add-rate input:nth-of-type(1) {
-    grid-row: 2;
-    grid-column: 1;
+.pv-lubricant-add-rate__input input {
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
-.pv-lubricant-add-rate input:nth-of-type(2) {
-    grid-row: 2;
-    grid-column: 2;
+.pv-lubricant-add-rate__input > span {
+    color: var(--text-secondary);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-medium);
 }
 
 .pv-lubricant-add-rate button {
-    grid-row: 2;
-    grid-column: 3;
+    white-space: nowrap;
 }
 
 @media (max-width: 600px) {
     .pv-lubricant-add-rate {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 
-    .pv-lubricant-add-rate label,
-    .pv-lubricant-add-rate label:nth-of-type(2),
-    .pv-lubricant-add-rate input:nth-of-type(1),
-    .pv-lubricant-add-rate input:nth-of-type(2),
     .pv-lubricant-add-rate button {
-        grid-row: auto;
-        grid-column: 1;
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 420px) {
+    .pv-lubricant-add-rate {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 

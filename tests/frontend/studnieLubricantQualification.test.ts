@@ -179,13 +179,15 @@ describe('kwalifikacja środka poślizgowego dla zestawu uszczelek studni', () =
             path.join(__dirname, '../../public/partials/studnie/offer.html'),
             'utf8'
         );
-        const discountStart = html.indexOf('Zarządzanie Rabatami');
+        const transportStart = html.indexOf('Koszt transportu');
         const lubricantStart = html.indexOf('studnie-lubricant-title');
+        const totalStart = html.indexOf('RAZEM Netto');
         const actionsStart = html.indexOf('summary-card-actions');
 
-        expect(discountStart).toBeGreaterThan(-1);
-        expect(lubricantStart).toBeGreaterThan(discountStart);
-        expect(actionsStart).toBeGreaterThan(lubricantStart);
+        expect(transportStart).toBeGreaterThan(-1);
+        expect(lubricantStart).toBeGreaterThan(transportStart);
+        expect(totalStart).toBeGreaterThan(lubricantStart);
+        expect(actionsStart).toBeGreaterThan(totalStart);
         expect(html).toContain('id="studnie-lubricant-disabled"');
         expect(html).toContain('id="studnie-lubricant-enabled"');
         expect(html).toMatch(/>\s*Tak\s*<\/label>/);

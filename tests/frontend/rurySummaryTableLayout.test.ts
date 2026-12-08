@@ -94,4 +94,63 @@ describe('frontend: tabela podsumowania oferty (rury) — markup i wyrównanie',
         expect(container.innerHTML).not.toContain('462.68–462.69');
         expect(container.innerHTML).toContain('9253.61 PLN');
     });
+
+    it('pokazuje liczbę wiaderek w sztukach i pole ilości w sekcji zamówienia', () => {
+        const container = { innerHTML: '' };
+        const item = {
+            uid: 'rur-1',
+            productId: 'P1',
+            name: 'Rura',
+            unitPrice: 420,
+            quantity: 20,
+            discount: 0
+        };
+        const lubricantSummary = {
+            dataset: {
+                enabled: 'true',
+                priceNetto: '225',
+                quantityKg: '5',
+                packageCount: '1',
+                packageKg: '5'
+            }
+        };
+        const sandbox = {
+            window: { orderEditMode: false, isRuryTransportSeparate: () => false },
+            document: {
+                getElementById: (id: string) =>
+                    id === 'offer-tab-summary-body'
+                        ? container
+                        : id === 'rury-lubricant-summary'
+                          ? lubricantSummary
+                          : null
+            },
+            getActiveItemsArray: () => [item],
+            getSortedRuryItems: () => ({ flat: [{ entries: [{ item }] }] }),
+            calculateTransports: () => ({ totalTransports: 0 }),
+            getCostPerTrip: () => 0,
+            getTransportAllocationCents: () => 0,
+            getProductDiameter: () => 300,
+            getRemainingQuantity: () => 20,
+            isItemInAnyOrder: () => false,
+            getRuryProductById: () => ({ category: 'Rury' }),
+            _moneyRoundTransport: (value: number) => Math.round(Number(value) * 100) / 100,
+            fmt: (value: number) => Number(value).toFixed(2),
+            escapeHtml: (value: string) => String(value),
+            escapeHtmlAttr: (value: string) => String(value),
+            CATEGORIES: [],
+            projectTransportAllocation: () => ({ version: 1, items: [] })
+        };
+        vm.createContext(sandbox);
+        vm.runInContext(tabSrc, sandbox, { filename: 'offerSummaryTab.js' });
+        vm.runInContext(
+            'renderOfferSummaryTableTab({ totalTransports: 0 }, 0, { version: 1, items: [] })',
+            sandbox
+        );
+
+        expect(container.innerHTML).toContain('1 szt.');
+        expect(container.innerHTML).toContain('id="offer-summary-lubricant-packages"');
+        expect(container.innerHTML).toContain(
+            'aria-label="Liczba wiaderek środka poślizgowego do zamówienia [szt.]"'
+        );
+    });
 });

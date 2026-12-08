@@ -818,12 +818,20 @@
 
     function setLubricantMainPage(type) {
         var page = /** @type {HTMLElement|null} */ (document.getElementById('pv-lubricant-page'));
-        if (!isCennikHost() || !page) return;
+        if (!page) return;
         var isLubricant = type === 'lubricant';
         page.hidden = !isLubricant;
-        var grid = /** @type {HTMLElement|null} */ (document.getElementById('pricelist-body'));
+        document.body.classList.toggle('pv-lubricant-active', isLubricant);
+        var section = document.getElementById('section-pricelist');
+        if (section) section.classList.toggle('pv-lubricant-active', isLubricant);
+        var grid = /** @type {HTMLElement|null} */ (
+            document.getElementById('pricelist-body') ||
+                document.getElementById('studnie-pricelist-body')
+        );
         if (grid) grid.hidden = isLubricant;
-        var search = document.getElementById('pricelist-search');
+        var search =
+            document.getElementById('pricelist-search') ||
+            document.getElementById('studnie-pricelist-search');
         var searchBox = /** @type {HTMLElement|null} */ (
             search && search.closest ? search.closest('.search-box') : null
         );
@@ -1014,6 +1022,14 @@
         });
     }
 
+    function formatLubricantInputRate(value) {
+        return Number(value).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+            useGrouping: false
+        });
+    }
+
     function renderLubricantEditor() {
         var root = document.getElementById('pv-lubricant-editor');
         if (!root || !lubricantConfig) return;
@@ -1030,12 +1046,12 @@
                       '</label>'
                     : '<span class="pv-lubricant-rate__dn">' + rateName + '</span>';
                 var rateField = editable
-                    ? '<input class="form-input form-input-sm" type="number" min="0.000001" step="any" required data-pv-lubricant-rate="' +
+                    ? '<input class="form-input form-input-sm" type="number" min="0.01" step="0.01" required data-pv-lubricant-rate="' +
                       index +
                       '" id="' +
                       rateId +
                       '" value="' +
-                      escAttr(rate.kgPerConnection) +
+                      escAttr(formatLubricantInputRate(rate.kgPerConnection)) +
                       '">'
                     : '<output class="pv-lubricant-rate__display" title="Dokładna wartość: ' +
                       escAttr(rate.kgPerConnection) +
@@ -1105,13 +1121,16 @@
             (editable ? '' : ' disabled') +
             '><span>PLN / kg</span></span></label>' +
             '<div class="pv-lubricant-metric"><span class="pv-lubricant-metric__label">Wielkość opakowania</span><strong class="pv-lubricant-metric__value">5 kg</strong><span class="pv-lubricant-metric__hint">stała wielkość wiadra</span></div></div>' +
-            '<section class="pv-lubricant-group" aria-labelledby="pv-lubricant-rates-title"><div class="pv-lubricant-group__heading"><div><h4 id="pv-lubricant-rates-title">Zużycie na połączenie</h4><p class="text-muted">Podgląd pokazuje dwa miejsca po przecinku; edycja zachowuje pełną precyzję.</p></div><span class="pv-lubricant-count">' +
+            '<section class="pv-lubricant-group" aria-labelledby="pv-lubricant-rates-title"><div class="pv-lubricant-group__heading"><div><h4 id="pv-lubricant-rates-title">Zużycie na połączenie</h4><p class="text-muted">Wartości w kilogramach są podane z dokładnością do dwóch miejsc po przecinku.</p></div><span class="pv-lubricant-count">' +
             lubricantConfig.rates.length +
             ' stawek DN</span></div><div class="pv-lubricant-rates">' +
             rates +
             '</div>' +
             (editable
-                ? '<div class="pv-lubricant-add-rate"><label for="pv-lubricant-new-dn">Nowa średnica DN</label><input class="form-input form-input-sm" id="pv-lubricant-new-dn" type="text" inputmode="numeric" placeholder="np. 250 lub 600/900" maxlength="12"><label for="pv-lubricant-new-rate">Zużycie na połączenie (kg)</label><input class="form-input form-input-sm" id="pv-lubricant-new-rate" type="number" min="0.000001" step="any" placeholder="np. 0,08"><button type="button" class="btn btn-secondary btn-sm" data-pv-lubricant-rate-add>Dodaj średnicę</button></div>'
+                ? '<div class="pv-lubricant-add-rate"><div class="pv-lubricant-add-rate__heading"><h5>Dodaj średnicę</h5><p class="text-muted">Podaj DN i zużycie na jedno połączenie.</p></div>' +
+                  '<label class="pv-lubricant-add-rate__field" for="pv-lubricant-new-dn"><span>Średnica DN</span><input class="form-input form-input-sm" id="pv-lubricant-new-dn" type="text" inputmode="numeric" placeholder="np. 250 lub 600/900" maxlength="12"></label>' +
+                  '<label class="pv-lubricant-add-rate__field" for="pv-lubricant-new-rate"><span>Zużycie na połączenie</span><span class="pv-lubricant-add-rate__input"><input class="form-input form-input-sm" id="pv-lubricant-new-rate" type="number" min="0.01" step="0.01" placeholder="np. 0,08"><span>kg</span></span></label>' +
+                  '<button type="button" class="btn btn-secondary btn-sm" data-pv-lubricant-rate-add>Dodaj średnicę</button></div>'
                 : '') +
             '</section><section class="pv-lubricant-group" aria-labelledby="pv-lubricant-seals-title"><div class="pv-lubricant-group__heading"><div><h4 id="pv-lubricant-seals-title">Uwzględniane typy uszczelek</h4><p class="text-muted">Wybierz rodzaje uszczelek objęte kalkulacją.</p></div></div><div class="pv-lubricant-seals">' +
             sealTypes +
@@ -2391,14 +2410,13 @@
     }
 
     function dockHtml(type) {
-        var editorSection =
-            isCennikHost() && document.getElementById('pv-lubricant-page')
-                ? ''
-                : '<div id="pv-lubricant-editor-section"' +
-                  (type === 'lubricant' ? '' : ' hidden') +
-                  '>' +
-                  lubricantEditorHtml() +
-                  '</div>';
+        var editorSection = document.getElementById('pv-lubricant-page')
+            ? ''
+            : '<div id="pv-lubricant-editor-section"' +
+              (type === 'lubricant' ? '' : ' hidden') +
+              '>' +
+              lubricantEditorHtml() +
+              '</div>';
         return (
             editorSection +
             '<details class="pv-dock__section" open>' +
@@ -2999,6 +3017,8 @@
     /** Przeładowanie formularza (next seq) + transferu + tabeli po zmianie taba. */
     async function switchType(newType, state) {
         state.current = newType;
+        dockState.type = newType;
+        setLubricantMainPage(newType);
         var versionsTitle = document.querySelector('[data-pv-versions-title]');
         if (versionsTitle) versionsTitle.textContent = versionSectionTitle(newType);
         var lubricantSection = document.getElementById('pv-lubricant-editor-section');
@@ -3027,6 +3047,11 @@
         // Pasek w railu opisuje typ wybrany w railu (bez przestawiania osi siatki).
         if (document.getElementById('pv-dock-status')) {
             renderStatusStrip('pv-dock-status', newType).catch(function () {
+                /* pasek jest dodatkiem */
+            });
+        }
+        if (document.getElementById('pricelist-status-strip')) {
+            renderStatusStrip('pricelist-status-strip', newType).catch(function () {
                 /* pasek jest dodatkiem */
             });
         }
