@@ -11,7 +11,7 @@ import {
     buildSummarySection,
     buildContactSection
 } from './sections';
-import { buildItemsTable, resolveRuryTransport } from './tables';
+import { buildItemsTable, buildLubricantSectionTable, resolveRuryTransport } from './tables';
 import { isRuryTransportSeparateFlag, resolveRuryTransportTotal } from '../../ruryTransport';
 import { buildStaticTerms } from './content';
 
@@ -176,17 +176,19 @@ export function buildRurySectionChildren(
         lubricant?.enabled && Number(lubricant.priceNetto) > 0
             ? {
                   quantityKg: Number(lubricant.quantityKg) || 0,
-                  packageKg: Number(lubricant.packageKg) || 5,
                   priceNetto: Number(lubricant.priceNetto) || 0
               }
             : undefined;
+    if (lubricantSummary) {
+        children.push(...buildLubricantSectionTable(lubricantSummary, items.length + 1));
+    }
     const grandTotal = itemGrandTotal + (lubricantSummary?.priceNetto || 0);
 
     // Spacer między tabelami pozycji a podsumowaniem
     children.push(new Paragraph({ children: [], spacing: { before: 60, after: 60 } }));
 
     // 5. Podsumowanie
-    children.push(...buildSummarySection(grandTotal, lubricantSummary));
+    children.push(...buildSummarySection(grandTotal));
 
     // 6. Uwagi
     if (notes) {

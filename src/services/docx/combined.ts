@@ -24,7 +24,7 @@ import {
 } from './studnie/sections';
 import { buildStaticTerms } from './studnie/content';
 import { buildWellTables } from './studnie/tables';
-import { buildItemsTable, resolveRuryTransport } from './rury/tables';
+import { buildItemsTable, buildLubricantSectionTable, resolveRuryTransport } from './rury/tables';
 import { isRuryTransportSeparateFlag, resolveRuryTransportTotal } from '../ruryTransport';
 import { buildSummarySection as buildRurySummarySection } from './rury/sections';
 import { loadRuryOfferData } from './rury';
@@ -111,6 +111,22 @@ export async function buildCombinedDocument(
             allocation: ruryOfferData.transportAllocation
         }
     );
+    const ruryLubricantData =
+        ruryOfferData.lubricant && typeof ruryOfferData.lubricant === 'object'
+            ? (ruryOfferData.lubricant as {
+                  enabled?: unknown;
+                  quantityKg?: unknown;
+                  priceNetto?: unknown;
+              })
+            : null;
+    const ruryLubricant =
+        ruryLubricantData?.enabled && Number(ruryLubricantData.priceNetto) > 0
+            ? {
+                  quantityKg: Number(ruryLubricantData.quantityKg) || 0,
+                  priceNetto: Number(ruryLubricantData.priceNetto) || 0
+              }
+            : undefined;
+    const ruryTotalNetto = ruryTotal + (ruryLubricant?.priceNetto || 0);
 
     const children: (Paragraph | Table)[] = [];
 
@@ -153,9 +169,12 @@ export async function buildCombinedDocument(
 
     // 7. Tabele rur
     children.push(...ruryParagraphs);
+    if (ruryLubricant) {
+        children.push(...buildLubricantSectionTable(ruryLubricant, ruryCtx.items.length + 1));
+    }
 
     // 8. Podsumowanie cen rur
-    children.push(...buildRurySummarySection(ruryTotal));
+    children.push(...buildRurySummarySection(ruryTotalNetto));
 
     // 8a. Uwagi do oferty rur (pełne, z franco — jak w polu "Uwagi do oferty")
     if (ruryNotes) {
@@ -163,7 +182,7 @@ export async function buildCombinedDocument(
     }
 
     // 9. Zbiorcze RAZEM NETTO (studnie + rury)
-    children.push(buildCombinedTotalTable(studnieTotal + ruryTotal));
+    children.push(buildCombinedTotalTable(studnieTotal + ruryTotalNetto));
 
     // 10. Warunki płatności (pod podsumowaniem, bez pogrubienia)
     children.push(buildPaymentTermsParagraph(paymentTerms));

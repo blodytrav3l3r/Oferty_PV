@@ -1,4 +1,5 @@
 import { buildSummarySection as buildDocxSummary } from '../src/services/docx/rury/sections';
+import { buildLubricantSectionTable } from '../src/services/docx/rury/tables';
 import { buildRurySectionHTML } from '../src/services/pdf/ruryHtml';
 import type { RuryOfferData } from '../src/services/pdf/types';
 
@@ -7,25 +8,32 @@ jest.mock('../src/services/pdf/offerUsers', () => ({
 }));
 
 describe('wiersz środka poślizgowego na wydrukach rur', () => {
-    it('pokazuje nazwę, ilość w kg i cenę w osobnych kolumnach PDF i DOCX', () => {
+    it('renderuje środek jako sekcję pozycji podobną do zabezpieczenia transportu', () => {
         const data = {
             items: [],
             lubricant: { enabled: true, quantityKg: 5, packageKg: 5, priceNetto: 225 }
         } as unknown as RuryOfferData;
 
         const pdf = buildRurySectionHTML(data);
-        const docx = buildDocxSummary(225, { quantityKg: 5, packageKg: 5, priceNetto: 225 });
-        const docxText = JSON.stringify(docx);
+        const docx = buildLubricantSectionTable({ quantityKg: 5, priceNetto: 225 }, 1);
+        const docxSection = JSON.stringify(docx);
+        const docxSummary = JSON.stringify(buildDocxSummary(225));
 
-        expect(pdf.summary).toContain(
-            '<td class="text-center" style="width:50%;">Środek poślizgowy</td>'
-        );
-        expect(pdf.summary).toContain('<td class="text-center" style="width:20%;">5 kg</td>');
-        expect(pdf.summary).toContain('<td class="text-center" style="width:30%;">225,00 PLN</td>');
-        expect(pdf.summary).not.toContain('wiader');
-        expect(docxText).toContain('Środek poślizgowy');
-        expect(docxText).toContain('5 kg');
-        expect(docxText).toContain('225,00 PLN');
-        expect(docxText).not.toContain('wiader');
+        expect(pdf.tables).toContain('<div class="cat-header">Środek poślizgowy</div>');
+        expect(pdf.tables).toContain('Ilość [kg]');
+        expect(pdf.tables).toContain('5 kg');
+        expect(pdf.tables).toContain('45,00');
+        expect(pdf.tables).toContain('225,00 PLN');
+        expect(pdf.summary).not.toContain('Środek poślizgowy');
+        expect(pdf.summary).toContain('225,00 PLN');
+        expect(pdf.tables).not.toContain('wiader');
+        expect(docxSection).toContain('Środek poślizgowy');
+        expect(docxSection).toContain('Ilość [kg]');
+        expect(docxSection).toContain('5 kg');
+        expect(docxSection).toContain('45,00');
+        expect(docxSection).toContain('225,00 PLN');
+        expect(docxSection).not.toContain('wiader');
+        expect(docxSummary).not.toContain('Środek poślizgowy');
+        expect(docxSummary).toContain('225,00 PLN');
     });
 });

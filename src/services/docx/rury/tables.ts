@@ -384,3 +384,95 @@ export function buildItemsTable(
 
     return { paragraphs, grandTotal };
 }
+
+export function buildLubricantSectionTable(
+    lubricant: { quantityKg: number; priceNetto: number },
+    lineNumber: number
+): (Paragraph | Table)[] {
+    const quantityKg = Number(lubricant.quantityKg) || 0;
+    const priceNetto = roundMoney(Number(lubricant.priceNetto) || 0);
+    const unitPricePerKg = quantityKg > 0 ? roundMoney(priceNetto / quantityKg) : 0;
+    const thStyle = {
+        bold: true,
+        size: SZ_RURY_TH,
+        fill: COLOR_GRAY_HEADER,
+        color: COLOR_WHITE,
+        alignment: AlignmentType.CENTER
+    };
+    const rowFill = lineNumber % 2 === 0 ? DOCX_COLORS.rowAlt : undefined;
+    const quantityLabel = quantityKg.toLocaleString('pl-PL', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+    });
+    const heading = new Paragraph({
+        children: [
+            new TextRun({
+                text: 'Środek poślizgowy',
+                bold: true,
+                size: SZ_RURY_DH,
+                font: FONT,
+                color: COLOR_GRAY_HEADER
+            })
+        ],
+        spacing: { before: 120, after: 40 },
+        border: { bottom: { style: BorderStyle.SINGLE, size: 2, color: COLOR_GRAY_HEADER } }
+    });
+    const rows = [
+        new TableRow({
+            tableHeader: true,
+            children: [
+                textCell('Lp.', { ...thStyle, width: 5 }),
+                textCell('Nazwa / Indeks', { ...thStyle, width: 52 }),
+                textCell('Dł. [m]', { ...thStyle, width: 10 }),
+                textCell('Ilość [kg]', { ...thStyle, width: 10 }),
+                textCell('Cena jedn. [PLN/kg]', { ...thStyle, width: 11 }),
+                textCell('Suma netto [PLN]', { ...thStyle, width: 12 })
+            ]
+        }),
+        new TableRow({
+            children: [
+                textCell(String(lineNumber), {
+                    size: SZ_RURY_TB,
+                    alignment: AlignmentType.CENTER,
+                    fill: rowFill
+                }),
+                textCell('Środek poślizgowy', { size: SZ_RURY_TB, fill: rowFill }),
+                textCell('—', { size: SZ_RURY_TB, alignment: AlignmentType.CENTER, fill: rowFill }),
+                textCell(`${quantityLabel} kg`, {
+                    size: SZ_RURY_TB,
+                    alignment: AlignmentType.CENTER,
+                    fill: rowFill
+                }),
+                textCell(fmtCurrency(unitPricePerKg), {
+                    size: SZ_RURY_TB,
+                    alignment: AlignmentType.RIGHT,
+                    fill: rowFill
+                }),
+                textCell(fmtCurrency(priceNetto), {
+                    bold: true,
+                    size: SZ_RURY_TB,
+                    alignment: AlignmentType.RIGHT,
+                    fill: rowFill
+                })
+            ]
+        }),
+        new TableRow({
+            children: [
+                textCell('', { columnSpan: 4, fill: COLOR_BG_SUMMARY, size: SZ_RURY_TB }),
+                textCell('Suma:', {
+                    bold: true,
+                    size: SZ_RURY_TB,
+                    alignment: AlignmentType.RIGHT,
+                    fill: COLOR_BG_SUMMARY
+                }),
+                textCell(`${fmtCurrency(priceNetto)} PLN`, {
+                    bold: true,
+                    size: SZ_RURY_TB,
+                    alignment: AlignmentType.CENTER,
+                    fill: COLOR_BG_SUMMARY
+                })
+            ]
+        })
+    ];
+    return [heading, new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } })];
+}

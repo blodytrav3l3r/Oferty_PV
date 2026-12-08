@@ -198,6 +198,42 @@ export function buildRurySectionHTML(data: RuryOfferData): {
         tabelaPozycji += '</tbody></table></div>';
     }
 
+    const lubricant = data.lubricant;
+    if (lubricant?.enabled && Number(lubricant.priceNetto) > 0) {
+        const quantityKg = Number(lubricant.quantityKg) || 0;
+        const priceNetto = Number(lubricant.priceNetto) || 0;
+        const unitPricePerKg = quantityKg > 0 ? roundMoney(priceNetto / quantityKg) : 0;
+        tabelaPozycji += `<div class="cat-section">
+        <div class="cat-header">Środek poślizgowy</div>
+        <table class="offer-table">
+          <thead><tr>
+            <th style="width:5%;">Lp.</th>
+            <th>Nazwa / Indeks</th>
+            <th style="width:10%;">Dł. [m]</th>
+            <th style="width:10%;">Ilość [kg]</th>
+            <th style="width:11%;">Cena jedn. [PLN/kg]</th>
+            <th class="nowrap">Suma netto [PLN]</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td class="text-center">${globalLp}</td>
+              <td>Środek poślizgowy</td>
+              <td class="text-center">—</td>
+              <td class="text-center">${fmtIntLocal(quantityKg)} kg</td>
+              <td class="text-right">${formatCurrency(unitPricePerKg)}</td>
+              <td class="text-right bold nowrap">${formatCurrency(priceNetto)}</td>
+            </tr>
+            <tr class="cat-summary-row">
+              <td colspan="4"></td>
+              <td class="text-right">Suma:</td>
+              <td class="text-center bold">${formatCurrency(priceNetto)} PLN</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>`;
+        grandTotalNet += priceNetto;
+    }
+
     // Osobna pozycja transportu (TR-RURY) przed SUMA NETTO. Przy cenie
     // wliczonej koszt siedzi już w pozycjach (dystrybucja wagowa wyżej),
     // więc wiersza brak. Fallback (brak wagi do podziału) pokazuje wiersz,
@@ -212,17 +248,6 @@ export function buildRurySectionHTML(data: RuryOfferData): {
         <td class="text-center" style="width:30%;">${formatCurrency(transportTotal)} PLN</td>
       </tr>`;
         grandTotalNet += transportTotal;
-    }
-    const lubricant = data.lubricant;
-    if (lubricant?.enabled && Number(lubricant.priceNetto) > 0) {
-        const quantityKg = Number(lubricant.quantityKg) || 0;
-        const priceNetto = Number(lubricant.priceNetto) || 0;
-        transportSummaryRow += `<tr>
-        <td class="text-center" style="width:50%;">Środek poślizgowy</td>
-        <td class="text-center" style="width:20%;">${fmtIntLocal(quantityKg)} kg</td>
-        <td class="text-center" style="width:30%;">${formatCurrency(priceNetto)} PLN</td>
-      </tr>`;
-        grandTotalNet += priceNetto;
     }
     grandTotalNet = roundMoney(grandTotalNet);
 
