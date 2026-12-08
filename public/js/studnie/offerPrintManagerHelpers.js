@@ -136,13 +136,14 @@ function buildOfferSummaryHtml(summaries, totalNettoAll, transportExtra, lubrica
     ) {
         grandNetto += lubricantPrice;
         const productIndex = String(lubricantSnapshot.productIndex || '').trim();
-        const lubricantLabel = `Środek poślizgowy (${Number(lubricantSnapshot.quantityKg) || 0} kg)`;
+        const lubricantLabel = 'Środek poślizgowy';
         const safeLabel = productIndex
             ? `${escapeHtml(productIndex)} · ${lubricantLabel}`
             : lubricantLabel;
+        const lubricantQuantity = `${Number(lubricantSnapshot.quantityKg) || 0} kg`;
         html += `<tr>
             <td class="text-center">${safeLabel}</td>
-            <td class="text-center">${Number(lubricantSnapshot.packageCount) || 0} wiader</td>
+            <td class="text-center">${lubricantQuantity}</td>
             <td class="text-center bold">${fmt(lubricantPrice)} PLN</td>
         </tr>`;
     }

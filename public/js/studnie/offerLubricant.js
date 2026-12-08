@@ -20,12 +20,11 @@ const EMPTY_SNAPSHOT = Object.freeze({
     adminApproved: false,
     rates: [],
     connections: [],
-    includedSealTypes: [],
-    excludedSealTypes: [],
     version: null
 });
 
 let currentSnapshot = /** @type {StudnieLubricantSnapshot} */ (EMPTY_SNAPSHOT);
+let currentProductIndex = '';
 let calculationSequence = 0;
 let qualificationSequence = 0;
 let currentQualification = /** @type {LubricantQualification} */ ({
@@ -142,18 +141,55 @@ export function setStudnieLubricantSnapshot(snapshot) {
         return;
     }
     currentSnapshot = structuredClone(/** @type {StudnieLubricantSnapshot} */ (snapshot));
+    const snapshotFields = /** @type {Record<string, unknown>} */ (currentSnapshot);
+    currentProductIndex = String(snapshotFields.productIndex || '').trim();
+    const includedSealTypes = Array.isArray(snapshotFields.includedSealTypes)
+        ? [...snapshotFields.includedSealTypes]
+        : [];
+    const excludedSealTypes = Array.isArray(snapshotFields.excludedSealTypes)
+        ? [...snapshotFields.excludedSealTypes]
+        : [];
+    const hasQualificationSnapshot =
+        Array.isArray(snapshotFields.includedSealTypes) &&
+        Array.isArray(snapshotFields.excludedSealTypes);
+    delete snapshotFields.productIndex;
+    delete snapshotFields.eligible;
+    delete snapshotFields.mixed;
+    delete snapshotFields.includedSealTypes;
+    delete snapshotFields.excludedSealTypes;
+    if (!currentSnapshot.enabled) {
+        const previousSnapshot = /** @type {Record<string, unknown>|undefined} */ (
+            snapshotFields.previousSnapshot
+        );
+        currentProductIndex = String(previousSnapshot?.productIndex || '').trim();
+        const canonicalPreviousSnapshot = previousSnapshot
+            ? /** @type {StudnieLubricantSnapshot} */ (
+                  /** @type {unknown} */ ({ ...previousSnapshot })
+              )
+            : null;
+        if (canonicalPreviousSnapshot) {
+            const previousFields = /** @type {Record<string, unknown>} */ (
+                canonicalPreviousSnapshot
+            );
+            delete previousFields.productIndex;
+            delete previousFields.eligible;
+            delete previousFields.mixed;
+            delete previousFields.includedSealTypes;
+            delete previousFields.excludedSealTypes;
+        }
+        currentSnapshot = {
+            ...EMPTY_SNAPSHOT,
+            ...(canonicalPreviousSnapshot ? { previousSnapshot: canonicalPreviousSnapshot } : {})
+        };
+    }
     currentQualification = {
-        eligible: currentSnapshot.enabled || (currentSnapshot.includedSealTypes || []).length > 0,
-        mixed:
-            (currentSnapshot.includedSealTypes || []).length > 0 &&
-            (currentSnapshot.excludedSealTypes || []).length > 0,
-        includedSealTypes: [...(currentSnapshot.includedSealTypes || [])],
-        excludedSealTypes: [...(currentSnapshot.excludedSealTypes || [])],
-        connectionsKey:
-            Array.isArray(currentSnapshot.includedSealTypes) &&
-            Array.isArray(currentSnapshot.excludedSealTypes)
-                ? JSON.stringify(currentSnapshot.connections || [])
-                : null,
+        eligible: currentSnapshot.enabled || includedSealTypes.length > 0,
+        mixed: includedSealTypes.length > 0 && excludedSealTypes.length > 0,
+        includedSealTypes: includedSealTypes,
+        excludedSealTypes: excludedSealTypes,
+        connectionsKey: hasQualificationSnapshot
+            ? JSON.stringify(currentSnapshot.connections || [])
+            : null,
         connections: [...(currentSnapshot.connections || [])],
         version: currentSnapshot.version
     };
@@ -163,10 +199,6 @@ export function setStudnieLubricantSnapshot(snapshot) {
 function disabledSnapshot(previous = currentSnapshot) {
     return {
         ...EMPTY_SNAPSHOT,
-        connections: [...currentQualification.connections],
-        includedSealTypes: [...currentQualification.includedSealTypes],
-        excludedSealTypes: [...currentQualification.excludedSealTypes],
-        version: currentQualification.version,
         ...(previous?.enabled ? { previousSnapshot: structuredClone(previous) } : {})
     };
 }
@@ -197,6 +229,7 @@ export async function calculateStudnieLubricantSnapshot(wells, options = {}) {
     if (!qualification.eligible) {
         currentSnapshot = disabledSnapshot();
         writeSnapshotToControls(currentSnapshot);
+        writeQualificationToControls();
         return structuredClone(currentSnapshot);
     }
     const calculation = result.calculation;
@@ -207,14 +240,13 @@ export async function calculateStudnieLubricantSnapshot(wells, options = {}) {
         packageKg: calculation.packageKg,
         packageCount: calculation.packageCount,
         priceNetto: calculation.priceNetto,
-        productIndex: result.productIndex,
         manualOverride: calculation.manualOverride,
         adminApproved: calculation.adminApproved,
         rates: calculation.rates,
         connections,
-        ...qualification,
         version: result.version
     };
+    currentProductIndex = String(result.productIndex || '').trim();
     currentSnapshot = nextSnapshot;
     writeSnapshotToControls(currentSnapshot);
     return structuredClone(currentSnapshot);
@@ -243,18 +275,16 @@ export async function reconcileStudnieLubricantSnapshot(wells) {
     if (!currentSnapshot.enabled && !hasChanged && currentQualification.connectionsKey) {
         return getStudnieLubricantSnapshot();
     }
-    if (currentSnapshot.enabled && !hasChanged) return getStudnieLubricantSnapshot();
+    if (currentSnapshot.enabled && !hasChanged && currentProductIndex)
+        return getStudnieLubricantSnapshot();
     if (currentSnapshot.enabled) {
         return calculateStudnieLubricantSnapshot(wells, { versionId });
     }
 
     const panel = document.getElementById('studnie-lubricant-controls');
-    const details = document.getElementById('studnie-lubricant-details');
-    let hasClassification = false;
     try {
         const result = await calculateLubricant(connections, { versionId });
         if (sequence !== qualificationSequence) return getStudnieLubricantSnapshot();
-        hasClassification = true;
         currentQualification = {
             ...summarizeLubricantQualification(result),
             connectionsKey,
@@ -270,7 +300,6 @@ export async function reconcileStudnieLubricantSnapshot(wells) {
                 error
             ).payload;
         if (payload?.countedConnections || payload?.excludedConnections) {
-            hasClassification = true;
             currentQualification = {
                 ...summarizeLubricantQualification(payload),
                 connectionsKey,
@@ -287,32 +316,41 @@ export async function reconcileStudnieLubricantSnapshot(wells) {
                 connections,
                 version: null
             };
-            if (details) details.textContent = 'Nie udało się sprawdzić cennika środka.';
+            if (typeof window.showToast === 'function')
+                window.showToast('Nie udało się sprawdzić cennika środka.', 'error');
         }
     }
     writeQualificationToControls();
-    if (!hasClassification && details)
-        details.textContent = 'Nie udało się sprawdzić cennika środka.';
     return getStudnieLubricantSnapshot();
 }
 
 function writeQualificationToControls() {
     const enabled = document.getElementById('studnie-lubricant-enabled');
     const disabled = document.getElementById('studnie-lubricant-disabled');
+    const choices = document.getElementById('studnie-lubricant-choices');
+    const card = document.querySelector('.studnie-lubricant-card');
+    const isDisabled = !currentQualification.eligible;
+    if (choices) choices.disabled = isDisabled;
+    if (card) {
+        card.classList.toggle('studnie-lubricant-card--disabled', isDisabled);
+        card.setAttribute('aria-disabled', String(isDisabled));
+    }
     if (enabled) {
-        enabled.disabled = !currentQualification.eligible;
-        if (!currentQualification.eligible) {
+        enabled.disabled = isDisabled;
+        if (isDisabled) {
             enabled.checked = false;
             if (disabled) disabled.checked = true;
         }
     }
-    if (!currentSnapshot.enabled) renderSnapshotDetails();
 }
 
 function writeSnapshotToControls(snapshot) {
     const panel = document.getElementById('studnie-lubricant-controls');
     if (!panel) return;
-    panel.dataset.snapshot = JSON.stringify(snapshot);
+    panel.dataset.snapshot = JSON.stringify({
+        ...snapshot,
+        ...(snapshot.enabled && currentProductIndex ? { productIndex: currentProductIndex } : {})
+    });
     const summary = document.getElementById('studnie-lubricant-summary');
     const price = summary?.querySelector('[data-studnie-lubricant-price]');
     const amount = summary?.querySelector('[data-studnie-lubricant-amount]');
@@ -325,26 +363,6 @@ function writeSnapshotToControls(snapshot) {
     if (enabled) enabled.checked = !!snapshot.enabled;
     if (disabled) disabled.checked = !snapshot.enabled;
     if (enabled) enabled.disabled = !currentQualification.eligible;
-    renderSnapshotDetails();
-}
-
-function renderSnapshotDetails() {
-    const details = document.getElementById('studnie-lubricant-details');
-    if (!details) return;
-    if (currentQualification.mixed) {
-        details.textContent = `Uwzględnia: ${currentQualification.includedSealTypes.join(', ')}. Pomija: ${currentQualification.excludedSealTypes.join(', ')}.`;
-        return;
-    }
-    if (currentQualification.eligible) {
-        details.textContent = currentSnapshot.enabled ? '' : 'Uszczelki kwalifikują się.';
-    } else if (
-        currentQualification.connectionsKey &&
-        currentQualification.connectionsKey !== '[]'
-    ) {
-        details.textContent = 'Uszczelki nie wymagają środka.';
-    } else {
-        details.textContent = 'Dodaj uszczelkę, aby sprawdzić.';
-    }
 }
 
 async function calculateFromControls({ useActiveVersion = false } = {}) {
@@ -356,8 +374,6 @@ async function calculateFromControls({ useActiveVersion = false } = {}) {
         if (typeof window.renderOfferSummary === 'function') window.renderOfferSummary();
         return;
     }
-    const details = document.getElementById('studnie-lubricant-details');
-    if (details) details.textContent = 'Przeliczam…';
     const options = {
         versionId: useActiveVersion
             ? undefined
@@ -388,7 +404,6 @@ async function calculateFromControls({ useActiveVersion = false } = {}) {
                 return;
             }
         }
-        if (details) details.textContent = typedError.message || 'Nie udało się przeliczyć środka';
         if (typeof window.showToast === 'function')
             window.showToast(typedError.message || 'Nie udało się przeliczyć środka', 'error');
     }

@@ -1099,7 +1099,15 @@ export async function cloneAsDraft(
                   kinety: sections.kinety ?? [],
                   zakresy: sections.zakresy ?? []
               }
-            : ((sections[type] ?? []) as unknown);
+            : type === 'lubricant'
+              ? (() => {
+                    const [config] = sections.lubricant ?? [];
+                    if (!config) return config;
+                    const { id: _id, ...input } = config;
+                    void _id;
+                    return input;
+                })()
+              : ((sections[type] ?? []) as unknown);
     const validated = validateRows(type, rowsInput);
     const sha256 = sha256Canonical(rowsForVersionHash(type, validated));
 

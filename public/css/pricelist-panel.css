@@ -460,6 +460,19 @@ body.pv-lubricant-active #btn-save-preco-rail {
     gap: var(--tile-gap-sm);
 }
 
+.pv-lubricant-rate-set {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tile-gap-sm);
+}
+
+.pv-lubricant-rate-set h5 {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+}
+
 .pv-lubricant-rate {
     display: flex;
     flex-direction: column;

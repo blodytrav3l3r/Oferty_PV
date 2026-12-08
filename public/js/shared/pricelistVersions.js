@@ -1034,40 +1034,41 @@
         var root = document.getElementById('pv-lubricant-editor');
         if (!root || !lubricantConfig) return;
         var editable = isEditing('lubricant');
-        var rates = sortLubricantRates(lubricantConfig.rates)
-            .map(function (rate, index) {
-                var rateId = 'pv-lubricant-rate-' + index;
-                var rateName = 'DN ' + esc(rate.dn);
-                var rateLabel = editable
-                    ? '<label class="pv-lubricant-rate__dn" for="' +
-                      rateId +
-                      '">' +
-                      rateName +
-                      '</label>'
-                    : '<span class="pv-lubricant-rate__dn">' + rateName + '</span>';
-                var rateField = editable
-                    ? '<input class="form-input form-input-sm" type="number" min="0.01" step="0.01" required data-pv-lubricant-rate="' +
-                      index +
-                      '" id="' +
-                      rateId +
-                      '" value="' +
-                      escAttr(formatLubricantInputRate(rate.kgPerConnection)) +
-                      '">'
-                    : '<output class="pv-lubricant-rate__display" title="Dokładna wartość: ' +
-                      escAttr(rate.kgPerConnection) +
-                      ' kg" aria-label="Dokładna wartość: ' +
-                      escAttr(rate.kgPerConnection) +
-                      ' kg">' +
-                      esc(formatLubricantRate(rate.kgPerConnection)) +
-                      '</output>';
-                var removeRate = editable
-                    ? '<button type="button" class="btn btn-secondary btn-sm pv-lubricant-rate__remove" data-pv-lubricant-rate-remove="' +
-                      index +
-                      '" aria-label="Usuń DN ' +
-                      escAttr(rate.dn) +
-                      '">Usuń</button>'
-                    : '';
-                return (
+        var sortedRates = sortLubricantRates(lubricantConfig.rates).map(function (rate, index) {
+            var rateId = 'pv-lubricant-rate-' + index;
+            var rateName = 'DN ' + esc(rate.dn);
+            var rateLabel = editable
+                ? '<label class="pv-lubricant-rate__dn" for="' +
+                  rateId +
+                  '">' +
+                  rateName +
+                  '</label>'
+                : '<span class="pv-lubricant-rate__dn">' + rateName + '</span>';
+            var rateField = editable
+                ? '<input class="form-input form-input-sm" type="number" min="0.01" step="0.01" required data-pv-lubricant-rate="' +
+                  index +
+                  '" id="' +
+                  rateId +
+                  '" value="' +
+                  escAttr(formatLubricantInputRate(rate.kgPerConnection)) +
+                  '">'
+                : '<output class="pv-lubricant-rate__display" title="Dokładna wartość: ' +
+                  escAttr(rate.kgPerConnection) +
+                  ' kg" aria-label="Dokładna wartość: ' +
+                  escAttr(rate.kgPerConnection) +
+                  ' kg">' +
+                  esc(formatLubricantRate(rate.kgPerConnection)) +
+                  '</output>';
+            var removeRate = editable
+                ? '<button type="button" class="btn btn-secondary btn-sm pv-lubricant-rate__remove" data-pv-lubricant-rate-remove="' +
+                  index +
+                  '" aria-label="Usuń DN ' +
+                  escAttr(rate.dn) +
+                  '">Usuń</button>'
+                : '';
+            return {
+                dn: rate.dn,
+                html:
                     '<div class="pv-lubricant-rate" role="group" aria-label="' +
                     escAttr('DN ' + rate.dn) +
                     '">' +
@@ -1077,7 +1078,22 @@
                     '<span>kg</span></span>' +
                     removeRate +
                     '</div>'
-                );
+            };
+        });
+        var circularRates = sortedRates
+            .filter(function (rate) {
+                return rate.dn.indexOf('/') === -1;
+            })
+            .map(function (rate) {
+                return rate.html;
+            })
+            .join('');
+        var ovalRates = sortedRates
+            .filter(function (rate) {
+                return rate.dn.indexOf('/') !== -1;
+            })
+            .map(function (rate) {
+                return rate.html;
             })
             .join('');
         var eligibleSealTypes = availableSealTypes.filter(function (id) {
@@ -1123,9 +1139,14 @@
             '<div class="pv-lubricant-metric"><span class="pv-lubricant-metric__label">Wielkość opakowania</span><strong class="pv-lubricant-metric__value">5 kg</strong><span class="pv-lubricant-metric__hint">stała wielkość wiadra</span></div></div>' +
             '<section class="pv-lubricant-group" aria-labelledby="pv-lubricant-rates-title"><div class="pv-lubricant-group__heading"><div><h4 id="pv-lubricant-rates-title">Zużycie na połączenie</h4><p class="text-muted">Wartości w kilogramach są podane z dokładnością do dwóch miejsc po przecinku.</p></div><span class="pv-lubricant-count">' +
             lubricantConfig.rates.length +
-            ' stawek DN</span></div><div class="pv-lubricant-rates">' +
-            rates +
-            '</div>' +
+            ' stawek DN</span></div><div class="pv-lubricant-rate-set"><h5>Średnice okrągłe</h5><div class="pv-lubricant-rates pv-lubricant-rates--round">' +
+            circularRates +
+            '</div></div>' +
+            (ovalRates
+                ? '<div class="pv-lubricant-rate-set"><h5>Średnice jajowe</h5><div class="pv-lubricant-rates pv-lubricant-rates--oval">' +
+                  ovalRates +
+                  '</div></div>'
+                : '') +
             (editable
                 ? '<div class="pv-lubricant-add-rate"><div class="pv-lubricant-add-rate__heading"><h5>Dodaj średnicę</h5><p class="text-muted">Podaj DN i zużycie na jedno połączenie.</p></div>' +
                   '<label class="pv-lubricant-add-rate__field" for="pv-lubricant-new-dn"><span>Średnica DN</span><input class="form-input form-input-sm" id="pv-lubricant-new-dn" type="text" inputmode="numeric" placeholder="np. 250 lub 600/900" maxlength="12"></label>' +

@@ -45,6 +45,17 @@ describe('historia snapshotu środka w ofertach rur', () => {
         expect(showSnapshot).toContain("toLocaleString('pl-PL'");
     });
 
+    test('wydruk oferty pokazuje ilość środka poślizgowego w kilogramach', () => {
+        const source = fs.readFileSync(
+            path.join(__dirname, '../../public/js/rury/offerExports.js'),
+            'utf8'
+        );
+
+        expect(source).toContain(
+            'Środek poślizgowy — ilość: ${Number(lubricantSnapshot.quantityKg) || 0} kg'
+        );
+    });
+
     function loadSnapshotHelpers() {
         const source = fs.readFileSync(
             path.join(__dirname, '../../public/js/rury/offerLubricant.js'),

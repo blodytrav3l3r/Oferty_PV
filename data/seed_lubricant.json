@@ -16,9 +16,12 @@
         { "dn": "1600", "kgPerConnection": 0.32 },
         { "dn": "1800", "kgPerConnection": 0.33 },
         { "dn": "2000", "kgPerConnection": 0.33 },
+        { "dn": "2200", "kgPerConnection": 0.33 },
+        { "dn": "2500", "kgPerConnection": 0.33 },
         { "dn": "600/900", "kgPerConnection": 0.14 },
         { "dn": "800/1200", "kgPerConnection": 0.33 },
-        { "dn": "1000/1500", "kgPerConnection": 0.5 }
+        { "dn": "1000/1500", "kgPerConnection": 0.5 },
+        { "dn": "1200/1800", "kgPerConnection": 0.67 }
     ],
     "qualifyingSealTypes": {
         "GSG": true,

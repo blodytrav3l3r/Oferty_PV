@@ -25,6 +25,28 @@ describe('wspólny edytor cennika środka poślizgowego', () => {
         expect(panel).toContain('kgPerConnection');
     });
 
+    it('oddziela średnice okrągłe od jajowych w cenniku', () => {
+        expect(panel).toContain('Średnice okrągłe');
+        expect(panel).toContain('Średnice jajowe');
+        expect(panel).toContain('pv-lubricant-rates--round');
+        expect(panel).toContain('pv-lubricant-rates--oval');
+    });
+
+    it('zawiera brakujące średnice rur, uszczelek studni i rur jajowych', () => {
+        const seed = JSON.parse(read('data/seed_lubricant.json')) as {
+            rates: Array<{ dn: string; kgPerConnection: number }>;
+        };
+        const expected = [
+            { dn: '2200', kgPerConnection: 0.33 },
+            { dn: '2500', kgPerConnection: 0.33 },
+            { dn: '1200/1800', kgPerConnection: 0.67 }
+        ];
+
+        for (const rate of expected) {
+            expect(seed.rates).toContainEqual(rate);
+        }
+    });
+
     it('pokazuje i zapisuje zużycie z dokładnością do dwóch miejsc po przecinku', () => {
         const start = panel.indexOf('function formatLubricantInputRate(');
         const end = panel.indexOf('\n    }', start) + '\n    }'.length;

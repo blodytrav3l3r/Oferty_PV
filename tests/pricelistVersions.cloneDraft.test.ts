@@ -44,6 +44,7 @@ interface VRow {
 
 const versions: VRow[] = [];
 const itemsRury: Array<Record<string, unknown>> = [];
+const itemsLubricant: Array<Record<string, unknown>> = [];
 const audits: Array<Record<string, unknown>> = [];
 
 const versionDelegate = {
@@ -107,6 +108,15 @@ function itemDelegate(store: Array<Record<string, unknown>>) {
 }
 
 const itemsRuryDelegate = itemDelegate(itemsRury);
+const itemsLubricantDelegate = {
+    findUnique: jest.fn(async ({ where }: { where: { versionId: string } }) => {
+        return itemsLubricant.find((item) => item.versionId === where.versionId) ?? null;
+    }),
+    create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        itemsLubricant.push({ ...data });
+        return { ...data };
+    })
+};
 
 const txMock = {
     pricelistVersion: versionDelegate,
@@ -115,6 +125,7 @@ const txMock = {
     pricelistItemPrecoKonfig: itemDelegate([]),
     pricelistItemPrecoKinety: itemDelegate([]),
     pricelistItemPrecoZakresy: itemDelegate([]),
+    pricelistItemLubricant: itemsLubricantDelegate,
     audit_logs: {
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
             audits.push({ ...data });
@@ -132,19 +143,23 @@ jest.mock('../src/prismaClient', () => ({
         pricelistItemPrecoKonfig: itemDelegate([]),
         pricelistItemPrecoKinety: itemDelegate([]),
         pricelistItemPrecoZakresy: itemDelegate([]),
+        pricelistItemLubricant: itemsLubricantDelegate,
         $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
-            const snap = JSON.stringify({ versions, itemsRury });
+            const snap = JSON.stringify({ versions, itemsRury, itemsLubricant });
             try {
                 return await fn(txMock);
             } catch (err) {
                 const back = JSON.parse(snap) as {
                     versions: VRow[];
                     itemsRury: Array<Record<string, unknown>>;
+                    itemsLubricant: Array<Record<string, unknown>>;
                 };
                 versions.length = 0;
                 versions.push(...back.versions);
                 itemsRury.length = 0;
                 itemsRury.push(...back.itemsRury);
+                itemsLubricant.length = 0;
+                itemsLubricant.push(...back.itemsLubricant);
                 throw err;
             }
         })
@@ -152,6 +167,7 @@ jest.mock('../src/prismaClient', () => ({
 }));
 
 import router from '../src/routes/pricelistVersions';
+import { cloneAsDraft } from '../src/services/pricelist/lifecycle';
 
 const app = express();
 app.use(express.json());
@@ -186,6 +202,7 @@ function seedActive(): VRow {
 beforeEach(() => {
     versions.length = 0;
     itemsRury.length = 0;
+    itemsLubricant.length = 0;
     audits.length = 0;
     mockUser.id = 'admin-1';
     mockUser.role = 'admin';
@@ -233,6 +250,41 @@ describe('POST /:id/clone-draft', () => {
         // audit CLONE
         expect(audits).toHaveLength(1);
         expect(audits[0]).toMatchObject({ entityType: 'pricelist_version', action: 'CLONE' });
+    });
+
+    test('klonuje konfigurację środka poślizgowego jako obiekt zamiast tablicy wierszy', async () => {
+        const source = {
+            id: 'lubricant-active-1',
+            type: 'lubricant',
+            seq: 1,
+            version: 'Lv1-20261207',
+            status: 'ACTIVE',
+            effectiveFrom: '2026-12-07T00:00:00.000Z',
+            sha256: 'seed',
+            createdAt: '2026-12-07T00:00:00.000Z'
+        } satisfies VRow;
+        versions.push(source);
+        itemsLubricant.push({
+            id: `${source.id}:config`,
+            versionId: source.id,
+            pricePerKg: 45,
+            packageKg: 5,
+            productIndex: 'Y-S-ADHP',
+            rates: [{ dn: '200', kgPerConnection: 0.07 }],
+            qualifyingSealTypes: { GSG: true }
+        });
+
+        const draft = await cloneAsDraft(source.id, { userId: 'admin-1' });
+
+        expect(draft).toMatchObject({ type: 'lubricant', status: 'DRAFT' });
+        const cloned = itemsLubricant.find((item) => item.versionId === draft.id);
+        expect(cloned).toMatchObject({
+            pricePerKg: 45,
+            packageKg: 5,
+            productIndex: 'Y-S-ADHP',
+            rates: [{ dn: '200', kgPerConnection: 0.07 }],
+            qualifyingSealTypes: { GSG: true }
+        });
     });
 
     test('drugi klon przy istniejącym szkicu → 409 DRAFT_EXISTS', async () => {

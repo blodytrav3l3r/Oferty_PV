@@ -237,7 +237,7 @@ async function exportOfferPDF(id) {
   </table>
   ${transportHtml}
   <div class="summary">
-    ${lubricantSnapshot && lubricantPrice > 0 ? `<div class="summary-row"><span>Środek poślizgowy (${Number(lubricantSnapshot.quantityKg) || 0} kg, ${Number(lubricantSnapshot.packageCount) || 0} wiader):</span><span>${fmt(lubricantPrice)} PLN</span></div>` : ''}
+    ${lubricantSnapshot && lubricantPrice > 0 ? `<div class="summary-row"><span>Środek poślizgowy — ilość: ${Number(lubricantSnapshot.quantityKg) || 0} kg:</span><span>${fmt(lubricantPrice)} PLN</span></div>` : ''}
     <div class="summary-row"><span>RAZEM netto (produkty + transport):</span><span>${fmt(totalNetto)} PLN</span></div>
     ${offer.transportSeparate && offer.externalTransportCost != null ? `<div class="summary-row transport"><span>w tym transport (kwota z importu)</span><span>${fmt(transportCost)} PLN</span></div>` : costPerTrip > 0 ? `<div class="summary-row transport"><span>w tym transport: ${escapeHtml(offer.transportKm || '?')} km × ${fmt(offer.transportRate || 0)} PLN/km = ${fmt(costPerTrip)} PLN/kurs × ${typeof formatTransportCount === 'function' ? formatTransportCount(exportTransports, offerMode) : transportResult.totalTransports} kursów</span><span>${fmt(transportCost)} PLN</span></div>` : ''}
     <div class="summary-row"><span>RAZEM netto:</span><span>${fmt(totalNetto)} PLN</span></div>

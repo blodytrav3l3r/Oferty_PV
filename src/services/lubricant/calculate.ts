@@ -54,9 +54,12 @@ const DEFAULT_PRICING: LubricantPricingConfig = Object.freeze({
         { dn: '1600', kgPerConnection: 0.3229 },
         { dn: '1800', kgPerConnection: 1 / 3 },
         { dn: '2000', kgPerConnection: 1 / 3 },
+        { dn: '2200', kgPerConnection: 0.33 },
+        { dn: '2500', kgPerConnection: 0.33 },
         { dn: '600/900', kgPerConnection: 1 / 7 },
         { dn: '800/1200', kgPerConnection: 1 / 3 },
-        { dn: '1000/1500', kgPerConnection: 1 / 2 }
+        { dn: '1000/1500', kgPerConnection: 1 / 2 },
+        { dn: '1200/1800', kgPerConnection: 0.67 }
     ])
 });
 

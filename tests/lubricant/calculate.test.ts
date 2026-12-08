@@ -39,7 +39,7 @@ describe('calculateLubricant', () => {
     });
 
     it('extrapolates above the table and rounds an exact five kilogram total once', () => {
-        const result = calculateLubricant([{ dn: 2100, connections: 15 }]);
+        const result = calculateLubricant([{ dn: 2600, connections: 15 }]);
         const exactPack = calculateLubricant([{ dn: 200, connections: 75 }]);
 
         expect(result.rates[0].source).toBe('EXTRAPOLATED');
@@ -82,12 +82,32 @@ describe('calculateLubricant', () => {
         expect(result.rates.every((rate) => rate.source === 'TABLE')).toBe(true);
     });
 
+    it('uses added exact rates for large round and oval diameters', () => {
+        const result = calculateLubricant([
+            { dn: 2200, connections: 1 },
+            { dn: 2500, connections: 1 },
+            { dn: '1200/1800', connections: 1 }
+        ]);
+
+        expect(
+            result.rates.map(({ dn, kgPerConnection, source }) => ({
+                dn,
+                kgPerConnection,
+                source
+            }))
+        ).toEqual([
+            { dn: '2200', kgPerConnection: 0.33, source: 'TABLE' },
+            { dn: '2500', kgPerConnection: 0.33, source: 'TABLE' },
+            { dn: '1200/1800', kgPerConnection: 0.67, source: 'TABLE' }
+        ]);
+    });
+
     it('keeps every factory seed rate at two decimal places', () => {
         const rates = getSeedLubricantConfig().rates;
 
         expect(rates.map((rate) => rate.kgPerConnection)).toEqual([
-            0.07, 0.1, 0.13, 0.18, 0.2, 0.23, 0.26, 0.29, 0.3, 0.31, 0.32, 0.33, 0.33, 0.14, 0.33,
-            0.5
+            0.07, 0.1, 0.13, 0.18, 0.2, 0.23, 0.26, 0.29, 0.3, 0.31, 0.32, 0.33, 0.33, 0.33, 0.33,
+            0.14, 0.33, 0.5, 0.67
         ]);
         expect(
             rates.every((rate) => Number(rate.kgPerConnection.toFixed(2)) === rate.kgPerConnection)
