@@ -4,6 +4,35 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.68.6](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.5...v1.68.6) (2026-12-08)
+
+### Features
+
+- **offers:** dodaj kalkulator środka poślizgowego ([d390ceb](https://github.com/blodytrav3l3r/Oferty_PV/commit/d390ceb37d9f7602de346db5338272c619db494c))
+- **offers:** dodaj środek poślizgowy do ofert ([8915bd8](https://github.com/blodytrav3l3r/Oferty_PV/commit/8915bd8dfd2e2f1be27d3e05ca89803aefc721e1))
+- **offers:** uzupełnij cennik i wydruki środka ([b00dba0](https://github.com/blodytrav3l3r/Oferty_PV/commit/b00dba07a0fea9e104970276d6e1213a636b1395))
+- **orders:** add lubricant order identity ([271c47b](https://github.com/blodytrav3l3r/Oferty_PV/commit/271c47b9dc402c756a02bbb76523d3937a204368))
+- **seed:** uzupelnij stawki srodka w pakiecie ([ace38da](https://github.com/blodytrav3l3r/Oferty_PV/commit/ace38dac5abdc2b200ec98a91b9f40df734efe35))
+- **ui:** dodaj domyślny cennik środka poślizgowego ([76e9718](https://github.com/blodytrav3l3r/Oferty_PV/commit/76e9718e6797640ffbcd480bfe36463b4b9e20c3))
+- **ui:** przenieś środek poślizgowy na stronę cennika ([00aa978](https://github.com/blodytrav3l3r/Oferty_PV/commit/00aa97842af6d219eb121dfd02d4289a364171db))
+- **ui:** rozbuduj cennik i oferty środka poślizgowego ([f3013f5](https://github.com/blodytrav3l3r/Oferty_PV/commit/f3013f51e35cfd13854ca3db4eab74b0c2682820))
+- **ui:** rozbuduj cennik i oferty środka poślizgowego ([1912e38](https://github.com/blodytrav3l3r/Oferty_PV/commit/1912e383b0916ac2d97f92807e3fd032100588ce))
+- **ui:** wydziel cennik środka poślizgowego ([c6eef09](https://github.com/blodytrav3l3r/Oferty_PV/commit/c6eef099fbba57ed48b1841ae3127e6941752002))
+
+### Bug Fixes
+
+- **config:** wybierz wolny port postgresql na windows ([3bc9732](https://github.com/blodytrav3l3r/Oferty_PV/commit/3bc97327d5ce455dea7ba15572efd74763e20d40))
+- **docker:** bundle lubricant seed ([6212e6b](https://github.com/blodytrav3l3r/Oferty_PV/commit/6212e6bdd57428334053a3899a0d9a0b80ccc224))
+- **offers:** popraw format środka poślizgowego ([ae3b641](https://github.com/blodytrav3l3r/Oferty_PV/commit/ae3b64187963287d5ee851593393298b7bb356b0))
+- **offers:** ujednolic sekcje srodka na wydruku rur ([24bc550](https://github.com/blodytrav3l3r/Oferty_PV/commit/24bc550ff8ed79c4a2b32da124309ffa0ffd64f9))
+- **seed:** zaokrąglij stawki środka poślizgowego do dwóch miejsc ([aab40d0](https://github.com/blodytrav3l3r/Oferty_PV/commit/aab40d004cdf48b633af01a98603a327e3f2404e))
+- **studnie:** dopasuj wiersz środka na wydruku ([755ac34](https://github.com/blodytrav3l3r/Oferty_PV/commit/755ac347ed9aef1380d3ea9069aabcf869ff5590))
+- **ui:** ładuj konfigurację środka niezależnie od wersji ([ab6fa44](https://github.com/blodytrav3l3r/Oferty_PV/commit/ab6fa441ab8c3b0feb3f503d3881840325082830))
+- **ui:** napraw edycję środka poślizgowego ([e338e8a](https://github.com/blodytrav3l3r/Oferty_PV/commit/e338e8aa2f6d7a396ba235852a962e9f5ed79f52))
+- **ui:** napraw edycję środka poślizgowego ([9afa821](https://github.com/blodytrav3l3r/Oferty_PV/commit/9afa821f77d9be3d3cd2d376217392d8e4686a7f))
+- **ui:** ujednolić zapis cennika środka ([c27a508](https://github.com/blodytrav3l3r/Oferty_PV/commit/c27a508de8eeb428de9378e6200b94abb799324a))
+- **ui:** uporządkuj edycję cennika środka ([168b023](https://github.com/blodytrav3l3r/Oferty_PV/commit/168b023040559637cff9a020ed0b70ed4d74963d))
+
 ### [1.68.5](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.4...v1.68.5) (2026-12-06)
 
 ### Bug Fixes

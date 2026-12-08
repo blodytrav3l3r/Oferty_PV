@@ -1,6 +1,6 @@
 # Dokumentacja S.O.K.
 
-**Wersja:** 1.68.5
+**Wersja:** 1.68.6
 
 **Weryfikacja dokumentacji modelu zamówień:** 2026-12-07 · **Kod sprawdzony:** `5f0b3003` · **Zakres:** struktura JSON i tabel, identyfikatory pozycji, podpozycje studni oraz odczyt/zapis API. Weryfikacja kodu nie potwierdza stanu ani kompletności danych na produkcji; wcześniejszy szerszy checkpoint dokumentacji opisuje [`documentation-audit.md`](documentation-audit.md).
 

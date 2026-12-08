@@ -32,16 +32,24 @@ describe('lubricant order position migration', () => {
             );
             project.runPrisma(['migrate', 'deploy']);
 
-            project.query(
-                `INSERT INTO "order_positions" ("ID_PZK", "kind", "ruryOrderId", "sourceKey", "ordinal")
-                 VALUES (901, 'lubricant', 'order-rury', NULL, 2147483647)`
-            );
-            project.query(`INSERT INTO "lubricant_order_positions" ("ID_PZK") VALUES (901)`);
-            project.query(
-                `INSERT INTO "order_positions" ("ID_PZK", "kind", "studnieOrderId", "sourceKey", "ordinal")
-                 VALUES (902, 'lubricant', 'order-studnie', NULL, 2147483647)`
-            );
-            project.query(`INSERT INTO "lubricant_order_positions" ("ID_PZK") VALUES (902)`);
+            project.query(`
+                WITH new_position AS (
+                    INSERT INTO "order_positions" ("ID_PZK", "kind", "ruryOrderId", "sourceKey", "ordinal")
+                    VALUES (901, 'lubricant', 'order-rury', NULL, 2147483647)
+                    RETURNING "ID_PZK"
+                )
+                INSERT INTO "lubricant_order_positions" ("ID_PZK")
+                SELECT "ID_PZK" FROM new_position
+            `);
+            project.query(`
+                WITH new_position AS (
+                    INSERT INTO "order_positions" ("ID_PZK", "kind", "studnieOrderId", "sourceKey", "ordinal")
+                    VALUES (902, 'lubricant', 'order-studnie', NULL, 2147483647)
+                    RETURNING "ID_PZK"
+                )
+                INSERT INTO "lubricant_order_positions" ("ID_PZK")
+                SELECT "ID_PZK" FROM new_position
+            `);
 
             expect(
                 project.query<{ ID_PZK: string; kind: string; ruryOrderId: string | null }>(
@@ -56,11 +64,13 @@ describe('lubricant order position migration', () => {
             ]);
             expect(() =>
                 project.query(`
-                    BEGIN;
-                    INSERT INTO "order_positions" ("ID_PZK", "kind", "ruryOrderId")
-                    VALUES (903, 'lubricant', 'order-rury');
-                    INSERT INTO "lubricant_order_positions" ("ID_PZK") VALUES (903);
-                    COMMIT;
+                    WITH new_position AS (
+                        INSERT INTO "order_positions" ("ID_PZK", "kind", "ruryOrderId", "sourceKey", "ordinal")
+                        VALUES (903, 'lubricant', 'order-rury', NULL, 2147483647)
+                        RETURNING "ID_PZK"
+                    )
+                    INSERT INTO "lubricant_order_positions" ("ID_PZK")
+                    SELECT "ID_PZK" FROM new_position
                 `)
             ).toThrow();
 
@@ -77,7 +87,21 @@ describe('lubricant order position migration', () => {
                 '--to-schema',
                 project.schemaPath
             ]);
-            expect(schemaDiff).toMatch(/uq_order_positions_rury_lubricant/);
+            expect(
+                project.query<{ indexname: string }>(`
+                    SELECT indexname
+                    FROM pg_indexes
+                    WHERE schemaname = current_schema()
+                      AND indexname IN (
+                          'uq_order_positions_rury_lubricant',
+                          'uq_order_positions_studnie_lubricant'
+                      )
+                    ORDER BY indexname
+                `)
+            ).toEqual([
+                { indexname: 'uq_order_positions_rury_lubricant' },
+                { indexname: 'uq_order_positions_studnie_lubricant' }
+            ]);
             expect(schemaDiff).not.toMatch(
                 /lubricant_order_positions|order_positions_kind_header_check/i
             );

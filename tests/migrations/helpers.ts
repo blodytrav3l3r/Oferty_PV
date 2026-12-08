@@ -46,7 +46,12 @@ function runPgScript(
         '  const payload = JSON.parse(require("node:fs").readFileSync(0, "utf8"));',
         '  const result = await client.query(payload.sql, payload.values);',
         '  process.stdout.write(JSON.stringify(result.rows));',
-        '})().catch(() => { console.error("Isolated PostgreSQL migration query failed"); process.exitCode = 1; }).finally(() => client.end());'
+        '})().catch((error) => {',
+        '  const code = error && typeof error === "object" && "code" in error ? error.code : "unknown";',
+        '  const message = error instanceof Error ? error.message : String(error);',
+        '  console.error("Isolated PostgreSQL migration query failed [" + String(code) + "]: " + message);',
+        '  process.exitCode = 1;',
+        '}).finally(() => client.end());'
     ].join('\n');
 
     return execFileSync(process.execPath, ['-e', script, schemaName, mode], {
