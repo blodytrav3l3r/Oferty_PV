@@ -49,6 +49,7 @@ describe('xlsxImportShared: rejestracja', () => {
             'normalizeHeader',
             'parseExternalXlsx',
             'groupRowsIntoOffers',
+            'applyLubricantMetadata',
             'getLoadedOffers',
             'generateExternalXlsx',
             'escapeHtml'
@@ -115,6 +116,32 @@ describe('xlsxImportShared: naglowki', () => {
 
         expect(cell.t).toBe('s');
         expect(cell.v).toBe('9007199254740991');
+    });
+
+    test('metadane XLSX odtwarzają snapshot środka i odrzucają ID_PZK z pliku', () => {
+        const { S } = loadShared();
+        const offers = [{ number: 'OF/1' }];
+        const snapshot = {
+            enabled: true,
+            productIndex: 'Y-S-ADHP',
+            quantityKg: 5,
+            ID_PZK: 9001
+        };
+
+        S.applyLubricantMetadata(offers, [
+            {
+                VERSION: 1,
+                OFFER_NUMBER: 'OF/1',
+                RECORD_TYPE: 'LUBRICANT',
+                LUBRICANT_JSON: JSON.stringify(snapshot)
+            }
+        ]);
+
+        expect(offers[0].lubricant).toEqual({
+            enabled: true,
+            productIndex: 'Y-S-ADHP',
+            quantityKg: 5
+        });
     });
 
     test('normalizeHeader: trim + UPPER, puste -> ""', () => {

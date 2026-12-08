@@ -543,6 +543,7 @@ model order_positions {
   studnieOrder     orders_studnie_rel?       @relation(fields: [studnieOrderId], references: [id], onDelete: Cascade)
   ruryDetails      rury_order_positions[]
   studnieDetails   studnie_order_positions[]
+  lubricantDetails lubricant_order_positions[]
   productionOrders production_orders_rel[]   @relation("production_order_position")
 
   @@unique([idPzk, kind], map: "uq_order_positions_id_kind")
@@ -571,6 +572,12 @@ model studnie_order_positions {
   position         order_positions                      @relation(fields: [idPzk, kind], references: [idPzk, kind], onDelete: Cascade)
   configItems      studnie_order_position_configs[]
   transitions      studnie_order_position_transitions[]
+}
+
+model lubricant_order_positions {
+  idPzk    BigInt          @id @map("ID_PZK")
+  kind     String          @default("lubricant") // Plain text: stały discriminator pozycji środka.
+  position order_positions @relation(fields: [idPzk, kind], references: [idPzk, kind], onDelete: Cascade)
 }
 
 model studnie_order_position_configs {

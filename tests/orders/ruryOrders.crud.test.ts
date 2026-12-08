@@ -62,6 +62,7 @@ jest.mock('../../src/prismaClient', () => ({
         },
         rury_order_positions: { create: jest.fn() },
         studnie_order_positions: { create: jest.fn() },
+        lubricant_order_positions: { create: jest.fn() },
         offers_rel: {
             findUnique: jest.fn(),
             findMany: jest.fn()
@@ -96,6 +97,15 @@ function mockPositionDelegates(): void {
     (prisma.order_positions.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
     (prisma.rury_order_positions.create as jest.Mock).mockResolvedValue({});
     (prisma.studnie_order_positions.create as jest.Mock).mockResolvedValue({});
+    (prisma.lubricant_order_positions.create as jest.Mock).mockResolvedValue({});
+}
+
+function mockPositionIdAllocator(): void {
+    let nextId = 123n;
+    (allocateOrderPositionIds as jest.Mock).mockImplementation(async (count: number) => {
+        const ids = Array.from({ length: count }, () => nextId++);
+        return ids;
+    });
 }
 
 function createApp() {
@@ -121,9 +131,7 @@ beforeEach(() => {
     ]);
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
     mockPositionDelegates();
-    (allocateOrderPositionIds as jest.Mock).mockImplementation(async (count: number) =>
-        Array.from({ length: count }, (_value, index) => BigInt(123 + index))
-    );
+    mockPositionIdAllocator();
 });
 
 describe('Rury Orders CRUD', () => {
@@ -145,9 +153,7 @@ describe('Rury Orders CRUD', () => {
         ]);
         (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));
         mockPositionDelegates();
-        (allocateOrderPositionIds as jest.Mock).mockImplementation(async (count: number) =>
-            Array.from({ length: count }, (_value, index) => BigInt(123 + index))
-        );
+        mockPositionIdAllocator();
         app = createApp();
     });
 
@@ -608,6 +614,10 @@ describe('Rury Orders CRUD', () => {
                 where: { id: 'or-1' },
                 data: expect.objectContaining({ status: 'accepted' })
             });
+            const persisted = JSON.parse(
+                (prisma.orders_rury_rel.update as jest.Mock).mock.calls[0][0].data.data
+            );
+            expect(persisted).not.toHaveProperty('lubricant');
         });
 
         it('blokuje zmianę opiekuna na obcego bez prawa (P0.1)', async () => {

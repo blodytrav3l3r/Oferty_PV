@@ -216,6 +216,12 @@ window.StudnieExternalImport = {
         return { wells: nextWells, globalTransportCost: roundedGlobalTransportCost, errors };
     },
 
+    _buildLubricant(rows, snapshot) {
+        return XlsxImportShared.buildLubricantImportSnapshot(rows, snapshot, (value) =>
+            this._roundMoney(value)
+        );
+    },
+
     async import(offerGroup) {
         const number = offerGroup.number;
         const offerRows = offerGroup.rows || [];
@@ -235,7 +241,8 @@ window.StudnieExternalImport = {
                     ? XlsxImportShared.normalizeHeader(row['INDEKS_CZESCI'])
                     : String(row['INDEKS_CZESCI'] || '')
                           .trim()
-                          .toUpperCase()) !== 'TR-STUDNIE'
+                          .toUpperCase()) !== 'TR-STUDNIE' &&
+                XlsxImportShared.normalizeHeader(row['INDEKS_CZESCI']) !== 'LUBRICANT'
         );
         const hasTransportRow = transportRows.some(
             (entry) => !String(entry.row['NR_STUDNI'] || '').trim()
@@ -246,11 +253,17 @@ window.StudnieExternalImport = {
         const typeMap = await this._ensureTypeMap();
 
         const grouped = this._groupRowsStrict(rows, codes, typeMap);
+        const lubricant = this._buildLubricant(offerRows, offerGroup.lubricant);
+        grouped.errors.push(...lubricant.errors);
         const wellTransportRows = this._applyWellTransportRows(grouped.wells, transportRows);
         grouped.errors.push(...wellTransportRows.errors);
         const wells = wellTransportRows.wells;
         // Zero poprawnych komponentow: brak POST (blokada), bledy do raportu.
-        if (!wells.length || !wells.some((w) => (w.components || []).length)) {
+        if (
+            lubricant.errors.length > 0 ||
+            !wells.length ||
+            !wells.some((w) => (w.components || []).length)
+        ) {
             return { invalid: true, number, errors: grouped.errors };
         }
 
@@ -273,6 +286,7 @@ window.StudnieExternalImport = {
             status: 'draft',
             transportCost: wellTransportRows.globalTransportCost,
             transportSeparate: hasTransportRow,
+            ...(lubricant.lubricant ? { lubricant: lubricant.lubricant } : {}),
             wells: wells,
             clientName: '',
             investName: ''

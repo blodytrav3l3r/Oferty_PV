@@ -75,7 +75,7 @@ window.RuryExternalExportTemplate = {
             }));
     },
 
-    _offerRows(offer, items) {
+    _offerRows(offer, items, includePositionIds = false) {
         const rows = [];
         const metadataRows = [];
         const offerData = Object.assign({}, offer, (offer && offer.data) || {});
@@ -121,7 +121,7 @@ window.RuryExternalExportTemplate = {
                     NR_STUDNI: item.pehdType || '',
                     GLEBOKOSC: '',
                     INDEKS_CZESCI: item.productId || '',
-                    ID_PZK: item.ID_PZK ?? '',
+                    ID_PZK: includePositionIds ? (item.ID_PZK ?? '') : '',
                     ILOSC: segment.quantity,
                     CENA_JEDNOSTKOWA: this._roundMoney(
                         this._netUnitPrice(item) + transportCents / 100
@@ -155,7 +155,7 @@ window.RuryExternalExportTemplate = {
                         NR_STUDNI: 'Transport wliczony w cenę',
                         GLEBOKOSC: '',
                         INDEKS_CZESCI: 'TR-RURY',
-                        ID_PZK: item.ID_PZK ?? '',
+                        ID_PZK: includePositionIds ? (item.ID_PZK ?? '') : '',
                         ILOSC: 1,
                         CENA_JEDNOSTKOWA: Number(allocation.totalCents) / 100,
                         WERSJA: 1,
@@ -183,7 +183,49 @@ window.RuryExternalExportTemplate = {
         }
         // Osobna pozycja transportu (TR-RURY) — tylko gdy flaga na ofercie.
         rows.push(...this._transportRows(offerData, offer.offer_number || offer.number || '', lp));
+        const lubricant = this._lubricantRow(
+            offerData,
+            offer.offer_number || offer.number || '',
+            rows.length + 1,
+            includePositionIds
+        );
+        if (lubricant) {
+            rows.push(lubricant.row);
+            metadataRows.push(lubricant.metadata);
+        }
         return { rows, metadataRows };
+    },
+
+    _lubricantRow(data, offerNumber, lp, includePositionId) {
+        const snapshot = data.lubricant;
+        const quantity = Number(snapshot?.quantityKg) || 0;
+        const price = this._roundMoney(Number(snapshot?.priceNetto) || 0);
+        if (snapshot?.enabled !== true || quantity <= 0 || price <= 0) return null;
+        const { ID_PZK: _untrustedId, ...safeSnapshot } = snapshot;
+        return {
+            row: {
+                NUMER_OFERTY: offerNumber,
+                NR_STUDNI: 'Środek poślizgowy',
+                GLEBOKOSC: '',
+                INDEKS_CZESCI: 'LUBRICANT',
+                ID_PZK: includePositionId ? (snapshot.ID_PZK ?? '') : '',
+                ILOSC: quantity,
+                CENA_JEDNOSTKOWA: this._roundMoney(price / quantity),
+                WERSJA: 1,
+                RABAT: '',
+                SREDNICA: '',
+                ZAKONCZENIE: '',
+                MAGAZYN: '',
+                LP: lp
+            },
+            metadata: {
+                VERSION: 1,
+                OFFER_NUMBER: offerNumber,
+                OFFER_ID: data.id || '',
+                RECORD_TYPE: 'LUBRICANT',
+                LUBRICANT_JSON: JSON.stringify(safeSnapshot)
+            }
+        };
     },
 
     async generateAndDownload(offerId) {
@@ -274,7 +316,8 @@ window.RuryExternalExportTemplate = {
 
         const exported = this._offerRows(
             Object.assign({}, full, { offer_number: full.orderNumber || offerNumber }),
-            items
+            items,
+            true
         );
         const rows = exported.rows;
 

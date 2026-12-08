@@ -122,6 +122,7 @@ jest.mock('../../src/prismaClient', () => ({
             deleteMany: jest.fn()
         },
         studnie_order_positions: { create: jest.fn(), update: jest.fn() },
+        lubricant_order_positions: { create: jest.fn() },
         studnie_order_position_configs: { deleteMany: jest.fn(), createMany: jest.fn() },
         studnie_order_position_transitions: { deleteMany: jest.fn(), createMany: jest.fn() },
         offers_studnie_rel: {
@@ -161,23 +162,24 @@ function createApp() {
 
 beforeEach(() => {
     jest.resetAllMocks();
-    mockedAllocateOrderPositionIds.mockImplementation(async (count: number) =>
-        Array.from({ length: count }, (_value, index) => BigInt(index + 1))
-    );
     let nextIdPzk = 1n;
+    mockedAllocateOrderPositionIds.mockImplementation(async (count: number) =>
+        Array.from({ length: count }, () => nextIdPzk++)
+    );
     (prisma.pricelistVersion.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.settings.findUnique as jest.Mock).mockResolvedValue(null);
     (deriveStudnieLubricantConnections as jest.Mock).mockResolvedValue([
         { dn: '1000', connections: 2, sealTypeId: 'GSG' }
     ]);
     (prisma.order_positions.findMany as jest.Mock).mockResolvedValue([]);
-    (prisma.order_positions.create as jest.Mock).mockImplementation(async () => ({
-        idPzk: nextIdPzk++
+    (prisma.order_positions.create as jest.Mock).mockImplementation(async ({ data }: any) => ({
+        idPzk: data.idPzk
     }));
     (prisma.order_positions.update as jest.Mock).mockResolvedValue({});
     (prisma.order_positions.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
     (prisma.studnie_order_positions.update as jest.Mock).mockResolvedValue({});
     (prisma.studnie_order_positions.create as jest.Mock).mockResolvedValue({});
+    (prisma.lubricant_order_positions.create as jest.Mock).mockResolvedValue({});
     (prisma.studnie_order_position_configs.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
     (prisma.studnie_order_position_configs.createMany as jest.Mock).mockResolvedValue({ count: 0 });
     (prisma.studnie_order_position_transitions.deleteMany as jest.Mock).mockResolvedValue({
@@ -236,7 +238,11 @@ beforeEach(() => {
 describe('P1 HIGH — single-order save + optimistic concurrency', () => {
     test('PUT waliduje snapshot środka względem uszczelek z wells i pieczątki oferty', async () => {
         const wells = [{ id: 'well-1', dn: 1000, connections: 99 }];
-        const lubricant = { enabled: true, connections: [{ dn: 1000, connections: 99 }] };
+        const lubricant = {
+            enabled: true,
+            ID_PZK: 999,
+            connections: [{ dn: 1000, connections: 99 }]
+        };
         mockedPrisma.orders_studnie_rel.findUnique.mockResolvedValue(null);
         (prisma.offers_studnie_rel.findUnique as jest.Mock).mockResolvedValue({
             id: 'offer-1',
@@ -260,12 +266,18 @@ describe('P1 HIGH — single-order save + optimistic concurrency', () => {
         expect(res.status).toBe(200);
         expect(deriveStudnieLubricantConnections).toHaveBeenCalledWith(wells, 'v-offer-test');
         expect(validateLubricantOfferSnapshot).toHaveBeenCalledWith(
-            lubricant,
+            expect.not.objectContaining({ ID_PZK: 999 }),
             'user',
             undefined,
             [{ dn: '1000', connections: 2, sealTypeId: 'GSG' }],
             true
         );
+        expect(res.body.positionIdsByOrder[0].lubricantID_PZK).toBe(2);
+        expect(prisma.lubricant_order_positions.create).toHaveBeenCalledWith({
+            data: { idPzk: 2n, kind: 'lubricant' }
+        });
+        const createArgs = (prisma.orders_studnie_rel.create as jest.Mock).mock.calls[0][0];
+        expect(JSON.parse(createArgs.data.data).lubricant).not.toHaveProperty('ID_PZK');
     });
 
     test('PATCH waliduje snapshot względem wells zamówienia i cennika powiązanej oferty', async () => {

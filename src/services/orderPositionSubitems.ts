@@ -425,14 +425,30 @@ export function attachStudniePositionSubitems(
 }
 
 export function stripRelationalStudnieFields(data: JsonRecord): JsonRecord {
-    if (!Array.isArray(data.wells)) return data;
+    const lubricant = data.lubricant;
+    const safeLubricant =
+        lubricant && typeof lubricant === 'object' && !Array.isArray(lubricant)
+            ? Object.fromEntries(
+                  Object.entries(lubricant as JsonRecord).filter(([key]) => key !== 'ID_PZK')
+              )
+            : lubricant;
     return {
         ...data,
-        wells: data.wells.map((raw) => {
-            const well = requireRecord(raw, 'well');
-            const { ID_PZK: _idPzk, config: _config, przejscia: _transitions, ...rest } = well;
-            return rest;
-        })
+        ...(Array.isArray(data.wells)
+            ? {
+                  wells: data.wells.map((raw) => {
+                      const well = requireRecord(raw, 'well');
+                      const {
+                          ID_PZK: _idPzk,
+                          config: _config,
+                          przejscia: _transitions,
+                          ...rest
+                      } = well;
+                      return rest;
+                  })
+              }
+            : {}),
+        ...(safeLubricant !== undefined ? { lubricant: safeLubricant } : {})
     };
 }
 

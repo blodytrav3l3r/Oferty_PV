@@ -33,6 +33,12 @@ function loadStudnie(sandbox) {
     return sandbox.window.StudnieExternalImport;
 }
 
+function loadStudnieExport(sandbox) {
+    const f = 'public/js/import-export/studnie/externalExportTemplate.js';
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
+    return sandbox.window.StudnieExternalExportTemplate;
+}
+
 describe('strict: parsePlNumber (SSoT)', () => {
     const sb = contextWithShared();
     const P = sb.window.XlsxImportShared.parsePlNumber;
@@ -116,6 +122,65 @@ describe('strict: rury _buildItems', () => {
         expect(errors).toHaveLength(4);
         expect(errors.map((e) => e.col)).toEqual(['ILOSC', 'ILOSC', 'CENA_JEDNOSTKOWA', 'RABAT']);
         expect(errors[0].row).toBe(3);
+    });
+});
+
+describe('XLSX środka poślizgowego dla studni', () => {
+    test('eksportuje widoczny wiersz i snapshot bez ID_PZK oferty', () => {
+        const sandbox = contextWithShared();
+        const exporter = loadStudnieExport(sandbox);
+        const snapshot = {
+            enabled: true,
+            productIndex: 'Y-S-ADHP',
+            quantityKg: 5,
+            packageKg: 5,
+            priceNetto: 225,
+            ID_PZK: 9001
+        };
+
+        const exported = exporter._lubricantRow({ id: 'offer-1', lubricant: snapshot }, 'OF/1', 4);
+
+        expect(exported.row).toMatchObject({
+            INDEKS_CZESCI: 'LUBRICANT',
+            ILOSC: 5,
+            CENA_JEDNOSTKOWA: 45,
+            ID_PZK: ''
+        });
+        expect(JSON.parse(exported.metadata.LUBRICANT_JSON)).not.toHaveProperty('ID_PZK');
+        expect(exporter._lubricantRow({ lubricant: snapshot }, 'ZK/1', 4, true).row.ID_PZK).toBe(
+            9001
+        );
+    });
+
+    test('import odtwarza snapshot po zgodności wiersza i ignoruje ID_PZK', () => {
+        const sandbox = contextWithShared();
+        const importer = loadStudnie(sandbox);
+        const snapshot = {
+            enabled: true,
+            productIndex: 'Y-S-ADHP',
+            quantityKg: 5,
+            priceNetto: 225,
+            ID_PZK: 9001
+        };
+        const imported = importer._buildLubricant(
+            [
+                {
+                    INDEKS_CZESCI: 'LUBRICANT',
+                    ILOSC: '5',
+                    CENA_JEDNOSTKOWA: '45',
+                    ID_PZK: '9999'
+                }
+            ],
+            snapshot
+        );
+
+        expect(imported.errors).toEqual([]);
+        expect(imported.lubricant).toEqual({
+            enabled: true,
+            productIndex: 'Y-S-ADHP',
+            quantityKg: 5,
+            priceNetto: 225
+        });
     });
 });
 

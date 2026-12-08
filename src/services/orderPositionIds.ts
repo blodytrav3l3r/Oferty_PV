@@ -23,6 +23,7 @@ type PositionWriteDb = Pick<
     | 'order_positions'
     | 'rury_order_positions'
     | 'studnie_order_positions'
+    | 'lubricant_order_positions'
     | 'studnie_order_position_configs'
     | 'studnie_order_position_transitions'
 >;
@@ -172,6 +173,96 @@ export async function syncOrderPositionIds(
         });
     }
     return saved;
+}
+
+export async function syncLubricantOrderPositionId(
+    tx: PositionWriteDb,
+    args: { kind: OrderPositionKind; orderId: string; enabled: boolean }
+): Promise<number | null> {
+    const where = getHeaderWhere(args.kind, args.orderId);
+    const existing = await tx.order_positions.findMany({
+        where: { ...where, kind: 'lubricant' },
+        select: { idPzk: true }
+    });
+    if (existing.length > 1) {
+        throw new OrderPositionIdentityError('Powielona pozycja środka poślizgowego');
+    }
+    if (!args.enabled) {
+        if (existing.length > 0) {
+            await tx.order_positions.deleteMany({
+                where: { idPzk: { in: existing.map((position) => position.idPzk) } }
+            });
+        }
+        return null;
+    }
+    if (existing[0]) return safeNumber(existing[0].idPzk);
+
+    const [idPzk] = await allocateOrderPositionIds(1);
+    await tx.order_positions.create({
+        data: {
+            idPzk,
+            kind: 'lubricant',
+            ...where,
+            sourceKey: null,
+            ordinal: 2147483647
+        }
+    });
+    await tx.lubricant_order_positions.create({
+        data: { idPzk, kind: 'lubricant' }
+    });
+    return safeNumber(idPzk);
+}
+
+export async function projectLubricantOrderPositionId(
+    db: PositionDb,
+    args: { kind: OrderPositionKind; orderId: string }
+): Promise<number | null> {
+    const positions = await db.order_positions.findMany({
+        where: { ...getHeaderWhere(args.kind, args.orderId), kind: 'lubricant' },
+        select: { idPzk: true }
+    });
+    if (positions.length > 1) {
+        throw new OrderPositionIdentityError('Powielona pozycja środka poślizgowego');
+    }
+    return positions[0] ? safeNumber(positions[0].idPzk) : null;
+}
+
+export async function projectLubricantOrderPositionIdsForOrders(
+    db: PositionDb,
+    args: { kind: OrderPositionKind; orderIds: string[] }
+): Promise<Map<string, number>> {
+    const positions =
+        args.orderIds.length === 0
+            ? []
+            : args.kind === 'rury'
+              ? await db.order_positions.findMany({
+                    where: { kind: 'lubricant', ruryOrderId: { in: args.orderIds } },
+                    select: { idPzk: true, ruryOrderId: true }
+                })
+              : await db.order_positions.findMany({
+                    where: { kind: 'lubricant', studnieOrderId: { in: args.orderIds } },
+                    select: { idPzk: true, studnieOrderId: true }
+                });
+    const byOrderId = new Map<string, number>();
+    positions.forEach((position) => {
+        const orderId = 'ruryOrderId' in position ? position.ruryOrderId : position.studnieOrderId;
+        if (typeof orderId !== 'string' || byOrderId.has(orderId)) {
+            throw new OrderPositionIdentityError('Powielona pozycja środka poślizgowego');
+        }
+        byOrderId.set(orderId, safeNumber(position.idPzk));
+    });
+    return byOrderId;
+}
+
+export function projectLubricantSnapshotWithPositionId(
+    snapshot: unknown,
+    idPzk: number | null | undefined
+): Record<string, unknown> | null {
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+    const { ID_PZK: _untrustedId, ...safeSnapshot } = snapshot as Record<string, unknown>;
+    return idPzk === null || idPzk === undefined
+        ? safeSnapshot
+        : { ...safeSnapshot, ID_PZK: idPzk };
 }
 
 export async function projectOrderPositionIds(

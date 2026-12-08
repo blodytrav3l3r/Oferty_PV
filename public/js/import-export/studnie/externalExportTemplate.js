@@ -158,7 +158,7 @@ window.StudnieExternalExportTemplate = {
         };
     },
 
-    _wellRows(data, offerNumber, codes) {
+    _wellRows(data, offerNumber, codes, includePositionIds = false) {
         const wellsExport = data.wellsExport || [];
         const hasEnriched =
             wellsExport.length > 0 && wellsExport[0].config?.some((c) => c._xp !== undefined);
@@ -230,7 +230,7 @@ window.StudnieExternalExportTemplate = {
                     NR_STUDNI: well.name || '',
                     GLEBOKOSC: glebokosc,
                     INDEKS_CZESCI: productId,
-                    ID_PZK: well.ID_PZK ?? '',
+                    ID_PZK: includePositionIds ? (well.ID_PZK ?? '') : '',
                     ILOSC: quantity,
                     // Cena końcowa po rabacie; RABAT pusty (import bierze cenę wprost).
                     CENA_JEDNOSTKOWA: this._roundMoney(cenaJednostkowa),
@@ -300,6 +300,38 @@ window.StudnieExternalExportTemplate = {
         };
     },
 
+    _lubricantRow(data, offerNumber, lp, includePositionId = false) {
+        const snapshot = data.lubricant;
+        const quantity = Number(snapshot?.quantityKg) || 0;
+        const price = this._roundMoney(Number(snapshot?.priceNetto) || 0);
+        if (snapshot?.enabled !== true || quantity <= 0 || price <= 0) return null;
+        const { ID_PZK: _untrustedId, ...safeSnapshot } = snapshot;
+        return {
+            row: {
+                NUMER_OFERTY: offerNumber,
+                NR_STUDNI: 'Środek poślizgowy',
+                GLEBOKOSC: '',
+                INDEKS_CZESCI: 'LUBRICANT',
+                ID_PZK: includePositionId ? (snapshot.ID_PZK ?? '') : '',
+                ILOSC: quantity,
+                CENA_JEDNOSTKOWA: this._roundMoney(price / quantity),
+                WERSJA: 1,
+                RABAT: '',
+                SREDNICA: '',
+                ZAKONCZENIE: '',
+                MAGAZYN: '',
+                LP: lp
+            },
+            metadata: {
+                VERSION: 1,
+                OFFER_NUMBER: offerNumber,
+                OFFER_ID: data.id || '',
+                RECORD_TYPE: 'LUBRICANT',
+                LUBRICANT_JSON: JSON.stringify(safeSnapshot)
+            }
+        };
+    },
+
     async _ensureProductCatalog() {
         if (typeof studnieProducts === 'undefined') {
             try {
@@ -347,13 +379,20 @@ window.StudnieExternalExportTemplate = {
                 const rows = this._wellRows(data, offerNumber, codes);
                 const trRow = this._transportRow(data, offerNumber, rows.length + 1);
                 if (trRow) rows.push(trRow);
+                const lubricant = this._lubricantRow(data, offerNumber, rows.length + 1);
+                const metadataRows = lubricant ? [lubricant.metadata] : [];
+                if (lubricant) rows.push(lubricant.row);
                 if (!rows.length) {
                     await appAlert('Brak pozycji do eksportu dla wybranej oferty.', {
                         type: 'warning'
                     });
                     return;
                 }
-                const wb = await XlsxImportShared.generateExternalXlsx('studnie', rows);
+                const wb = await XlsxImportShared.generateExternalXlsx(
+                    'studnie',
+                    rows,
+                    metadataRows
+                );
                 XLSX.writeFile(wb, 'eksport_studnie_zewn.xlsx');
                 return;
             } catch (_fetchErr) {
@@ -368,6 +407,7 @@ window.StudnieExternalExportTemplate = {
         }
 
         const rows = [];
+        const metadataRows = [];
         for (const offer of offers) {
             if (offerId && offer.id !== offerId) continue;
             if (offer.type !== 'studnia_oferta') continue;
@@ -377,6 +417,11 @@ window.StudnieExternalExportTemplate = {
             rows.push(...this._wellRows(data, offerNumber, codes));
             const trRow = this._transportRow(data, offerNumber, rows.length - before + 1);
             if (trRow) rows.push(trRow);
+            const lubricant = this._lubricantRow(data, offerNumber, rows.length - before + 1);
+            if (lubricant) {
+                rows.push(lubricant.row);
+                metadataRows.push(lubricant.metadata);
+            }
         }
 
         if (!rows.length) {
@@ -384,7 +429,7 @@ window.StudnieExternalExportTemplate = {
             return;
         }
 
-        const wb = await XlsxImportShared.generateExternalXlsx('studnie', rows);
+        const wb = await XlsxImportShared.generateExternalXlsx('studnie', rows, metadataRows);
         XLSX.writeFile(wb, 'eksport_studnie_zewn.xlsx');
     },
 
@@ -410,9 +455,12 @@ window.StudnieExternalExportTemplate = {
             }
         }
         const offerNumber = data.orderNumber || data.offer_number || data.number || '';
-        const rows = this._wellRows(data, offerNumber, codes);
+        const rows = this._wellRows(data, offerNumber, codes, true);
         const trRow = this._transportRow(data, offerNumber, rows.length + 1);
         if (trRow) rows.push(trRow);
+        const lubricant = this._lubricantRow(data, offerNumber, rows.length + 1, true);
+        const metadataRows = lubricant ? [lubricant.metadata] : [];
+        if (lubricant) rows.push(lubricant.row);
 
         if (!rows.length) {
             await appAlert('Brak pozycji do eksportu dla wybranego zamówienia.', {
@@ -421,7 +469,9 @@ window.StudnieExternalExportTemplate = {
             return;
         }
 
-        const wb = await XlsxImportShared.generateExternalXlsx('studnie', rows, [], ['ID_PZK']);
+        const wb = await XlsxImportShared.generateExternalXlsx('studnie', rows, metadataRows, [
+            'ID_PZK'
+        ]);
         const safeNumber =
             typeof window !== 'undefined' &&
             window.ExportFilenames &&

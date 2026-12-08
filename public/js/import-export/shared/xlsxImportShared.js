@@ -55,6 +55,55 @@ window.XlsxImportShared = {
         return Number.isFinite(n) ? n : null;
     },
 
+    buildLubricantImportSnapshot(rows, snapshot, roundMoney) {
+        const lubricantRows = (rows || []).filter(
+            (row) => this.normalizeHeader(row['INDEKS_CZESCI']) === 'LUBRICANT'
+        );
+        const errors = [];
+        const addError = (rowNo, reason) =>
+            errors.push({
+                sheet: 'Import',
+                row: rowNo,
+                col: 'INDEKS_CZESCI',
+                value: 'LUBRICANT',
+                reason
+            });
+        const enabled = snapshot && typeof snapshot === 'object' && snapshot.enabled === true;
+        if (lubricantRows.length === 0) {
+            if (enabled) addError(2, 'brak-wiersza-srodka');
+            return { lubricant: null, errors };
+        }
+        if (lubricantRows.length !== 1) {
+            addError(2, 'powielony-wiersz-srodka');
+            return { lubricant: null, errors };
+        }
+        if (!enabled) {
+            addError(2, 'brak-metadanych-srodka');
+            return { lubricant: null, errors };
+        }
+
+        const row = lubricantRows[0];
+        const rowNo = rows.indexOf(row) + 2;
+        const quantity = this.parsePlNumber(row['ILOSC']);
+        const pricePerKg = this.parsePlNumber(row['CENA_JEDNOSTKOWA']);
+        const expectedQuantity = Number(snapshot.quantityKg);
+        const expectedPrice = Number(snapshot.priceNetto);
+        const total =
+            quantity !== null && pricePerKg !== null ? roundMoney(quantity * pricePerKg) : null;
+        if (
+            quantity === null ||
+            pricePerKg === null ||
+            quantity !== expectedQuantity ||
+            total !== roundMoney(expectedPrice)
+        ) {
+            addError(rowNo, 'wiersz-srodka-niezgodny-z-metadanymi');
+            return { lubricant: null, errors };
+        }
+
+        const { ID_PZK: _untrustedId, ...safeSnapshot } = snapshot;
+        return { lubricant: safeSnapshot, errors };
+    },
+
     parseExternalXlsx(file) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
@@ -177,6 +226,7 @@ window.XlsxImportShared = {
                                     : null);
                             if (metadata) offer.transportAllocation = metadata;
                         });
+                        this.applyLubricantMetadata(offers, metadataRows);
                     }
 
                     resolve({ rows: normalized, offers, totalRows: normalized.length });
@@ -197,6 +247,42 @@ window.XlsxImportShared = {
             grouped[key].rows.push(row);
         }
         return Object.values(grouped);
+    },
+
+    applyLubricantMetadata(offers, metadataRows) {
+        const lubricantByOffer = new Map();
+        (metadataRows || []).forEach((row) => {
+            const normalized = {};
+            Object.keys(row || {}).forEach((key) => {
+                normalized[this.normalizeHeader(key)] = row[key];
+            });
+            if (
+                Number(normalized.VERSION) !== 1 ||
+                String(normalized.RECORD_TYPE || '').toUpperCase() !== 'LUBRICANT'
+            )
+                return;
+            const number = String(normalized.OFFER_NUMBER || '');
+            if (!number) return;
+            try {
+                const snapshot = JSON.parse(String(normalized.LUBRICANT_JSON || ''));
+                if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+                    lubricantByOffer.set(number, null);
+                    return;
+                }
+                const { ID_PZK: _untrustedId, ...safeSnapshot } = snapshot;
+                lubricantByOffer.set(number, safeSnapshot);
+            } catch (_error) {
+                lubricantByOffer.set(number, null);
+            }
+        });
+        (offers || []).forEach((offer) => {
+            const snapshot =
+                lubricantByOffer.get(String(offer.number)) ||
+                ((offers || []).length === 1 && lubricantByOffer.size === 1
+                    ? lubricantByOffer.values().next().value
+                    : null);
+            if (snapshot) offer.lubricant = snapshot;
+        });
     },
 
     getLoadedOffers() {
@@ -234,7 +320,9 @@ window.XlsxImportShared = {
                     'SEGMENT_JSON',
                     'LINE_CENTS',
                     'ROW_JSON',
-                    'SOURCE_ITEM_JSON'
+                    'SOURCE_ITEM_JSON',
+                    'RECORD_TYPE',
+                    'LUBRICANT_JSON'
                 ]
             });
             XLSX.utils.book_append_sheet(wb, metadataSheet, '_SOK_META');

@@ -31,6 +31,10 @@ import {
     OrderPositionIdentityError,
     projectOrderPositionIds,
     projectOrderPositionIdsForOrders,
+    projectLubricantOrderPositionId,
+    projectLubricantOrderPositionIdsForOrders,
+    projectLubricantSnapshotWithPositionId,
+    syncLubricantOrderPositionId,
     syncOrderPositionIds
 } from '../../services/orderPositionIds';
 import { IdPzkAllocatorError } from '../../services/idPzkAllocator';
@@ -198,6 +202,10 @@ router.get('/', requireAuth, async (req, res) => {
                 positions: parseJsonField<Record<string, unknown>>(order.data, {})['wells']
             }))
         });
+        const lubricantIds = await projectLubricantOrderPositionIdsForOrders(prisma, {
+            kind: 'studnie',
+            orderIds: orders.map((order) => order.id)
+        });
         const mapped = orders.map((o) => {
             const parsedData = parseJsonField<Record<string, unknown>>(o.data, {});
             // Kolumna offerStudnieId to SSoT powiązania z ofertą. Stare klucze FK
@@ -211,6 +219,12 @@ router.get('/', requireAuth, async (req, res) => {
             delete parsedData['offer_id'];
             if (Array.isArray(parsedData['wells'])) {
                 parsedData['wells'] = projectedWells.get(o.id) ?? [];
+            }
+            if (parsedData['lubricant'] && typeof parsedData['lubricant'] === 'object') {
+                parsedData['lubricant'] = projectLubricantSnapshotWithPositionId(
+                    parsedData['lubricant'],
+                    lubricantIds.get(o.id)
+                );
             }
             return {
                 ...parsedData,
@@ -287,6 +301,7 @@ router.put(
             const positionIdsByOrder: Array<{
                 id: string;
                 positions: Array<{ key: string; ID_PZK: number }>;
+                lubricantID_PZK?: number;
             }> = [];
             await prisma.$transaction(async (tx) => {
                 for (const o of incoming) {
@@ -311,6 +326,12 @@ router.put(
                     const clientVersion =
                         typeof clientVersionRaw === 'number' ? clientVersionRaw : null;
                     const newData = { ...rest };
+                    if (Object.prototype.hasOwnProperty.call(newData, 'lubricant')) {
+                        newData.lubricant = projectLubricantSnapshotWithPositionId(
+                            newData.lubricant,
+                            null
+                        );
+                    }
 
                     const createdAt = normalizeDate(createdAtRaw);
 
@@ -410,7 +431,7 @@ router.put(
                             message: lubricantValidation.error
                         };
                     }
-                    const dataStr = JSON.stringify(newData);
+                    const dataStr = JSON.stringify(stripRelationalStudnieFields(newData));
 
                     // P0-D2: predykat wersji w zapisie (kolumna wygrywa z blobem).
                     // Twarda blokada: brak wiersza = stara sesja = przepusc (chroni 409).
@@ -458,6 +479,21 @@ router.put(
                             });
                         }
                     }
+                    const lubricantId = await syncLubricantOrderPositionId(tx, {
+                        kind: 'studnie',
+                        orderId: docId,
+                        enabled: isEnabledLubricantSnapshot(newData['lubricant'])
+                    });
+                    if (Object.prototype.hasOwnProperty.call(newData, 'lubricant')) {
+                        newData['lubricant'] = projectLubricantSnapshotWithPositionId(
+                            newData['lubricant'],
+                            lubricantId
+                        );
+                    }
+                    await tx.orders_studnie_rel.update({
+                        where: { id: docId },
+                        data: { data: JSON.stringify(stripRelationalStudnieFields(newData)) }
+                    });
                     const savedWells = Array.isArray(newData['wells'])
                         ? (newData['wells'] as Array<Record<string, unknown>>)
                         : [];
@@ -466,7 +502,8 @@ router.put(
                         positions: savedWells.map((well) => ({
                             key: String(well['id'] ?? ''),
                             ID_PZK: Number(well['ID_PZK'])
-                        }))
+                        })),
+                        ...(lubricantId !== null ? { lubricantID_PZK: lubricantId } : {})
                     });
                     if (old) {
                         logAudit(
@@ -588,6 +625,16 @@ router.get('/:id', requireAuth, async (req, res) => {
             identityField: 'id'
         });
         if (Array.isArray(parsedData['wells'])) parsedData['wells'] = projectedWells;
+        if (parsedData['lubricant'] && typeof parsedData['lubricant'] === 'object') {
+            const lubricantId = await projectLubricantOrderPositionId(prisma, {
+                kind: 'studnie',
+                orderId: docId
+            });
+            parsedData['lubricant'] = projectLubricantSnapshotWithPositionId(
+                parsedData['lubricant'],
+                lubricantId
+            );
+        }
 
         res.json({
             data: {
@@ -674,7 +721,14 @@ router.patch(
                 });
             }
             const updatedData = { ...oldData, ...req.body };
+            if (Object.prototype.hasOwnProperty.call(updatedData, 'lubricant')) {
+                updatedData.lubricant = projectLubricantSnapshotWithPositionId(
+                    updatedData.lubricant,
+                    null
+                );
+            }
             const hasWellsUpdate = Object.prototype.hasOwnProperty.call(req.body, 'wells');
+            const hasLubricantUpdate = Object.prototype.hasOwnProperty.call(req.body, 'lubricant');
             if (hasWellsUpdate && !Array.isArray(req.body.wells)) {
                 return res.status(400).json({
                     error: 'wells musi być tablicą',
@@ -728,8 +782,9 @@ router.patch(
                     code: lubricantValidation.code
                 });
             }
+            let lubricantId: number | null = null;
             await prisma.$transaction(async (tx) => {
-                const dataStr = JSON.stringify(updatedData);
+                const dataStr = JSON.stringify(stripRelationalStudnieFields(updatedData));
                 if (patchVersion != null) {
                     // P0-D2: predykat wersji i pozycje są zapisywane atomowo.
                     const upd = await tx.orders_studnie_rel.updateMany({
@@ -776,11 +831,22 @@ router.patch(
                         positions: updatedData['wells'],
                         identityField: 'id'
                     });
-                    await tx.orders_studnie_rel.update({
-                        where: { id: docId },
-                        data: { data: JSON.stringify(stripRelationalStudnieFields(updatedData)) }
-                    });
                 }
+                lubricantId = await syncLubricantOrderPositionId(tx, {
+                    kind: 'studnie',
+                    orderId: docId,
+                    enabled: isEnabledLubricantSnapshot(updatedData['lubricant'])
+                });
+                if (Object.prototype.hasOwnProperty.call(updatedData, 'lubricant')) {
+                    updatedData['lubricant'] = projectLubricantSnapshotWithPositionId(
+                        updatedData['lubricant'],
+                        lubricantId
+                    );
+                }
+                await tx.orders_studnie_rel.update({
+                    where: { id: docId },
+                    data: { data: JSON.stringify(stripRelationalStudnieFields(updatedData)) }
+                });
             });
 
             logAudit('order', docId, authReq.user?.id || '', 'update', updatedData, oldData);
@@ -796,16 +862,22 @@ router.patch(
                         ? (updatedData['updatedAt'] as string)
                         : undefined,
                 positionIdsByOrder:
-                    hasWellsUpdate && Array.isArray(updatedData['wells'])
+                    hasWellsUpdate || hasLubricantUpdate
                         ? [
                               {
                                   id: docId,
-                                  positions: (
-                                      updatedData['wells'] as Array<Record<string, unknown>>
-                                  ).map((well) => ({
-                                      key: String(well['id'] ?? ''),
-                                      ID_PZK: Number(well['ID_PZK'])
-                                  }))
+                                  positions:
+                                      hasWellsUpdate && Array.isArray(updatedData['wells'])
+                                          ? (
+                                                updatedData['wells'] as Array<
+                                                    Record<string, unknown>
+                                                >
+                                            ).map((well) => ({
+                                                key: String(well['id'] ?? ''),
+                                                ID_PZK: Number(well['ID_PZK'])
+                                            }))
+                                          : [],
+                                  ...(lubricantId !== null ? { lubricantID_PZK: lubricantId } : {})
                               }
                           ]
                         : []

@@ -235,6 +235,45 @@ describe('Rury XLSX transport allocation', () => {
         expect(meta).toContainEqual(['lubricant', JSON.stringify(offer.lubricant)]);
     });
 
+    test('zewnętrzny XLSX odtwarza snapshot środka bez importowania ID_PZK', () => {
+        const sandbox = loadRuryXlsx();
+        const lubricant = {
+            enabled: true,
+            productIndex: 'Y-S-ADHP',
+            quantityKg: 5,
+            packageKg: 5,
+            packageCount: 1,
+            priceNetto: 225,
+            connections: [{ dn: '1000', connections: 1 }],
+            version: { id: 'lubricant-v1', version: 'L1', sha256: 'a'.repeat(64) }
+        };
+        const offer = {
+            number: 'OF/LUBE-XLSX',
+            items: [{ uid: 'pipe-1', productId: 'R1', quantity: 1, unitPrice: 100 }],
+            lubricant
+        };
+        const exported = sandbox.RuryExternalExportTemplate._offerRows(offer, offer.items);
+        const built = sandbox.RuryExternalImport._buildItems(
+            exported.rows.map((row: any) =>
+                row.INDEKS_CZESCI === 'LUBRICANT' ? { ...row, ID_PZK: '9001' } : row
+            ),
+            null,
+            lubricant
+        );
+
+        expect(exported.rows.some((row: any) => row.INDEKS_CZESCI === 'LUBRICANT')).toBe(true);
+        expect(exported.metadataRows).toContainEqual(
+            expect.objectContaining({
+                RECORD_TYPE: 'LUBRICANT',
+                LUBRICANT_JSON: JSON.stringify(lubricant)
+            })
+        );
+        expect(built.errors).toEqual([]);
+        expect(built.items).toHaveLength(1);
+        expect(built.lubricant).toEqual(lubricant);
+        expect(built.lubricant).not.toHaveProperty('ID_PZK');
+    });
+
     test('ułamek ma jawny wiersz korekty, a stary XLSX nie scala wierszy', () => {
         const sandbox = loadRuryXlsx();
         const source = {

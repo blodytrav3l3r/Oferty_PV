@@ -21,7 +21,7 @@ window.RuryExternalImport = {
     // Czyste budowanie pozycji z wierszy (bez I/O — testowalne).
     // Bledne wiersze pomijane z wpisem bledu (D-FIX-2: zakaz cichego 0).
     // Rabat w skali 0-100 (jak wellComponentSchema, bez /100).
-    _buildItems(rows, transportAllocation) {
+    _buildItems(rows, transportAllocation, lubricantSnapshot) {
         const P = XlsxImportShared.parsePlNumber;
         const items = [];
         const errors = [];
@@ -192,8 +192,15 @@ window.RuryExternalImport = {
         let transportSeparate = false;
         let transportCost = 0;
         let transportCount = 0;
+        const lubricant = XlsxImportShared.buildLubricantImportSnapshot(
+            rows || [],
+            lubricantSnapshot,
+            (value) => this._roundMoney(value)
+        );
+        errors.push(...lubricant.errors);
         (rows || []).forEach((r, i) => {
             const rowNo = i + 2;
+            if (XlsxImportShared.normalizeHeader(r['INDEKS_CZESCI']) === 'LUBRICANT') return;
             const mappedItem = metadataByLp.get(String(r['LP'] || ''));
             if (mappedItem && mappedItem.sourceItem && mappedItem.itemUid) {
                 if (invalidMetadataUids.has(mappedItem.itemUid)) return;
@@ -297,10 +304,11 @@ window.RuryExternalImport = {
         return {
             items,
             errors,
-            invalid: invalidMetadataUids.size > 0,
+            invalid: invalidMetadataUids.size > 0 || lubricant.errors.length > 0,
             ...(restoredAllocations.length
                 ? { transportAllocation: { version: 1, items: restoredAllocations } }
                 : {}),
+            ...(lubricant.lubricant ? { lubricant: lubricant.lubricant } : {}),
             transportSeparate,
             transportCount,
             transportCost: this._roundMoney(transportCost)
@@ -309,7 +317,11 @@ window.RuryExternalImport = {
 
     async import(offerGroup) {
         const number = offerGroup.number;
-        const built = this._buildItems(offerGroup.rows || [], offerGroup.transportAllocation);
+        const built = this._buildItems(
+            offerGroup.rows || [],
+            offerGroup.transportAllocation,
+            offerGroup.lubricant
+        );
         const items = built.items;
         const hasTransportRow = built.transportSeparate;
         // Zero poprawnych pozycji: brak POST (blokada), bledy do raportu.
@@ -340,7 +352,10 @@ window.RuryExternalImport = {
             transportCount: built.transportCount,
             externalTransportCost: built.transportSeparate ? built.transportCost : null,
             transportSeparate: hasTransportRow,
-            ...(built.transportAllocation ? { transportAllocation: built.transportAllocation } : {})
+            ...(built.transportAllocation
+                ? { transportAllocation: built.transportAllocation }
+                : {}),
+            ...(built.lubricant ? { lubricant: built.lubricant } : {})
         };
 
         if (action === 'clone') {

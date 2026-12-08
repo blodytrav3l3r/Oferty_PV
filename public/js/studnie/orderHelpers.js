@@ -191,29 +191,41 @@ function hasStableStudniePositionIds(orders) {
 
 function mergeSavedWellPositionIds(orders, savedPositions) {
     if (!Array.isArray(orders) || !Array.isArray(savedPositions)) return orders;
-    const savedByOrderId = new Map(
-        savedPositions.map((entry) => [
-            entry.id,
-            Array.isArray(entry.positions) ? entry.positions : []
-        ])
-    );
+    const savedByOrderId = new Map(savedPositions.map((entry) => [entry.id, entry]));
     return orders.map((order) => {
-        const savedWells = savedByOrderId.get(order.id);
-        if (!savedWells || !Array.isArray(order.wells)) return order;
+        const savedEntry = savedByOrderId.get(order.id);
+        if (!savedEntry) return order;
+        const savedWells = Array.isArray(savedEntry.positions) ? savedEntry.positions : [];
         const savedByWellId = new Map(savedWells.map((position) => [position.key, position]));
+        const lubricant = order.lubricant;
+        const safeLubricant =
+            lubricant && typeof lubricant === 'object'
+                ? Object.fromEntries(Object.entries(lubricant).filter(([key]) => key !== 'ID_PZK'))
+                : lubricant;
         return {
             ...order,
-            wells: order.wells.map((well) => {
-                const wellId = String(well.id ?? '');
-                const saved = savedByWellId.get(wellId);
-                const { ID_PZK: _oldId, ...rest } = well;
-                if (!saved || !Number.isSafeInteger(saved.ID_PZK)) return rest;
-                return {
-                    ...rest,
-                    ...(wellId || typeof saved.key !== 'string' ? {} : { id: saved.key }),
-                    ID_PZK: saved.ID_PZK
-                };
-            })
+            ...(Array.isArray(order.wells)
+                ? {
+                      wells: order.wells.map((well) => {
+                          const wellId = String(well.id ?? '');
+                          const saved = savedByWellId.get(wellId);
+                          const { ID_PZK: _oldId, ...rest } = well;
+                          if (!saved || !Number.isSafeInteger(saved.ID_PZK)) return rest;
+                          return {
+                              ...rest,
+                              ...(wellId || typeof saved.key !== 'string' ? {} : { id: saved.key }),
+                              ID_PZK: saved.ID_PZK
+                          };
+                      })
+                  }
+                : {}),
+            ...(safeLubricant && typeof safeLubricant === 'object'
+                ? {
+                      lubricant: Number.isSafeInteger(savedEntry.lubricantID_PZK)
+                          ? { ...safeLubricant, ID_PZK: savedEntry.lubricantID_PZK }
+                          : safeLubricant
+                  }
+                : {})
         };
     });
 }
@@ -414,13 +426,14 @@ async function putSingleOrderStudnie(order) {
             (okPutBody && okPutBody.updatedAt) || order.updatedAt,
             okPutBody && typeof okPutBody.version === 'number' ? okPutBody.version : undefined
         );
-        const positions = Array.isArray(okPutBody.positionIdsByOrder)
-            ? okPutBody.positionIdsByOrder.find((entry) => entry.id === order.id)?.positions
+        const savedPositionEntry = Array.isArray(okPutBody.positionIdsByOrder)
+            ? okPutBody.positionIdsByOrder.find((entry) => entry.id === order.id)
             : undefined;
-        if (Array.isArray(positions)) {
-            const merged = mergeSavedWellPositionIds([order], [{ id: order.id, positions }])[0];
+        if (savedPositionEntry && Array.isArray(savedPositionEntry.positions)) {
+            const merged = mergeSavedWellPositionIds([order], [savedPositionEntry])[0];
             order.wells = merged.wells;
-            ordersStudnie = mergeSavedWellPositionIds(ordersStudnie, [{ id: order.id, positions }]);
+            if (merged.lubricant) order.lubricant = merged.lubricant;
+            ordersStudnie = mergeSavedWellPositionIds(ordersStudnie, [savedPositionEntry]);
         }
         syncOrdersStudnieEntry(order);
         return true;
@@ -485,6 +498,7 @@ async function patchSingleOrderStudnie(order, fields) {
         if (Array.isArray(okPatchBody.positionIdsByOrder)) {
             const merged = mergeSavedWellPositionIds([order], okPatchBody.positionIdsByOrder)[0];
             order.wells = merged.wells;
+            if (merged.lubricant) order.lubricant = merged.lubricant;
             ordersStudnie = mergeSavedWellPositionIds(
                 ordersStudnie,
                 okPatchBody.positionIdsByOrder

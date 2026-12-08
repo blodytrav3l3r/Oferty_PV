@@ -131,31 +131,54 @@ async function saveOrdersDataRury(data) {
             throw new Error(errBody.error || `HTTP ${res.status}`);
         }
         const savedBody = await res.json().catch(() => ({}));
-        const savedByOrderId = new Map(
+        const savedEntryByOrderId = new Map(
             (Array.isArray(savedBody.positionIdsByOrder) ? savedBody.positionIdsByOrder : []).map(
-                (entry) => [entry.id, Array.isArray(entry.positions) ? entry.positions : []]
+                (entry) => [entry.id, entry]
             )
         );
-        if (savedByOrderId.size > 0) {
+        if (savedEntryByOrderId.size > 0) {
             ordersRury = ordersRury.map((order) => {
-                const savedPositions = savedByOrderId.get(order.id);
-                if (!savedPositions || !Array.isArray(order.items)) return order;
+                const savedEntry = savedEntryByOrderId.get(order.id);
+                if (!savedEntry) return order;
+                const savedPositions = Array.isArray(savedEntry.positions)
+                    ? savedEntry.positions
+                    : [];
                 const savedByUid = new Map(
                     savedPositions.map((position) => [position.key, position])
                 );
+                const lubricant = order.lubricant;
+                const safeLubricant =
+                    lubricant && typeof lubricant === 'object'
+                        ? Object.fromEntries(
+                              Object.entries(lubricant).filter(([key]) => key !== 'ID_PZK')
+                          )
+                        : lubricant;
                 return {
                     ...order,
-                    items: order.items.map((item) => {
-                        const uid = String(item.uid ?? '');
-                        const saved = savedByUid.get(uid);
-                        const { ID_PZK: _oldId, ...rest } = item;
-                        if (!saved || !Number.isSafeInteger(saved.ID_PZK)) return rest;
-                        return {
-                            ...rest,
-                            ...(uid || typeof saved.key !== 'string' ? {} : { uid: saved.key }),
-                            ID_PZK: saved.ID_PZK
-                        };
-                    })
+                    ...(Array.isArray(order.items)
+                        ? {
+                              items: order.items.map((item) => {
+                                  const uid = String(item.uid ?? '');
+                                  const saved = savedByUid.get(uid);
+                                  const { ID_PZK: _oldId, ...rest } = item;
+                                  if (!saved || !Number.isSafeInteger(saved.ID_PZK)) return rest;
+                                  return {
+                                      ...rest,
+                                      ...(uid || typeof saved.key !== 'string'
+                                          ? {}
+                                          : { uid: saved.key }),
+                                      ID_PZK: saved.ID_PZK
+                                  };
+                              })
+                          }
+                        : {}),
+                    ...(safeLubricant && typeof safeLubricant === 'object'
+                        ? {
+                              lubricant: Number.isSafeInteger(savedEntry.lubricantID_PZK)
+                                  ? { ...safeLubricant, ID_PZK: savedEntry.lubricantID_PZK }
+                                  : safeLubricant
+                          }
+                        : {})
                 };
             });
         }

@@ -35,12 +35,17 @@ import {
     OrderPositionIdentityError,
     projectOrderPositionIds,
     projectOrderPositionIdsForOrders,
+    projectLubricantOrderPositionId,
+    projectLubricantOrderPositionIdsForOrders,
+    projectLubricantSnapshotWithPositionId,
+    syncLubricantOrderPositionId,
     syncOrderPositionIds
 } from '../../services/orderPositionIds';
 import { IdPzkAllocatorError } from '../../services/idPzkAllocator';
 import { deriveRuryLubricantConnections } from '../../services/lubricant/connections';
 import {
     lubricantEnabledInOfferData,
+    isEnabledLubricantSnapshot,
     validateLubricantOfferSnapshot
 } from '../../services/lubricant/offerSnapshot';
 
@@ -53,14 +58,19 @@ const ORDER_NUMBER_DIGITS = 5;
 
 function serializeOrderDataWithoutPositionIds(data: Record<string, unknown>): string {
     const items = data.items;
-    if (!Array.isArray(items)) return JSON.stringify(data);
+    const lubricant = projectLubricantSnapshotWithPositionId(data.lubricant, null);
     return JSON.stringify({
         ...data,
-        items: items.map((item) => {
-            if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
-            const { ID_PZK: _idPzk, ...storedItem } = item as Record<string, unknown>;
-            return storedItem;
-        })
+        ...(Array.isArray(items)
+            ? {
+                  items: items.map((item) => {
+                      if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+                      const { ID_PZK: _idPzk, ...storedItem } = item as Record<string, unknown>;
+                      return storedItem;
+                  })
+              }
+            : {}),
+        ...(lubricant ? { lubricant } : {})
     });
 }
 
@@ -117,6 +127,10 @@ router.get('/', requireAuth, async (req, res) => {
                 positions: parseJsonField<Record<string, unknown>>(order.data, {})['items']
             }))
         });
+        const lubricantIds = await projectLubricantOrderPositionIdsForOrders(prisma, {
+            kind: 'rury',
+            orderIds: orders.map((order) => order.id)
+        });
         const mapped = orders.map((o) => {
             const parsedData = parseJsonField<Record<string, unknown>>(o.data, {});
             // Kolumna offerId to SSoT powiązania z ofertą. Stare klucze FK
@@ -130,6 +144,12 @@ router.get('/', requireAuth, async (req, res) => {
             delete parsedData['offer_id'];
             if (Array.isArray(parsedData['items'])) {
                 parsedData['items'] = projectedItems.get(o.id) ?? [];
+            }
+            if (parsedData['lubricant'] && typeof parsedData['lubricant'] === 'object') {
+                parsedData['lubricant'] = projectLubricantSnapshotWithPositionId(
+                    parsedData['lubricant'],
+                    lubricantIds.get(o.id)
+                );
             }
             return {
                 ...parsedData,
@@ -228,6 +248,7 @@ router.put(
             const positionIdsByOrder: Array<{
                 id: string;
                 positions: Array<{ key: string; ID_PZK: number }>;
+                lubricantID_PZK?: number;
             }> = [];
 
             // Pieczątka cennika: z oferty, inaczej aktywny cennik (body ignorujemy).
@@ -262,6 +283,12 @@ router.put(
                     const clientVersion =
                         typeof clientVersionRaw === 'number' ? clientVersionRaw : null;
                     const newData = { ...rest };
+                    if (Object.prototype.hasOwnProperty.call(newData, 'lubricant')) {
+                        newData.lubricant = projectLubricantSnapshotWithPositionId(
+                            newData.lubricant,
+                            null
+                        );
+                    }
 
                     const createdAt = normalizeDate(createdAtRaw);
 
@@ -364,7 +391,7 @@ router.put(
                             message: validation.error
                         };
                     }
-                    const dataStr = JSON.stringify(newData);
+                    const dataStr = serializeOrderDataWithoutPositionIds(newData);
                     // P0-D2: predykat wersji w zapisie (kolumna wygrywa z blobem).
                     // Twarda blokada: brak wiersza = stara sesja = przepusc (chroni 409).
                     await assertDocLockForWrite(tx, {
@@ -409,6 +436,21 @@ router.put(
                             });
                         }
                     }
+                    const lubricantId = await syncLubricantOrderPositionId(tx, {
+                        kind: 'rury',
+                        orderId: docId,
+                        enabled: isEnabledLubricantSnapshot(newData['lubricant'])
+                    });
+                    if (Object.prototype.hasOwnProperty.call(newData, 'lubricant')) {
+                        newData['lubricant'] = projectLubricantSnapshotWithPositionId(
+                            newData['lubricant'],
+                            lubricantId
+                        );
+                    }
+                    await tx.orders_rury_rel.update({
+                        where: { id: docId },
+                        data: { data: serializeOrderDataWithoutPositionIds(newData) }
+                    });
                     const savedItems = Array.isArray(newData['items'])
                         ? (newData['items'] as Array<Record<string, unknown>>)
                         : [];
@@ -417,7 +459,8 @@ router.put(
                         positions: savedItems.map((item) => ({
                             key: String(item['uid'] ?? ''),
                             ID_PZK: Number(item['ID_PZK'])
-                        }))
+                        })),
+                        ...(lubricantId !== null ? { lubricantID_PZK: lubricantId } : {})
                     });
                     if (old) {
                         logAudit(
@@ -489,6 +532,16 @@ router.get('/:id', requireAuth, async (req, res) => {
             identityField: 'uid'
         });
         if (Array.isArray(parsedData['items'])) parsedData['items'] = projectedItems;
+        if (parsedData['lubricant'] && typeof parsedData['lubricant'] === 'object') {
+            const lubricantId = await projectLubricantOrderPositionId(prisma, {
+                kind: 'rury',
+                orderId: docId
+            });
+            parsedData['lubricant'] = projectLubricantSnapshotWithPositionId(
+                parsedData['lubricant'],
+                lubricantId
+            );
+        }
 
         res.json({
             data: {
@@ -549,6 +602,12 @@ router.patch(
 
             const oldData = parseJsonField<Record<string, unknown>>(o.data, {});
             const updatedData = { ...oldData, ...req.body };
+            if (Object.prototype.hasOwnProperty.call(updatedData, 'lubricant')) {
+                updatedData.lubricant = projectLubricantSnapshotWithPositionId(
+                    updatedData.lubricant,
+                    null
+                );
+            }
             delete updatedData.id;
             delete updatedData.type;
             delete updatedData.userId;
@@ -629,7 +688,7 @@ router.patch(
             }
 
             await prisma.$transaction(async (tx) => {
-                const dataStr = JSON.stringify(updatedData);
+                const dataStr = serializeOrderDataWithoutPositionIds(updatedData);
                 if (patchVersion != null) {
                     // P0-D2: predykat wersji i pozycje są zapisywane atomowo.
                     const upd = await tx.orders_rury_rel.updateMany({
@@ -667,11 +726,22 @@ router.patch(
                         positions: updatedData['items'],
                         identityField: 'uid'
                     });
-                    await tx.orders_rury_rel.update({
-                        where: { id: docId },
-                        data: { data: serializeOrderDataWithoutPositionIds(updatedData) }
-                    });
                 }
+                const lubricantId = await syncLubricantOrderPositionId(tx, {
+                    kind: 'rury',
+                    orderId: docId,
+                    enabled: isEnabledLubricantSnapshot(updatedData['lubricant'])
+                });
+                if (Object.prototype.hasOwnProperty.call(updatedData, 'lubricant')) {
+                    updatedData['lubricant'] = projectLubricantSnapshotWithPositionId(
+                        updatedData['lubricant'],
+                        lubricantId
+                    );
+                }
+                await tx.orders_rury_rel.update({
+                    where: { id: docId },
+                    data: { data: serializeOrderDataWithoutPositionIds(updatedData) }
+                });
             });
 
             logAudit('order', docId, authReq.user?.id || '', 'update', updatedData, oldData);
