@@ -730,7 +730,7 @@ describe('Rury Orders CRUD', () => {
             const written = (prisma.orders_rury_rel.updateMany as jest.Mock).mock.calls;
             expect(written).toHaveLength(2);
             expect(JSON.parse(written[0][0].data.data).note).toBe('first');
-            expect(prisma.orders_rury_rel.update).not.toHaveBeenCalled();
+            expect(prisma.orders_rury_rel.update).toHaveBeenCalledTimes(1);
         });
     });
 

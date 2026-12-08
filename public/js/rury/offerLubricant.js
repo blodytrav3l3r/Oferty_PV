@@ -100,7 +100,7 @@ function renderLubricantBreakdown(currentSnapshot, isEnabled) {
 
     container.innerHTML = `<details class="rury-lubricant-breakdown__details">
         <summary class="cat-header rury-lubricant-breakdown__header">
-            <span><i data-lucide="droplet"></i> Kalkulacja środka poślizgowego <span class="cat-count">(${formatLubricantNumber(connectionCount, 0)} połączeń)</span></span>
+            <span><i data-lucide="droplets"></i> Kalkulacja środka poślizgowego <span class="cat-count">(${formatLubricantNumber(connectionCount, 0)} połączeń)</span></span>
             <i data-lucide="chevron-down" class="rury-lubricant-breakdown__chevron" aria-hidden="true"></i>
         </summary>
         <div class="rury-lubricant-breakdown__content">${calculation}</div>

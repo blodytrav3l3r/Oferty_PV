@@ -41,6 +41,7 @@ describe('Cennik #/cennik — edycja na istniejących tabelach', () => {
         expect(router).toContain("const CENNIK_TYPES = ['rury', 'studnie', 'preco', 'lubricant'];");
         expect(fs.existsSync(path.join(ROOT, 'public/lubricant.html'))).toBe(true);
         expect(ruryPricelist).not.toContain('pv-lubricant-page');
+        expect(read('public/partials/studnie/pricelist.html')).not.toContain('pv-lubricant-page');
         const lubricantPage = read('public/lubricant.html');
         const lubricantBootstrap = read('public/js/cennik/lubricant.js');
         expect(lubricantPage).toContain('id="section-pricelist"');

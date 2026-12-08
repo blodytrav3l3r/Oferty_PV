@@ -664,11 +664,29 @@ describe('P1 HIGH — single-order save + optimistic concurrency', () => {
                 ]
             });
         expect(res.status).toBe(200);
-        // dane biznesowe bez zmian — pełne wells w bazie
+        // Pozycje i ich konfiguracje są przechowywane relacyjnie, a JSON zachowuje identyfikatory.
         const savedData = JSON.parse(
             mockedPrisma.orders_studnie_rel.create.mock.calls[0][0].data.data
         );
-        expect(savedData.wells).toEqual(wells);
+        expect(savedData.wells).toEqual([{ id: 'w1' }, { id: 'w2' }]);
+        const configWrites = (
+            prisma.studnie_order_position_configs.createMany as jest.Mock
+        ).mock.calls.map(([args]) => args.data[0]);
+        expect(configWrites).toHaveLength(2);
+        expect(configWrites[0]).toMatchObject({
+            idPzk: 1n,
+            ordinal: 0,
+            productId: 'p1',
+            fieldPresence: ['productId', 'quantity']
+        });
+        expect(configWrites[1]).toMatchObject({
+            idPzk: 2n,
+            ordinal: 0,
+            productId: 'p2',
+            fieldPresence: ['productId', 'quantity']
+        });
+        expect(configWrites[0].quantity.toString()).toBe('2');
+        expect(configWrites[1].quantity.toString()).toBe('1');
         // audit slim: brak wells, metadane + hash
         expect(mockedLogAudit).toHaveBeenCalledTimes(1);
         const auditArgs = mockedLogAudit.mock.calls[0];

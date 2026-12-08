@@ -35,8 +35,18 @@ jest.mock('../../src/prismaClient', () => ({
     __esModule: true,
     default: {
         users: { findUnique: jest.fn() },
-        orders_rury_rel: { findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
-        orders_studnie_rel: { findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
+        orders_rury_rel: {
+            findUnique: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            updateMany: jest.fn()
+        },
+        orders_studnie_rel: {
+            findUnique: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            updateMany: jest.fn()
+        },
         offers_rel: {
             findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
                 id: where.id,
@@ -113,6 +123,7 @@ function txDelegating(model: 'orders_rury_rel' | 'orders_studnie_rel') {
             [model]: {
                 findUnique: (prisma as any)[model].findUnique,
                 create: (prisma as any)[model].create,
+                update: (prisma as any)[model].update,
                 updateMany: (prisma as any)[model].updateMany
             },
             offers_rel: (prisma as any).offers_rel,
@@ -175,6 +186,7 @@ describe('order stamp (rury)', () => {
             fn({
                 orders_rury_rel: {
                     findUnique: prisma.orders_rury_rel.findUnique,
+                    update: prisma.orders_rury_rel.update,
                     updateMany
                 },
                 offers_rel: prisma.offers_rel,
@@ -245,6 +257,7 @@ describe('order stamp (zapis — dziedziczenie z oferty)', () => {
             fn({
                 orders_rury_rel: {
                     findUnique: prisma.orders_rury_rel.findUnique,
+                    update: prisma.orders_rury_rel.update,
                     updateMany
                 },
                 offers_rel: prisma.offers_rel,

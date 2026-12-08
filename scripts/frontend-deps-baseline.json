@@ -1,7 +1,7 @@
 {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-07",
-    "totalEdges": 3024,
+    "generatedAt": "2026-12-08",
+    "totalEdges": 3025,
     "edges": [
         {
             "page": "public/app.html",
@@ -1839,6 +1839,14 @@
             "page": "public/rury.html",
             "name": "escapeHtml",
             "userFile": "public/js/rury/offerItems.js",
+            "defFile": "public/js/shared/escapeHtml.js",
+            "defKind": "window-module",
+            "confidence": "CONFIRMED"
+        },
+        {
+            "page": "public/rury.html",
+            "name": "escapeHtml",
+            "userFile": "public/js/rury/offerLubricant.js",
             "defFile": "public/js/shared/escapeHtml.js",
             "defKind": "window-module",
             "confidence": "CONFIRMED"

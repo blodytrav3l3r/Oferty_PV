@@ -318,7 +318,9 @@ describe('Rail „Zarządzanie cennikami" (lewy panel edytorów)', () => {
         for (const partial of [studniePartial, ruryPartial]) {
             const toolbarStart = partial.indexOf('class="toolbar"');
             // Koniec toolbara = początek treści pod nim (pasek stanu też jest w toolbarze).
-            const toolbarEnd = partial.search(/<div (?:id="pricelist-body"|class="gap-1")/);
+            const toolbarEnd = partial.search(
+                /<div (?:id="(?:pricelist-body|studnie-pricelist-body)"|class="gap-1")/
+            );
             const actions = partial.indexOf('id="pv-grid-actions"');
             const toggle = partial.indexOf('data-pv-dock-toggle');
             expect(toolbarStart).toBeGreaterThan(-1);

@@ -52,6 +52,10 @@ jest.mock('../src/prismaClient', () => ({
                 orders_studnie_rel: {
                     update: (...args: unknown[]) => updateMock(...args),
                     updateMany: (...args: unknown[]) => updateManyMock(...args)
+                },
+                order_positions: {
+                    findMany: jest.fn().mockResolvedValue([]),
+                    deleteMany: jest.fn().mockResolvedValue({ count: 0 })
                 }
             })
         )
@@ -90,12 +94,14 @@ describe('A3: PATCH zamówienia studni — obce klucze nie trafiają do kolumn',
             .patch('/api/orders-studnie/ord-1')
             .send({ status: 'accepted', isAdmin: true, role: 'admin', offerStudnieId: 'evil' });
         expect(res.statusCode).toBe(200);
-        expect(updateMock).toHaveBeenCalledTimes(1);
-        const written = updateMock.mock.calls[0][0].data as Record<string, unknown>;
-        // kolumny wyłącznie jawnie mapowane
-        expect(Object.keys(written).sort()).toEqual(['data', 'status', 'userId', 'version']);
-        expect(written.userId).toBe('u1');
-        expect(written.status).toBe('accepted');
+        expect(updateMock).toHaveBeenCalledTimes(2);
+        const statusWrite = updateMock.mock.calls[0][0].data as Record<string, unknown>;
+        const written = updateMock.mock.calls[1][0].data as Record<string, unknown>;
+        // Kolumny relacji i JSON są zapisywane osobnymi operacjami w transakcji.
+        expect(Object.keys(statusWrite).sort()).toEqual(['data', 'status', 'userId', 'version']);
+        expect(statusWrite.userId).toBe('u1');
+        expect(statusWrite.status).toBe('accepted');
+        expect(Object.keys(written)).toEqual(['data']);
         // denylist usunięty z bloba
         const blob = JSON.parse(written.data as string) as Record<string, unknown>;
         for (const k of [
