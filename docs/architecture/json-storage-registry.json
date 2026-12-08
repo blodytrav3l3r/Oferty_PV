@@ -39,6 +39,12 @@
             "reason": "Fixed relational discriminator for well-position detail; PostgreSQL CHECK and composite FK prevent wrong-type details."
         },
         {
+            "model": "lubricant_order_positions",
+            "field": "kind",
+            "classification": "current-plain-text",
+            "reason": "Fixed relational discriminator for lubricant order detail; the composite foreign key ties it to its typed order position."
+        },
+        {
             "model": "studnie_order_positions",
             "field": "configState",
             "classification": "current-plain-text",
