@@ -1,6 +1,7 @@
 import { mapWellsToItems } from '../src/services/pdf/helpers';
 import { buildStudnieSectionHTML } from '../src/services/pdf/studnieHtml';
 import { buildWellTables, groupWellsByDn } from '../src/services/docx/studnie/tables';
+import { buildSummarySection } from '../src/services/docx/studnie/sections';
 import type { StudnieOfferData } from '../src/services/pdf/types';
 
 jest.mock('../src/prismaClient', () => ({ prisma: {} }));
@@ -113,4 +114,26 @@ describe('rozliczenie groszy w eksporcie studni', () => {
             expect(docx.grandTotal + docx.transportTotal).toBeCloseTo(3.11, 8);
         }
     );
+});
+
+describe('wiersz środka poślizgowego na wydrukach studni', () => {
+    it('pokazuje nazwę produktu, ilość w kg i kwotę w PDF oraz DOCX', () => {
+        const data = {
+            items: [],
+            lubricant: { enabled: true, quantityKg: 5, priceNetto: 225 }
+        } as unknown as StudnieOfferData;
+
+        const pdf = buildStudnieSectionHTML(data);
+        const docx = buildSummarySection([], 225, { quantityKg: 5, priceNetto: 225 });
+        const docxText = JSON.stringify(docx);
+
+        expect(pdf.summary).toContain('<td class="text-center">Środek poślizgowy</td>');
+        expect(pdf.summary).toContain('<td class="text-center">5 kg</td>');
+        expect(pdf.summary).toContain('225,00 PLN');
+        expect(pdf.summary).not.toContain('wiader');
+        expect(docxText).toContain('Środek poślizgowy');
+        expect(docxText).toContain('5 kg');
+        expect(docxText).toContain('225,00 PLN');
+        expect(docxText).not.toContain('wiader');
+    });
 });

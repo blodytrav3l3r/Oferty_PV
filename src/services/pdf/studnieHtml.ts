@@ -131,8 +131,8 @@ export function buildStudnieSectionHTML(data: StudnieOfferData): {
         const quantityKg = Number(lubricant.quantityKg) || 0;
         const priceNetto = Number(lubricant.priceNetto) || 0;
         summaryRows += `<tr>
-      <td class="text-center">Środek poślizgowy (${fmtInt(quantityKg)} kg)</td>
-      <td class="text-center">${fmtInt(quantityKg / 5)} wiader</td>
+      <td class="text-center">Środek poślizgowy</td>
+      <td class="text-center">${fmtInt(quantityKg)} kg</td>
       <td class="text-center bold">${formatCurrency(priceNetto)} PLN</td>
     </tr>`;
         grandTotal += priceNetto;

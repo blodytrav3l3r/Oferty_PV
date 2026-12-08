@@ -29,7 +29,7 @@ import {
     SZ_INFO_LABEL,
     SZ_GRAND_TOTAL
 } from '../constants';
-import { fmtCurrency, textCell } from '../helpers';
+import { fmtCurrency, fmtInt, textCell } from '../helpers';
 
 export function buildTitleParagraph(
     offerNumber: string,
@@ -326,51 +326,64 @@ export function buildSummarySection(
     lubricant?: { quantityKg: number; packageKg: number; priceNetto: number }
 ): (Paragraph | Table)[] {
     const rows: TableRow[] = [];
-    if (lubricant && lubricant.priceNetto > 0) {
+    const hasLubricant = Boolean(lubricant && lubricant.priceNetto > 0);
+    if (hasLubricant && lubricant) {
         rows.push(
             new TableRow({
                 children: [
-                    textCell(
-                        `Środek poślizgowy (${fmtCurrency(lubricant.quantityKg)} kg, ${fmtCurrency(lubricant.quantityKg / lubricant.packageKg)} wiader)`,
-                        {
-                            size: SZ_TABLE_BODY,
-                            alignment: AlignmentType.CENTER,
-                            width: 60
-                        }
-                    ),
+                    textCell('Środek poślizgowy', {
+                        size: SZ_TABLE_BODY,
+                        alignment: AlignmentType.CENTER,
+                        width: 50
+                    }),
+                    textCell(`${fmtInt(lubricant.quantityKg)} kg`, {
+                        size: SZ_TABLE_BODY,
+                        alignment: AlignmentType.CENTER,
+                        width: 20
+                    }),
                     textCell(`${fmtCurrency(lubricant.priceNetto)} PLN`, {
                         size: SZ_TABLE_BODY,
                         alignment: AlignmentType.CENTER,
-                        width: 40
+                        width: 30
                     })
                 ]
             })
         );
     }
-    rows.push(
-        new TableRow({
-            children: [
-                textCell('SUMA NETTO', {
-                    bold: true,
-                    size: SZ_GRAND_TOTAL,
-                    alignment: AlignmentType.CENTER,
-                    fill: COLOR_GRAY_HEADER,
-                    color: COLOR_WHITE,
-                    borders: NO_BORDERS,
-                    width: 60
-                }),
-                textCell(`${fmtCurrency(grandTotal)} PLN`, {
-                    bold: true,
-                    size: SZ_GRAND_TOTAL,
-                    alignment: AlignmentType.CENTER,
-                    fill: COLOR_GRAY_HEADER,
-                    color: COLOR_WHITE,
-                    borders: NO_BORDERS,
-                    width: 40
-                })
-            ]
-        })
-    );
+    const totalLabelCell = textCell('SUMA NETTO', {
+        bold: true,
+        size: SZ_GRAND_TOTAL,
+        alignment: AlignmentType.CENTER,
+        fill: COLOR_GRAY_HEADER,
+        color: COLOR_WHITE,
+        borders: NO_BORDERS,
+        width: hasLubricant ? 50 : 60
+    });
+    const totalPriceCell = textCell(`${fmtCurrency(grandTotal)} PLN`, {
+        bold: true,
+        size: SZ_GRAND_TOTAL,
+        alignment: AlignmentType.CENTER,
+        fill: COLOR_GRAY_HEADER,
+        color: COLOR_WHITE,
+        borders: NO_BORDERS,
+        width: hasLubricant ? 30 : 40
+    });
+    const totalCells = hasLubricant
+        ? [
+              totalLabelCell,
+              textCell('', {
+                  bold: true,
+                  size: SZ_GRAND_TOTAL,
+                  alignment: AlignmentType.CENTER,
+                  fill: COLOR_GRAY_HEADER,
+                  color: COLOR_WHITE,
+                  borders: NO_BORDERS,
+                  width: 20
+              }),
+              totalPriceCell
+          ]
+        : [totalLabelCell, totalPriceCell];
+    rows.push(new TableRow({ children: totalCells }));
 
     return [new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } })];
 }

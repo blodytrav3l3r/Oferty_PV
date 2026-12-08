@@ -40,7 +40,7 @@ import {
     SZ_GRAND_TOTAL,
     SZ_SUMMARY
 } from '../constants';
-import { fmtCurrency, textCell } from '../helpers';
+import { fmtCurrency, fmtInt, textCell } from '../helpers';
 
 // ─── Tytuł (Title) ──────────────────────────────────────────────────
 
@@ -465,11 +465,11 @@ export function buildSummarySection(
         rows.push(
             new TableRow({
                 children: [
-                    textCell(`Środek poślizgowy (${fmtCurrency(lubricant.quantityKg)} kg)`, {
+                    textCell('Środek poślizgowy', {
                         size: SZ_SUMMARY,
                         alignment: AlignmentType.CENTER
                     }),
-                    textCell(`${fmtCurrency(lubricant.quantityKg / 5)} wiader`, {
+                    textCell(`${fmtInt(lubricant.quantityKg)} kg`, {
                         size: SZ_SUMMARY,
                         alignment: AlignmentType.CENTER
                     }),

@@ -207,19 +207,20 @@ export function buildRurySectionHTML(data: RuryOfferData): {
     if (transportTotal > 0 && (separateTransport || !transportDistributed)) {
         const tripsLabel = transportTrips > 0 ? `${transportTrips} kurs.` : `${items.length} poz.`;
         transportSummaryRow = `<tr>
-        <td class="text-center" style="width:60%;">Transport bez rozładunku — ${tripsLabel}</td>
-        <td class="text-center" style="width:40%;">${formatCurrency(transportTotal)} PLN</td>
+        <td class="text-center" style="width:50%;">Transport bez rozładunku</td>
+        <td class="text-center" style="width:20%;">${tripsLabel}</td>
+        <td class="text-center" style="width:30%;">${formatCurrency(transportTotal)} PLN</td>
       </tr>`;
         grandTotalNet += transportTotal;
     }
     const lubricant = data.lubricant;
     if (lubricant?.enabled && Number(lubricant.priceNetto) > 0) {
         const quantityKg = Number(lubricant.quantityKg) || 0;
-        const packageKg = Number(lubricant.packageKg) || 5;
         const priceNetto = Number(lubricant.priceNetto) || 0;
         transportSummaryRow += `<tr>
-        <td class="text-center">Środek poślizgowy — ${quantityKg} kg (${quantityKg / packageKg} wiader)</td>
-        <td class="text-center">${formatCurrency(priceNetto)} PLN</td>
+        <td class="text-center" style="width:50%;">Środek poślizgowy</td>
+        <td class="text-center" style="width:20%;">${fmtIntLocal(quantityKg)} kg</td>
+        <td class="text-center" style="width:30%;">${formatCurrency(priceNetto)} PLN</td>
       </tr>`;
         grandTotalNet += priceNetto;
     }
@@ -229,8 +230,8 @@ export function buildRurySectionHTML(data: RuryOfferData): {
     <table class="summary-table">
       ${transportSummaryRow}
       <tr class="grand-total">
-        <td class="text-center" style="width:60%;">SUMA NETTO</td>
-        <td class="text-center" style="width:40%;">${formatCurrency(grandTotalNet)} PLN</td>
+        <td class="text-center" colspan="2" style="width:70%;">SUMA NETTO</td>
+        <td class="text-center" style="width:30%;">${formatCurrency(grandTotalNet)} PLN</td>
       </tr>
     </table>
   </div>`;
