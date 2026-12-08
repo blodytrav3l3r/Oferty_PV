@@ -1,7 +1,7 @@
 {
     "format": "sok-active-pricelists",
     "formatVersion": 2,
-    "exportedAt": "2026-11-18T22:45:32.771Z",
+    "exportedAt": "2026-12-08T12:23:22.462Z",
     "sourceSchema": "sok-bundled-active-pricelists-v2",
     "versions": {
         "rury": {
@@ -65,7 +65,7 @@
             "createdBy": null,
             "note": "Bazowy cennik środka poślizgowego",
             "labelOverride": null,
-            "sha256": "1bf8ad698140023c42096f8cae7f9e16ebf56f0670462511ecf33b92c906907d",
+            "sha256": "c63481220dce50a721fbc4c2069c0e8c9318b5db9dcaf0c5d58b593fe0732009",
             "createdAt": "2026-11-18T22:45:32.771Z",
             "updatedAt": "2026-11-18T22:45:32.771Z",
             "approvedBy": null,
@@ -30282,6 +30282,7 @@
                     "versionId": "lubricant-baseline-20261207",
                     "pricePerKg": "45.00",
                     "packageKg": 5,
+                    "productIndex": "Y-S-ADHP",
                     "rates": [
                         {
                             "dn": "200",
@@ -30336,6 +30337,14 @@
                             "kgPerConnection": 0.33
                         },
                         {
+                            "dn": "2200",
+                            "kgPerConnection": 0.33
+                        },
+                        {
+                            "dn": "2500",
+                            "kgPerConnection": 0.33
+                        },
+                        {
                             "dn": "600/900",
                             "kgPerConnection": 0.14
                         },
@@ -30346,6 +30355,10 @@
                         {
                             "dn": "1000/1500",
                             "kgPerConnection": 0.5
+                        },
+                        {
+                            "dn": "1200/1800",
+                            "kgPerConnection": 0.67
                         }
                     ],
                     "qualifyingSealTypes": {
@@ -30384,5 +30397,5 @@
         "lubricant.pricelist_item_preco_zakresy": 0,
         "lubricant.pricelist_item_lubricant": 1
     },
-    "sha256": "06d0f60e89d6e5fd24474cf5c2a40e7459c6e33681e330880f6a3acc0e16110e"
+    "sha256": "e264bce54d2ab6829e11f25a32465773bc607c7a95785e32bdf1ca82caa13497"
 }
