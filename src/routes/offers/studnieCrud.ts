@@ -15,6 +15,7 @@ import { assertDocLockForWrite, mapDocLockConflict } from '../../utils/docLocks'
 import { isUniqueConstraintError, mapPrismaError } from '../../utils/prismaErrors';
 import { HOT_TX_OPTS } from '../../utils/hotTx';
 import { roundMoney } from '../../utils/money';
+import { deriveStudnieListDisplayPrice } from '../../utils/studnieListDisplayPrice';
 import {
     isEnabledLubricantSnapshot,
     validateLubricantOfferSnapshot,
@@ -1092,6 +1093,7 @@ router.post(
                 // Kolumna liczy to, co faktycznie lezy w blobie (nie ksztalt
                 // incoming) — inaczej LIST pokazywal "0 studni" przy zywych danych.
                 const wellCount = extractWellsFromOfferData(dataStr).length;
+                const listDisplayPrice = deriveStudnieListDisplayPrice(dataStr);
                 // E-2: derived persisted metadata — klient nie ustawia autorytatywnie
                 const totalPrice = deriveStudnieTotalPrice(o as Record<string, unknown>);
                 const shadow = shadowStudnieTotal(blobSrc, totalPrice);
@@ -1124,6 +1126,7 @@ router.post(
                         history: historyStr,
                         wellCount,
                         totalPrice,
+                        listDisplayPrice,
                         // F3 freeze: nowy dokument = aktywna wersja (null = legacy).
                         pricelistVersionId: frozenStudnieVersionId,
                         ...(hasLubricantSnapshot
@@ -1143,6 +1146,7 @@ router.post(
                         history: historyStr,
                         wellCount,
                         totalPrice,
+                        listDisplayPrice,
                         // Awans pieczątki po „Przelicz do aktywnego"
                         // (tylko update ze stampem == ACTIVE).
                         ...(requestedStamp ? { pricelistVersionId: requestedStamp } : {}),
@@ -1501,6 +1505,7 @@ router.put(
                 }
                 // Kolumna liczy finalny blob (po sciezce keep) — nigdy stale 0.
                 const putWellCount = extractWellsFromOfferData(putDataStr).length;
+                const putListDisplayPrice = deriveStudnieListDisplayPrice(putDataStr);
                 try {
                     const shadow = shadowStudnieTotal(
                         JSON.parse(putDataStr) as Record<string, unknown>,
@@ -1597,6 +1602,7 @@ router.put(
                         data: putDataStr,
                         wellCount: putWellCount,
                         totalPrice: putTotalPrice,
+                        listDisplayPrice: putListDisplayPrice,
                         ...(hasLubricantSnapshot
                             ? { lubricantVersionId: lubricantValidation.versionId }
                             : {})
@@ -1614,6 +1620,7 @@ router.put(
                         data: putDataStr,
                         wellCount: putWellCount,
                         totalPrice: putTotalPrice,
+                        listDisplayPrice: putListDisplayPrice,
                         ...(hasLubricantSnapshot
                             ? { lubricantVersionId: lubricantValidation.versionId }
                             : {}),

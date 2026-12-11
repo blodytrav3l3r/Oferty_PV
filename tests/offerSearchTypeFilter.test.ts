@@ -153,7 +153,8 @@ describe('Wyszukiwarka ofert — filtr typu (rury vs studnie)', () => {
     it('type=all: brak filtra typu', async () => {
         await request(app).get('/api/offers/search?type=all').expect(200);
         const sql = await dataQuerySql();
-        expect(sql).not.toContain('combined."_type"');
+        expect(sql).toContain(`i_rel ON combined."_type" = 'rury'`);
+        expect(sql).not.toMatch(/FROM combined\s+WHERE combined\."_type"/);
     });
 
     it('type=offer + orderStatus=with_order: oba warunki polaczone AND', async () => {

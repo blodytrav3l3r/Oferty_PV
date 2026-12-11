@@ -208,7 +208,8 @@ describe('Studnie Offers CRUD — autoryzacja (IDOR)', () => {
                             id: 's-new',
                             clientName: 'ACME',
                             status: 'draft',
-                            wells: validWellPayload
+                            wells: validWellPayload,
+                            wellsExport: [{ totalPrice: 10.25 }, { totalPrice: '20.50' }]
                         }
                     ]
                 });
@@ -216,7 +217,12 @@ describe('Studnie Offers CRUD — autoryzacja (IDOR)', () => {
             expect(res.statusCode).toBe(200);
             expect(res.body.ok).toBe(true);
             expect(prisma.offers_studnie_rel.create).toHaveBeenCalledWith({
-                data: expect.objectContaining({ userId: 'user-id', state: 'draft', version: 1 })
+                data: expect.objectContaining({
+                    userId: 'user-id',
+                    state: 'draft',
+                    version: 1,
+                    listDisplayPrice: 30.75
+                })
             });
             // audit create w tej samej tx (7. arg = tx)
             const auditCall = (logAudit as jest.Mock).mock.calls[0];
@@ -547,7 +553,10 @@ describe('Studnie Offers CRUD — autoryzacja (IDOR)', () => {
     });
 
     describe('PUT /api/offers/studnie (batch)', () => {
-        const oldBlob = JSON.stringify({ wells: [{ id: 'w1' }, { id: 'w2' }] });
+        const oldBlob = JSON.stringify({
+            wells: [{ id: 'w1' }, { id: 'w2' }],
+            wellsExport: [{ totalPrice: 100.25 }, { totalPrice: '200.25' }]
+        });
 
         it('slim-PUT bez wells/data nie wycina studni (chora dane ze starego)', async () => {
             (prisma.offers_studnie_rel.findMany as jest.Mock).mockResolvedValue([
@@ -571,6 +580,7 @@ describe('Studnie Offers CRUD — autoryzacja (IDOR)', () => {
             expect(JSON.parse(updateCall.data.data as string)).toEqual(JSON.parse(oldBlob));
             expect(updateCall.data.wellCount).toBe(2);
             expect(updateCall.data.totalPrice).toBe(500);
+            expect(updateCall.data.listDisplayPrice).toBe(300.5);
         });
 
         it('odrzuca dodaną pustą pozycję w istniejącej ofercie', async () => {

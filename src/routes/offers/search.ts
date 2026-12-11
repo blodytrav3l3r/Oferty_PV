@@ -140,10 +140,7 @@ router.get('/', requireAuth, async (req, res) => {
         const limitVal = Math.min(params.limit, SEARCH_LIMIT_MAX);
 
         const sql = Prisma.sql`
-            SELECT *, to_char(
-                ${normalizedCreatedAtSql()} AT TIME ZONE 'UTC',
-                'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
-            ) AS "_cursorDate" FROM (
+            WITH combined AS (
                 SELECT
                     o.id, "userId", "clientId", state, "createdAt", "updatedAt",
                     "offer_number",
@@ -172,17 +169,9 @@ router.get('/', requireAuth, async (req, res) => {
                     o.data::jsonb ->> 'totalBrutto' AS "d_totalBrutto",
                     (o.data::jsonb -> 'summary')::text AS "d_summary",
                     (o.data::jsonb -> 'costSummary')::text AS "d_costSummary",
-                    CASE WHEN jsonb_typeof(o.data::jsonb -> 'wellsExport') = 'array' THEN (
-                        SELECT ROUND(COALESCE(SUM(CASE
-                            WHEN (well.value ->> 'totalPrice') ~ '^-?[0-9]+([.][0-9]+)?$'
-                            THEN (well.value ->> 'totalPrice')::numeric END), 0), 2)::double precision
-                        FROM jsonb_array_elements(o.data::jsonb -> 'wellsExport') AS well(value)
-                    ) ELSE NULL END AS "d_wellsExportTotal",
-                    CASE WHEN jsonb_typeof(o.data::jsonb -> 'wells') = 'array'
-                        THEN jsonb_array_length(o.data::jsonb -> 'wells') ELSE NULL END AS "d_wellsCount",
-                    -- Licznik pozycji rur z tabeli relacyjnej; blob może być slim.
-                    COALESCE(i_rel.item_count, CASE WHEN jsonb_typeof(o.data::jsonb -> 'items') = 'array'
-                        THEN jsonb_array_length(o.data::jsonb -> 'items') ELSE NULL END) AS "d_itemsCount",
+                    NULL::double precision AS "d_wellsExportTotal",
+                    NULL::bigint AS "d_wellsCount",
+                    NULL::bigint AS "d_itemsCountBase",
                     o.data::jsonb ->> 'userName' AS "d_userName",
                     o.data::jsonb ->> 'creatorName' AS "d_creatorName",
                     o.data::jsonb ->> 'createdByUserName' AS "d_createdByUserName",
@@ -199,11 +188,6 @@ router.get('/', requireAuth, async (req, res) => {
                     FROM orders_rury_rel
                     GROUP BY "offerId"
                 ) o_rury ON o_rury."offerId" = o.id
-                LEFT JOIN (
-                    SELECT "offerId", COUNT(*) as item_count
-                    FROM offer_items_rel
-                    GROUP BY "offerId"
-                ) i_rel ON i_rel."offerId" = o.id
                 ${whereSqlRury}
 
                 UNION ALL
@@ -235,18 +219,18 @@ router.get('/', requireAuth, async (req, res) => {
                     s.data::jsonb ->> 'totalBrutto' AS "d_totalBrutto",
                     (s.data::jsonb -> 'summary')::text AS "d_summary",
                     (s.data::jsonb -> 'costSummary')::text AS "d_costSummary",
-                    CASE WHEN jsonb_typeof(s.data::jsonb -> 'wellsExport') = 'array' THEN (
+                    COALESCE(s."listDisplayPrice"::double precision, CASE WHEN jsonb_typeof(s.data::jsonb -> 'wellsExport') = 'array' THEN (
                         SELECT ROUND(COALESCE(SUM(CASE
                             WHEN (well.value ->> 'totalPrice') ~ '^-?[0-9]+([.][0-9]+)?$'
                             THEN (well.value ->> 'totalPrice')::numeric END), 0), 2)::double precision
                         FROM jsonb_array_elements(s.data::jsonb -> 'wellsExport') AS well(value)
-                    ) ELSE NULL END AS "d_wellsExportTotal",
+                    ) ELSE NULL END) AS "d_wellsExportTotal",
                     CASE WHEN s."wellCount" IS NULL OR s."wellCount" = 0
                         THEN CASE WHEN jsonb_typeof(s.data::jsonb -> 'wells') = 'array'
                             THEN jsonb_array_length(s.data::jsonb -> 'wells') ELSE NULL END
                         ELSE s."wellCount" END AS "d_wellsCount",
                     CASE WHEN jsonb_typeof(s.data::jsonb -> 'items') = 'array'
-                        THEN jsonb_array_length(s.data::jsonb -> 'items') ELSE NULL END AS "d_itemsCount",
+                        THEN jsonb_array_length(s.data::jsonb -> 'items') ELSE NULL END AS "d_itemsCountBase",
                     s.data::jsonb ->> 'userName' AS "d_userName",
                     s.data::jsonb ->> 'creatorName' AS "d_creatorName",
                     s.data::jsonb ->> 'createdByUserName' AS "d_createdByUserName",
@@ -264,10 +248,32 @@ router.get('/', requireAuth, async (req, res) => {
                     GROUP BY "offerStudnieId"
                 ) o_stud ON o_stud."offerStudnieId" = s.id
                 ${whereSqlStudnie}
-            ) AS combined
-            ${combinedWhere}
+            ), paged AS MATERIALIZED (
+                SELECT combined.*, to_char(
+                    ${normalizedCreatedAtSql()} AT TIME ZONE 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+                ) AS "_cursorDate"
+                FROM combined
+                ${combinedWhere}
+                ORDER BY ${orderBySql}
+                LIMIT ${limitVal + 1}
+            )
+            SELECT combined.*,
+                COALESCE(i_rel.item_count, i_fallback.items_count, combined."d_itemsCountBase") AS "d_itemsCount"
+            FROM paged AS combined
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS item_count
+                FROM offer_items_rel item
+                WHERE item."offerId" = combined.id
+                HAVING COUNT(*) > 0
+            ) i_rel ON combined."_type" = 'rury'
+            LEFT JOIN LATERAL (
+                SELECT CASE WHEN jsonb_typeof(source.data::jsonb -> 'items') = 'array'
+                    THEN jsonb_array_length(source.data::jsonb -> 'items') ELSE NULL END AS items_count
+                FROM offers_rel source
+                WHERE source.id = combined.id
+            ) i_fallback ON combined."_type" = 'rury' AND i_rel.item_count IS NULL
             ORDER BY ${orderBySql}
-            LIMIT ${limitVal + 1}
         `;
 
         const rows = (await prisma.$queryRaw(sql)) as RawOfferRow[];

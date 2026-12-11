@@ -1,6 +1,6 @@
 # Bezpieczeństwo — S.O.K. — System Ofert i Kalkulacji
 
-**Wersja:** 1.68.6  
+**Wersja:** 1.68.6<br>
 **Ostatnia aktualizacja:** 2026-11-29 — sprostowano transport tokena sesji; wcześniejszy przegląd wybranych opisów HTTPS, backupu i restore nie był pełnym audytem bezpieczeństwa.
 
 > Szczegółowa macierz uprawnień per trasa: `docs/security/permission-matrix.md` (uzupełnienie tego dokumentu, nie drugi SSoT).

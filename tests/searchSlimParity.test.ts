@@ -58,12 +58,12 @@ const PROJECTION_SQL = `
     data::jsonb ->> 'totalBrutto' AS "d_totalBrutto",
     (data::jsonb -> 'summary')::text AS "d_summary",
     (data::jsonb -> 'costSummary')::text AS "d_costSummary",
-    CASE WHEN jsonb_typeof(data::jsonb -> 'wellsExport') = 'array' THEN (
+    COALESCE("listDisplayPrice"::double precision, CASE WHEN jsonb_typeof(data::jsonb -> 'wellsExport') = 'array' THEN (
         SELECT ROUND(COALESCE(SUM(CASE
             WHEN (well.value ->> 'totalPrice') ~ '^-?[0-9]+([.][0-9]+)?$'
             THEN (well.value ->> 'totalPrice')::numeric END), 0), 2)::double precision
         FROM jsonb_array_elements(data::jsonb -> 'wellsExport') AS well(value)
-    ) ELSE NULL END AS "d_wellsExportTotal",
+    ) ELSE NULL END) AS "d_wellsExportTotal",
     CASE WHEN jsonb_typeof(data::jsonb -> 'wells') = 'array'
         THEN jsonb_array_length(data::jsonb -> 'wells') ELSE NULL END AS "d_wellsCount",
     CASE WHEN jsonb_typeof(data::jsonb -> 'items') = 'array'
@@ -75,10 +75,15 @@ const PROJECTION_SQL = `
     data::jsonb ->> 'number' AS "d_number",
     data::jsonb ->> 'offerNumber' AS "d_offerNumber"`;
 
-async function project(data: unknown, history: unknown = []): Promise<Record<string, unknown>> {
+async function project(
+    data: unknown,
+    history: unknown = [],
+    listDisplayPrice: number | null = null
+): Promise<Record<string, unknown>> {
     const rows = await prisma.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
         WITH fixture AS (
             SELECT ${JSON.stringify(data)}::jsonb AS data,
+                   ${listDisplayPrice}::numeric AS "listDisplayPrice",
                    ${JSON.stringify(history)}::jsonb AS history
         )
         SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object(
@@ -205,6 +210,15 @@ describe('PostgreSQL slim offer-list projection parity', () => {
         ]);
         expect(Number(withExport.d_wellsExportTotal)).toBe(300.5);
         expect(withoutExport.d_wellsExportTotal).toBeNull();
+    });
+
+    test('persisted Studnie list price wins and preserves a real zero', async () => {
+        const [stored, storedZero] = await Promise.all([
+            project({ wellsExport: [{ totalPrice: 999 }] }, [], 225.25),
+            project({ wellsExport: [{ totalPrice: 999 }] }, [], 0)
+        ]);
+        expect(Number(stored.d_wellsExportTotal)).toBe(225.25);
+        expect(Number(storedZero.d_wellsExportTotal)).toBe(0);
     });
 
     test('history preserves order and scalar types while dropping full items', async () => {

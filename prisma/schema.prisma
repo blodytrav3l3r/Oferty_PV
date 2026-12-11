@@ -365,6 +365,7 @@ model offers_studnie_rel {
   clientNumber       String?  @default("")
   wellCount          Int?     @default(0)
   totalPrice         Decimal? @default(0) @db.Decimal(18, 2)
+  listDisplayPrice   Decimal? @db.Decimal(18, 2)
   // P0-D2: licznik optimistic lockingu (UPDATE ... WHERE id+version, 409).
   version            Int      @default(1)
   // F1 wersjonowanie cenników: null = legacy v1.

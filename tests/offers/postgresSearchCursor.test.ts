@@ -13,6 +13,8 @@ jest.mock('../../src/middleware/auth', () => ({
 const app = express();
 app.use('/api/offers/search', searchRoutes);
 const marker = 'cursorregression';
+const summaryMarker = 'list-summary-regression';
+const heavyMarker = 'large-item-count-regression';
 
 beforeAll(async () => {
     await prisma.offers_rel.createMany({
@@ -32,11 +34,53 @@ beforeAll(async () => {
             data: '{}'
         }
     });
+    await prisma.offers_rel.create({
+        data: {
+            id: 'cursor-heavy-offer',
+            createdAt: '2026-11-04T00:00:00Z',
+            offer_number: 'HEAVY',
+            clientName: heavyMarker,
+            data: JSON.stringify({ items: [{ productId: 'legacy-fallback' }] })
+        }
+    });
+    await prisma.offer_items_rel.createMany({
+        data: Array.from({ length: 1038 }, (_, index) => ({
+            id: `cursor-heavy-item-${index}`,
+            offerId: 'cursor-heavy-offer',
+            productId: 'product',
+            quantity: 1
+        }))
+    });
+    await prisma.offers_rel.create({
+        data: {
+            id: 'cursor-legacy-offer',
+            createdAt: '2026-11-06T00:00:00Z',
+            offer_number: 'LEGACY',
+            clientName: summaryMarker,
+            data: JSON.stringify({
+                items: [{ productId: 'legacy-a' }, { productId: 'legacy-b' }]
+            })
+        }
+    });
+    await prisma.offers_studnie_rel.create({
+        data: {
+            id: 'cursor-list-price',
+            createdAt: '2026-11-05T00:00:00Z',
+            offer_number: 'LIST-PRICE',
+            clientName: summaryMarker,
+            listDisplayPrice: 225.25,
+            data: JSON.stringify({ wellsExport: [{ totalPrice: 999 }] })
+        }
+    });
 });
 
 afterAll(async () => {
+    await prisma.offer_items_rel.deleteMany({ where: { offerId: 'cursor-heavy-offer' } });
     await prisma.offers_rel.deleteMany({ where: { clientName: marker } });
+    await prisma.offers_rel.deleteMany({ where: { clientName: summaryMarker } });
+    await prisma.offers_rel.deleteMany({ where: { clientName: heavyMarker } });
     await prisma.offers_studnie_rel.deleteMany({ where: { clientName: marker } });
+    await prisma.offers_studnie_rel.deleteMany({ where: { clientName: summaryMarker } });
     await prisma.$disconnect();
 });
 
@@ -97,4 +141,39 @@ test('normalizes epoch dates and keeps malformed historical dates out of date fi
     });
     expect(response.status).toBe(200);
     expect(response.body.data).toHaveLength(4);
+});
+
+test('projects large Rury item counts after pagination without returning item details', async () => {
+    const response = await request(app)
+        .get('/api/offers/search')
+        .query({ q: heavyMarker, type: 'offer', limit: 1 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0].id).toBe('cursor-heavy-offer');
+    expect(response.body.data[0].data.itemsCount).toBe(1038);
+    expect(response.body.data[0].data.items).toBeUndefined();
+    expect(JSON.stringify(response.body.data)).not.toContain('legacy-fallback');
+});
+
+test('uses the paged JSON fallback when a legacy Rury offer has no relational items', async () => {
+    const response = await request(app)
+        .get('/api/offers/search')
+        .query({ q: summaryMarker, type: 'offer', limit: 5 });
+
+    expect(response.status).toBe(200);
+    const legacy = response.body.data.find(
+        (offer: { id: string }) => offer.id === 'cursor-legacy-offer'
+    );
+    expect(legacy?.data.itemsCount).toBe(2);
+    expect(legacy?.data.items).toBeUndefined();
+});
+
+test('uses the persisted Studnie price projection in the slim search response', async () => {
+    const response = await request(app)
+        .get('/api/offers/search')
+        .query({ q: summaryMarker, type: 'studnia_oferta', limit: 1 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0].data.wellsExportTotal).toBe(225.25);
+    expect(response.body.data[0].data.wellsExport).toBeUndefined();
 });

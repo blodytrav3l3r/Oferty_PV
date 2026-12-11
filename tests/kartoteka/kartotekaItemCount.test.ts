@@ -269,3 +269,21 @@ describe('backfill-offer-counts (mock prisma)', () => {
         expect(calls.ruryCreate).toHaveLength(0);
     });
 });
+
+describe('Kartoteka search query shape', () => {
+    test('limits Rury item aggregates and JSON fallback to the selected page', () => {
+        const searchSource = fs.readFileSync(
+            path.join(__dirname, '../../src/routes/offers/search.ts'),
+            'utf8'
+        );
+
+        const pageBoundary = searchSource.indexOf('paged AS MATERIALIZED');
+        const relationalCount = searchSource.indexOf('FROM offer_items_rel item');
+        const jsonFallback = searchSource.indexOf("source.data::jsonb -> 'items'");
+
+        expect(pageBoundary).toBeGreaterThanOrEqual(0);
+        expect(relationalCount).toBeGreaterThan(pageBoundary);
+        expect(jsonFallback).toBeGreaterThan(pageBoundary);
+        expect(searchSource).not.toMatch(/FROM offer_items_rel\s+GROUP BY/);
+    });
+});

@@ -59,6 +59,26 @@ curl -fsS http://127.0.0.1:3000/health/ready
 curl -fsS http://127.0.0.1:3000/api/version
 ```
 
+### Jednorazowe uzupełnienie cen Studni w Kartotece
+
+Wersja z migracją `studnie_list_display_price` zapisuje cenę listy przy nowych
+zapisach. Po aktualizacji istniejące oferty Studni wymagają jednorazowego,
+bezpiecznego backfillu, aby korzystać z tej samej szybkiej ścieżki. Najpierw
+uruchom raport bez zapisu, sprawdź liczbę rekordów kwalifikujących się i
+pominiętych, a następnie zastosuj backfill:
+
+```bash
+docker compose exec -T app npm run backfill:studnie-list-display-price
+docker compose exec -T app npm run backfill:studnie-list-display-price -- --apply
+docker compose exec -T app npm run backfill:studnie-list-display-price
+```
+
+Ostatni raport powinien pokazać `Eligible: 0`. Oferty bez poprawnego
+`wellsExport` pozostają bez wartości w nowej kolumnie i nadal korzystają z
+dotychczasowego JSON fallbacku. Backfill można bezpiecznie wznowić: zapis
+aktualizuje tylko rekordy, których JSON nie zmienił od odczytu i których
+kolumna nadal jest pusta.
+
 Zewnętrzny reverse proxy HTTPS pozostaje uruchomiony niezależnie od Compose.
 Sprawdź też logowanie i podstawowy odczyt/zapis oferty z przeglądarki.
 
