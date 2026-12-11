@@ -1,6 +1,6 @@
 # Architektura — S.O.K. — System Ofert i Kalkulacji
 
-**Wersja:** 1.68.6
+**Wersja:** 1.68.7
 
 Aktualny kontrakt pozycji zamówień, w tym relacyjny zapis `ID_PZK`, podpozycji
 studni i powiązania zleceń produkcyjnych, opisuje

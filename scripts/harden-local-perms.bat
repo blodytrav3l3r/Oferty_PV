@@ -1,5 +1,5 @@
 @echo off
-REM  Wersja: 1.68.6
+REM  Wersja: 1.68.7
 REM Rola: Ograniczenie uprawnien lokalnych plikow konfiguracyjnych i danych.
 REM Uzycie: scripts\harden-local-perms.bat [--restore-dir KATALOG]
 REM Uruchamia: icacls; przywracanie odtwarza ACL ze snapshotu.

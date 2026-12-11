@@ -4,6 +4,8 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.68.7](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.6...v1.68.7) (2026-12-11)
+
 ### [1.68.6](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.5...v1.68.6) (2026-12-08)
 
 ### Features

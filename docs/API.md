@@ -1,6 +1,6 @@
 # API — dokumentacja endpointów
 
-**Wersja:** 1.68.6<br>
+**Wersja:** 1.68.7<br>
 **Ostatnia aktualizacja:** 2026-12-04
 
 **Swagger/OpenAPI:** `/api/docs` (po uruchomieniu serwera), surowy JSON: `GET /api/docs.json`. Specyfikacja jest generowana z adnotacji `@openapi` w wybranych plikach; jej pokrycie jest częściowe i nie stanowi kompletnego źródła kontraktów.
@@ -34,7 +34,7 @@ Publiczny numer wersji aplikacji.
 **Odpowiedź:**
 
 ```json
-{ "version": "1.68.6" }
+{ "version": "1.68.7" }
 ```
 
 ### `GET /health/live`
@@ -70,12 +70,12 @@ Diagnostyka systemowa (tylko admin). Zwraca `version`, `commitHash`, `branch`, `
 
 ```json
 {
-    "version": "1.68.6",
+    "version": "1.68.7",
     "commitHash": "389dd6e",
     "branch": "main",
     "buildDate": "2026-08-09T00:00:00.000Z",
     "environment": "development",
-    "dbVersion": "1.68.6",
+    "dbVersion": "1.68.7",
     "uptime": 123.45,
     "memory": { ... }
 }

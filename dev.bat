@@ -1,5 +1,5 @@
 @echo off
-REM  Wersja: 1.68.6
+REM  Wersja: 1.68.7
 REM ===========================================================
 REM  dev.bat - Alias do start.bat w trybie developerskim
 REM  Zachowany dla kompatybilnosci z przyzwyczajeniami.
