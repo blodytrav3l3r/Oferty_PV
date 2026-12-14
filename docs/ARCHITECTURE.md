@@ -208,6 +208,10 @@ Aplikacja S.O.K. — System Ofert i Kalkulacji to pojedyncza aplikacja webowa (m
   zwycięzcę spośród kandydatów solvera, gdy AI realnie je oceniło (co najmniej jeden
   `aiScore >= 0`) i `aiInfluencePct > 0` — studnia dostaje `configSource: 'AUTO_AI'`
   (`solverAutoSelect.js`), przy awarii AI fallback do rankingu technicznego.
+- **Domyślny model eksperymentalny studni** (`expert_rules_v1`) wykorzystuje istniejące
+  reguły `scoreLayout` i wynik `technicalScore`; nie jest trenowany na danych i nie dodaje
+  własnych wag. Przy wpływie ML równym 0 nie odpytuje endpointów predykcji. Ranking wybiera
+  wyłącznie kandydatów solvera, więc nie zmienia walidacji konfiguracji ani etykiety `AUTO_AI`.
 - **Mapowanie AUTO_AI → AI_SUGGEST**: `telemetryBridge.normalizeSolverSource()` mapuje
   wewnętrzny `configSource` (`AUTO_AI`, `AUTO`, `MANUAL_SWAP`, ...) do backendowego enum
   `solverSource` (`AUTO_JS`/`MANUAL`/`AI_SUGGEST`) — `AUTO_AI` → `AI_SUGGEST`.

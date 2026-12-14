@@ -313,7 +313,11 @@ describe('mlDualRanking.rankCandidates (min-max normalizacja aiCost)', () => {
     });
 
     test('aiInfluencePct=0 (shadow) → niezależnie od rozrzutu porządek techniczny', async () => {
-        mockBatchScores({ 0: 0.3, 1: 0.8, 2: 0.9 });
+        const fetchCalls: string[] = [];
+        sandbox.fetch = (url: string) => {
+            fetchCalls.push(url);
+            return Promise.reject(new Error('Model eksperymentalny nie powinien wywołać API ML'));
+        };
         const result = await rankCandidates({
             candidates: makeCandidates(),
             well: makeWell(),
@@ -321,6 +325,25 @@ describe('mlDualRanking.rankCandidates (min-max normalizacja aiCost)', () => {
         });
         expect(result.ranked[0].id).toBe(0);
         expect(result.ranked[0].solution).toBe(result.technicalWinner);
+        expect(result.rankerVersion).toBe('expert_rules_v1');
+        expect(fetchCalls).toEqual([]);
+
+        const events: any[] = [];
+        sandbox.window.telemetryRecordEvent = (event: any) => events.push(event);
+        sandbox.window.recordAiRankDecision({
+            well: makeWell(),
+            ranked: result.ranked,
+            technicalWinner: result.technicalWinner,
+            aiWinner: result.ranked[0].solution,
+            explorationTriggered: false,
+            exploredFrom: null,
+            aiInfluencePct: result.aiInfluencePct,
+            modelVersion: result.modelVersion,
+            rankingVersion: result.rankingVersion,
+            rankerVersion: result.rankerVersion,
+            featureVersion: result.featureVersion
+        });
+        expect(JSON.parse(events[0].changeReason).rankerVersion).toBe('expert_rules_v1');
     });
 });
 

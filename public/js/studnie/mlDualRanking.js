@@ -49,6 +49,7 @@
     let FEATURE_VERSION = 'v8';
     let _featureVersionFetched = false;
     const RANKING_VERSION = 'dual_v1';
+    const EXPERIMENTAL_EXPERT_RANKER_VERSION = 'expert_rules_v1';
 
     /** @type {Map<string, {score:number, timestamp:number}>} */
     const scoreCache = new Map();
@@ -734,6 +735,7 @@
      *   technicalWinner: Object,
      *   aiInfluencePct: number,
      *   rankingVersion: string,
+     *   rankerVersion: string,
      *   featureVersion: string,
      *   predictionTokens?: Map<number, string>
      * }>}
@@ -750,6 +752,7 @@
                 technicalWinner: null,
                 aiInfluencePct: 0,
                 rankingVersion: RANKING_VERSION,
+                rankerVersion: EXPERIMENTAL_EXPERT_RANKER_VERSION,
                 featureVersion: FEATURE_VERSION
             };
         }
@@ -769,19 +772,25 @@
         // 4. CAŁY AI path (influence + version + predict) w jednym wyścigu z budżetem
         // (invariant 1: budget startuje przed metadata, nie po niej).
         const aiPath = (async function () {
-            // P1b: metadata (settings + ml-status) równolegle zamiast sekwencji
-            // settings → ml-status → predict. Semantyka identyczna: oba źródła
-            // niezależne (osobne URL-e i flagi cache), fetchAiScoresBatch i tak
-            // woła resolveFeatureVersion (cache hit po prefetchu).
+            // Domyślny model ekspercki używa istniejącego technicalScore. Bez
+            // wpływu ML nie pobieramy schematu cech ani predykcji.
             const pctPromise =
                 influencePct !== undefined && influencePct !== null
                     ? Promise.resolve(influencePct)
                     : getAiInfluencePct();
-            const versionPromise = resolveFeatureVersion(false);
             const pct = await pctPromise;
-            await versionPromise;
+            if (pct === 0) {
+                const expertScores = new Map();
+                for (let i = 0; i < pool.length; i++) expertScores.set(pool[i].id, -1);
+                return {
+                    influencePct: 0,
+                    aiResult: { scores: expertScores, predictionTokens: new Map() },
+                    rankerVersion: EXPERIMENTAL_EXPERT_RANKER_VERSION
+                };
+            }
+            await resolveFeatureVersion(false);
             const aiResult = await fetchAiScoresBatch(pool, well);
-            return { influencePct: pct, aiResult: aiResult };
+            return { influencePct: pct, aiResult: aiResult, rankerVersion: RANKING_VERSION };
         })();
         // Jednolity kształt wyniku (TS2339: unii bez wspólnych pól nie zawęża).
         const aiSettled = aiPath.then(
@@ -823,6 +832,7 @@
                     aiInfluencePct: late.res.influencePct,
                     modelVersion: activeModelVersion,
                     rankingVersion: RANKING_VERSION,
+                    rankerVersion: late.res.rankerVersion,
                     featureVersion: FEATURE_VERSION,
                     background: true
                 });
@@ -836,11 +846,12 @@
                     influencePct !== undefined && influencePct !== null ? influencePct : 0
                 ),
                 mlOnline: false,
-                modelVersion: activeModelVersion,
+                modelVersion: null,
                 technicalWinner: technicalWinner,
                 aiInfluencePct:
                     influencePct !== undefined && influencePct !== null ? influencePct : 0,
                 rankingVersion: RANKING_VERSION,
+                rankerVersion: EXPERIMENTAL_EXPERT_RANKER_VERSION,
                 featureVersion: FEATURE_VERSION
             };
         }
@@ -848,17 +859,19 @@
         // AI zdążyło w budżecie — normalna ścieżka (jak dotychczas).
         const wonInfluencePct = winner.res.influencePct;
         const aiScoreMap = winner.res.aiResult.scores;
+        const usesExpertRules = winner.res.rankerVersion === EXPERIMENTAL_EXPERT_RANKER_VERSION;
 
         // 5. Oblicz final score
         const ranked = computeRanked(normalized, aiScoreMap, wonInfluencePct);
 
         return {
             ranked: ranked,
-            mlOnline: mlOnline,
-            modelVersion: activeModelVersion,
+            mlOnline: usesExpertRules ? false : mlOnline,
+            modelVersion: usesExpertRules ? null : activeModelVersion,
             technicalWinner: technicalWinner,
             aiInfluencePct: wonInfluencePct,
             rankingVersion: RANKING_VERSION,
+            rankerVersion: winner.res.rankerVersion,
             featureVersion: FEATURE_VERSION,
             predictionTokens: winner.res.aiResult.predictionTokens
         };
@@ -1047,6 +1060,7 @@
      * @param {number} opts.aiInfluencePct
      * @param {string} opts.modelVersion
      * @param {string} opts.rankingVersion
+     * @param {string} [opts.rankerVersion]
      * @param {string} opts.featureVersion
      * @param {boolean} [opts.background] - dogranie po timeoutcie race (telemetria only,
      *   nigdy nie mutuje decyzji — invarianty P0 3–4)
@@ -1075,6 +1089,7 @@
             aiInfluencePct: opts.aiInfluencePct,
             modelVersion: opts.modelVersion,
             rankingVersion: opts.rankingVersion,
+            rankerVersion: opts.rankerVersion || opts.rankingVersion,
             featureVersion: opts.featureVersion,
             explorationTriggered: opts.explorationTriggered,
             exploredFrom: opts.exploredFrom,

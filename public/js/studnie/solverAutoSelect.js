@@ -1452,6 +1452,7 @@ async function runJsAutoSelection(well, requiredMm, availProducts) {
                     aiInfluencePct: rankResult.aiInfluencePct,
                     modelVersion: rankResult.modelVersion,
                     rankingVersion: rankResult.rankingVersion,
+                    rankerVersion: rankResult.rankerVersion,
                     featureVersion: rankResult.featureVersion
                 });
 
