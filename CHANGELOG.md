@@ -4,6 +4,12 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.69.1](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.69.0...v1.69.1) (2026-12-14)
+
+### Bug Fixes
+
+- **orders:** zachowaj granice zależności preview ([f76d980](https://github.com/blodytrav3l3r/Oferty_PV/commit/f76d980bcf177659389af9011ec0675388dec77b))
+
 ## [1.69.0](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.7...v1.69.0) (2026-12-14)
 
 ### Features
