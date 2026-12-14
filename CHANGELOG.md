@@ -4,6 +4,12 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.69.2](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.69.1...v1.69.2) (2026-12-14)
+
+### Bug Fixes
+
+- **orders:** obsłuż brak dokumentu w podglądzie ([f19ebad](https://github.com/blodytrav3l3r/Oferty_PV/commit/f19ebad0fd397536cfdab47bf557525c6e36709b))
+
 ### [1.69.1](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.69.0...v1.69.1) (2026-12-14)
 
 ### Bug Fixes

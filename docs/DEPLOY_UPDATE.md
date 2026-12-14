@@ -1,6 +1,6 @@
 # Aktualizacja wdrożenia produkcyjnego S.O.K.
 
-**Wersja dokumentacji:** 1.69.1
+**Wersja dokumentacji:** 1.69.2
 
 **Stan repozytorium:** 2026-12-06. Szczegóły architektury i ograniczeń znajdują
 się w [DEPLOYMENT.md](DEPLOYMENT.md).
