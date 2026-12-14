@@ -1,10 +1,13 @@
 # syntax=docker/dockerfile:1
-FROM node:22-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
+FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 ARG APP_COMMIT_SHA=
 ARG APP_GIT_BRANCH=
 ARG APP_VERSION=unknown
 ARG APP_WORKTREE_DIRTY=unknown
+
+# Sprawdź obraz bazowy przed kosztownym pobieraniem pakietów.
+RUN node --version && getent passwd node >/dev/null
 
 # Instalacja bibliotek systemowych i PostgreSQL 18 client wymaganych przez runtime.
 RUN apt-get update && apt-get install -y \

@@ -4,6 +4,20 @@ import path from 'node:path';
 const ROOT = path.resolve(__dirname, '..', '..');
 
 describe('PostgreSQL Docker startup and bootstrap', () => {
+    it('pins a runnable Node base and checks it before expensive image layers', () => {
+        const dockerfile = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
+
+        expect(dockerfile).toMatch(
+            /^FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070$/m
+        );
+        const baseImageCheck = 'RUN node --version && getent passwd node >/dev/null';
+
+        expect(dockerfile).toContain(baseImageCheck);
+        expect(dockerfile.indexOf(baseImageCheck)).toBeLessThan(
+            dockerfile.indexOf('RUN apt-get update')
+        );
+    });
+
     it('includes only expected application files in the Docker context and image', () => {
         const dockerfile = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
         const dockerignore = fs.readFileSync(path.join(ROOT, '.dockerignore'), 'utf8');
