@@ -6,7 +6,7 @@ describe('połączenia środka poślizgowego w rurach', () => {
     function loadBuilder(isOrder = false): (items: unknown[]) => unknown[] {
         const source = fs
             .readFileSync(path.join(__dirname, '../../public/js/rury/offerLubricant.js'), 'utf8')
-            .match(/function connectionInput\(items\) \{[\s\S]*?\n\}/)?.[0];
+            .match(/function connectionInput\(items[^)]*\) \{[\s\S]*?\n\}/)?.[0];
         if (!source) throw new Error('Nie znaleziono buildera połączeń rur');
 
         const context = {

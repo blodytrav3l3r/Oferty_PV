@@ -618,6 +618,76 @@ function collectSelectedWellsForOrder() {
     return selectedWells;
 }
 
+(() => {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    document.addEventListener('change', (event) => {
+        const target = event.target;
+        if (
+            !(target instanceof HTMLInputElement) ||
+            (!target.matches('.well-order-checkbox[data-well-index]') &&
+                target.id !== 'select-all-wells-for-order')
+        ) {
+            return;
+        }
+        updateStudnieOrderLubricantPreview();
+    });
+
+    async function updateStudnieOrderLubricantPreview() {
+        const countElement = /** @type {HTMLElement|null} */ (
+            document.querySelector('[data-order-package-count]')
+        );
+        const panel = document.getElementById('studnie-lubricant-controls');
+        if (!countElement || !panel?.dataset.snapshot) return;
+        const sequence = Number(countElement.dataset.previewSequence || 0) + 1;
+        countElement.dataset.previewSequence = String(sequence);
+        const selectedWells = collectSelectedWellsForOrder();
+        const summaryContainer = document.getElementById('offer-summary-body');
+        if (selectedWells.length === 0) {
+            countElement.textContent = '0';
+            countElement.removeAttribute('title');
+            if (summaryContainer) {
+                summaryContainer.dataset.orderLubricantPackageCount = '0';
+                summaryContainer.dataset.orderLubricantPreviewError = 'false';
+            }
+            return;
+        }
+        try {
+            const lubricant = await import('./offerLubricant.js');
+            const sourceSnapshot = JSON.parse(panel.dataset.snapshot);
+            const preview = await lubricant.calculateOrderLubricantPreview(
+                sourceSnapshot,
+                selectedWells
+            );
+            if (
+                sequence === Number(countElement.dataset.previewSequence) &&
+                countElement.isConnected
+            ) {
+                if (summaryContainer) {
+                    summaryContainer.dataset.orderLubricantPackageCount = String(
+                        preview.packageCount || 0
+                    );
+                    summaryContainer.dataset.orderLubricantPreviewError = 'false';
+                }
+                countElement.textContent = String(preview.packageCount || 0);
+                countElement.removeAttribute('title');
+            }
+        } catch (_error) {
+            if (
+                sequence === Number(countElement.dataset.previewSequence) &&
+                countElement.isConnected
+            ) {
+                countElement.textContent = 'Błąd';
+                countElement.title =
+                    'Nie udało się przeliczyć ilości. Ponów wybór lub spróbuj ponownie.';
+                if (summaryContainer) {
+                    summaryContainer.dataset.orderLubricantPackageCount = '0';
+                    summaryContainer.dataset.orderLubricantPreviewError = 'true';
+                }
+            }
+        }
+    }
+})();
+
 async function saveOrderStudnie() {
     if (isSavingOrderStudnie) return;
     isSavingOrderStudnie = true;

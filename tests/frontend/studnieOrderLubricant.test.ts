@@ -89,10 +89,14 @@ describe('snapshot środka poślizgowego w zamówieniu studni', () => {
             path.join(__dirname, '../../public/js/studnie/offerSummaryTable.js'),
             'utf8'
         );
+        const orderCrud = fs.readFileSync(
+            path.join(__dirname, '../../public/js/studnie/orderCrud.js'),
+            'utf8'
+        );
 
         expect(source).toContain('class="studnie-lubricant-order-checkbox"');
         expect(source).toContain('disabled checked');
-        expect(source).toContain('String(preview.packageCount || 0)');
+        expect(orderCrud).toContain('String(preview.packageCount || 0)');
     });
 
     test('zamówienie przelicza ilość dla wybranych studni automatycznie', () => {

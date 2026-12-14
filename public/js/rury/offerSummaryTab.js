@@ -602,18 +602,13 @@ window.toggleAllOfferSummaryForOrder = function (checked) {
                 input.title = 'Ilość wyliczana z wybranych rur';
                 input.removeAttribute('aria-invalid');
             }
-        } catch (error) {
+        } catch (_error) {
             if (sequence === Number(input.dataset.previewSequence) && input.isConnected) {
                 input.value = '';
                 input.placeholder = '—';
                 input.title = 'Nie udało się przeliczyć ilości. Ponów wybór lub spróbuj ponownie.';
                 input.setAttribute('aria-invalid', 'true');
             }
-            logger.warn(
-                'offerSummary',
-                'Nie udało się przeliczyć wiaderek dla wybranych rur',
-                error
-            );
         }
     }
 
