@@ -149,8 +149,8 @@ describe('frontend: tabela podsumowania oferty (rury) — markup i wyrównanie',
 
         expect(container.innerHTML).toContain('1 szt.');
         expect(container.innerHTML).toContain('id="offer-summary-lubricant-packages"');
-        expect(container.innerHTML).toContain(
-            'aria-label="Liczba wiaderek środka poślizgowego do zamówienia [szt.]"'
+        expect(container.innerHTML).toMatch(
+            /id="offer-summary-lubricant-packages"[^>]*readonly[^>]*aria-readonly="true"/
         );
     });
 });

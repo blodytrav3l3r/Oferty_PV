@@ -612,17 +612,19 @@ window.toggleAllOfferSummaryForOrder = function (checked) {
         }
     }
 
-    document.addEventListener('change', (event) => {
-        const target = event.target;
-        if (
-            target instanceof HTMLInputElement &&
-            (target.matches('.offer-summary-checkbox') ||
-                target.matches('.offer-summary-order-cell .order-partial-qty') ||
-                target.id === 'select-all-offer-summary')
-        ) {
-            updateRuryOrderLubricantPreview();
-        }
-    });
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('change', (event) => {
+            const target = event.target;
+            if (
+                target instanceof HTMLInputElement &&
+                (target.matches('.offer-summary-checkbox') ||
+                    target.matches('.offer-summary-order-cell .order-partial-qty') ||
+                    target.id === 'select-all-offer-summary')
+            ) {
+                updateRuryOrderLubricantPreview();
+            }
+        });
+    }
 })();
 
 window.updateOfferSummarySelectionCount = function () {

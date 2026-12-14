@@ -46,13 +46,15 @@ function renderOfferSummaryTable(order, orderChanges, totals) {
     const wellChanges = (orderChanges && orderChanges.wells) || {};
     const showOrderSelection = !orderEditMode;
     const summaryContainer = document.getElementById('offer-summary-body');
-    if (summaryContainer) {
+    if (
+        summaryContainer &&
+        (!showOrderSelection ||
+            summaryContainer.dataset.orderLubricantOfferId !== String(editingOfferIdStudnie || ''))
+    ) {
         const offerId = String(editingOfferIdStudnie || '');
-        if (!showOrderSelection || summaryContainer.dataset.orderLubricantOfferId !== offerId) {
-            summaryContainer.dataset.orderLubricantOfferId = offerId;
-            summaryContainer.dataset.orderLubricantPackageCount = '0';
-            summaryContainer.dataset.orderLubricantPreviewError = 'false';
-        }
+        summaryContainer.dataset.orderLubricantOfferId = offerId;
+        summaryContainer.dataset.orderLubricantPackageCount = '0';
+        summaryContainer.dataset.orderLubricantPreviewError = 'false';
     }
     const orderedWellIds =
         showOrderSelection && typeof getOrderedWellIds === 'function'
@@ -333,7 +335,8 @@ function renderOfferSummaryFooter(
     separateTransport,
     hasPricingError
 ) {
-    const summaryContainer = document.getElementById('offer-summary-body');
+    const summaryContainer =
+        typeof document !== 'undefined' ? document.getElementById('offer-summary-body') : null;
     let baseColspan = 7;
     if (showOrderSelection) baseColspan += 1;
 

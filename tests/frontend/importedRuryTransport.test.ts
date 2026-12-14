@@ -8,6 +8,10 @@ const ROOT = path.join(__dirname, '..', '..');
 function createLubricantModuleStub() {
     return {
         snapshotForSave: async () => ({ enabled: false }),
+        snapshotForOrder: async (offerSnapshot) => ({
+            originalSnapshot: offerSnapshot || { enabled: false },
+            orderSnapshot: offerSnapshot || { enabled: false }
+        }),
         getSnapshot: () => null,
         restore: async () => {},
         reset: () => {}
