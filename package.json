@@ -1,6 +1,6 @@
 {
     "name": "sok-oferty",
-    "version": "1.68.7",
+    "version": "1.69.0",
     "main": "dist/server.js",
     "scripts": {
         "start": "node dist/server.js",

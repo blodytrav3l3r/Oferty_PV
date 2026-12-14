@@ -1,6 +1,6 @@
 # Tech Stack — stos technologiczny
 
-**Wersja:** 1.68.7<br>
+**Wersja:** 1.69.0<br>
 **Ostatnia aktualizacja pełnego wykazu:** 2026-12-06
 
 **Korekta statusu walidacji:** 2026-11-24

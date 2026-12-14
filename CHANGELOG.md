@@ -4,6 +4,18 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+## [1.69.0](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.7...v1.69.0) (2026-12-14)
+
+### Features
+
+- **studnie:** dodaj eksperymentalny model domyslny ([c4df63d](https://github.com/blodytrav3l3r/Oferty_PV/commit/c4df63dc24818f40120da815f230752c7a20e5f8))
+
+### Bug Fixes
+
+- **orders:** przeliczaj środek poślizgowy automatycznie ([ac8d877](https://github.com/blodytrav3l3r/Oferty_PV/commit/ac8d8777448d72302d9e159fc8e3c4035077871d))
+- **studnie:** usun baner kontekstu oferty ([4c3d4da](https://github.com/blodytrav3l3r/Oferty_PV/commit/4c3d4dabfc7645fe4d542459baf4ba6c72097310))
+- **ui:** unikaj błędów ai i niespójnego snapshotu rur ([c8d0490](https://github.com/blodytrav3l3r/Oferty_PV/commit/c8d04901f44e1921d1fb55c1d42ac96231939017))
+
 ### [1.68.7](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.6...v1.68.7) (2026-12-11)
 
 ### [1.68.6](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.68.5...v1.68.6) (2026-12-08)
