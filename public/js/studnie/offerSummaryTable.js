@@ -47,7 +47,7 @@ function renderOfferSummaryTable(order, orderChanges, totals) {
     const showOrderSelection = !orderEditMode;
     const summaryContainer = document.getElementById('offer-summary-body');
     if (
-        summaryContainer &&
+        summaryContainer?.dataset &&
         (!showOrderSelection ||
             summaryContainer.dataset.orderLubricantOfferId !== String(editingOfferIdStudnie || ''))
     ) {
