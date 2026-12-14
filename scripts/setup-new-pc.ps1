@@ -486,8 +486,7 @@ function Invoke-DatabaseSetup {
     Invoke-Compose -Arguments @('build', 'app')
     Invoke-Compose -Arguments @('up', '--detach', '--wait', '--wait-timeout', '180', 'postgres')
 
-    $secretCheckScript = 'const { isUnsafeDefaultAdminPassword } = require("./dist/src/middleware/auth.js"); console.log("SOK_ADMIN_SECRET_UNSAFE=" + isUnsafeDefaultAdminPassword(process.env.DEFAULT_ADMIN_PASSWORD));'
-    $secretCheckOutput = @(Invoke-Compose -Arguments @('run', '--rm', '--no-deps', '--entrypoint', 'node', 'db-bootstrap', '-e', $secretCheckScript))
+    $secretCheckOutput = @(Invoke-Compose -Arguments @('run', '--rm', '--no-deps', '--entrypoint', 'node', 'db-bootstrap', 'scripts/check-default-admin-password.cjs'))
     $secretCheckOutput | ForEach-Object { Write-Host $_ }
     Repair-UnsafeAdminSecret -CheckOutput ($secretCheckOutput -join [Environment]::NewLine)
 

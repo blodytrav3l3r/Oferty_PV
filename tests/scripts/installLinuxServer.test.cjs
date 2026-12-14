@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -165,9 +166,53 @@ assert.match(
 );
 assert.match(windowsInstaller, /SOK_ADMIN_CREDENTIAL_MATCH=false/);
 assert.match(windowsInstaller, /SOK_ADMIN_CREDENTIAL_MATCH=true/);
-assert.match(windowsInstaller, /isUnsafeDefaultAdminPassword/);
 assert.match(windowsInstaller, /SOK_ADMIN_SECRET_UNSAFE/);
 assert.doesNotMatch(windowsInstaller, /anim123456/);
+const windowsAdminSecretCheckPath = path.join(
+    root,
+    'scripts',
+    'check-default-admin-password.cjs'
+);
+const windowsAdminSecretCheck = fs.readFileSync(windowsAdminSecretCheckPath, 'utf8');
+assert.match(windowsAdminSecretCheck, /isUnsafeDefaultAdminPassword/);
+assert.match(windowsInstaller, /'scripts\/check-default-admin-password\.cjs'/);
+assert.doesNotMatch(windowsInstaller, /'-e',\s*\$secretCheckScript/);
+const temporaryAdminCheckRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sok-admin-check-'));
+try {
+    const temporaryScriptPath = path.join(
+        temporaryAdminCheckRoot,
+        'scripts',
+        'check-default-admin-password.cjs'
+    );
+    const temporaryAuthPath = path.join(
+        temporaryAdminCheckRoot,
+        'dist',
+        'src',
+        'middleware',
+        'auth.js'
+    );
+    fs.mkdirSync(path.dirname(temporaryScriptPath), { recursive: true });
+    fs.mkdirSync(path.dirname(temporaryAuthPath), { recursive: true });
+    fs.copyFileSync(windowsAdminSecretCheckPath, temporaryScriptPath);
+    fs.writeFileSync(
+        temporaryAuthPath,
+        'exports.isUnsafeDefaultAdminPassword = (password) => password === "unsafe";\n'
+    );
+
+    for (const [password, expected] of [
+        ['safe', 'SOK_ADMIN_SECRET_UNSAFE=false'],
+        ['unsafe', 'SOK_ADMIN_SECRET_UNSAFE=true']
+    ]) {
+        const result = spawnSync(process.execPath, [temporaryScriptPath], {
+            env: { ...process.env, DEFAULT_ADMIN_PASSWORD: password },
+            encoding: 'utf8'
+        });
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout.trim(), expected);
+    }
+} finally {
+    fs.rmSync(temporaryAdminCheckRoot, { recursive: true, force: true });
+}
 assert.match(windowsInstaller, /install-admin-password\.pending\.txt/);
 assert.doesNotMatch(windowsInstaller, /Remove-Item -LiteralPath \$passwordPath -Force/);
 const repairCredentialIndex = windowsInstaller.indexOf(
