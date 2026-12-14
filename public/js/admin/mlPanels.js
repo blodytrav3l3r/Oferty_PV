@@ -1093,6 +1093,35 @@
 
     function renderFeatureImportance(container) {
         container.innerHTML = window.aiLoadingHtml();
+        const statusRequest = window.fetchJson(getEndpoints().mlStatus);
+        if (!statusRequest) {
+            container.innerHTML = window.aiApiErrorHtml('server');
+            return;
+        }
+        statusRequest
+            .then(function (status) {
+                if (!status || status.error) {
+                    container.innerHTML = window.aiApiErrorHtml(status?.error || 'server');
+                    return;
+                }
+                if (!status.mlOnline) {
+                    container.innerHTML =
+                        '<div class="card-note">Brak aktywnego modelu — uruchom trening ML, aby zobaczyć ważność cech.</div>';
+                    return;
+                }
+                if (!status.modelTrained) {
+                    container.innerHTML =
+                        '<div class="card-note">Model nie jest wytrenowany — ważność cech będzie dostępna po udanym treningu.</div>';
+                    return;
+                }
+                renderActiveFeatureImportance(container);
+            })
+            .catch(function () {
+                container.innerHTML = window.aiApiErrorHtml('server');
+            });
+    }
+
+    function renderActiveFeatureImportance(container) {
         const p = window.fetchJson(getEndpoints().featureImportance);
         if (!p) {
             container.innerHTML = window.aiApiErrorHtml('server');

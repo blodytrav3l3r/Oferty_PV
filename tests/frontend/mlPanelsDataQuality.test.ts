@@ -3,14 +3,25 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from '@jest/globals';
 
-function loadMlPanels(response: unknown): any {
+function loadMlPanels(
+    response: unknown,
+    modelStatus = { mlOnline: true, modelTrained: true }
+): any {
     const code = fs.readFileSync(
         path.resolve(__dirname, '../../public/js/admin/mlPanels.js'),
         'utf8'
     );
     const window: any = {
-        AI_ENDPOINTS: { drift: '/drift', featureImportance: '/feature-importance' },
-        fetchJson: () => Promise.resolve(response),
+        AI_ENDPOINTS: {
+            drift: '/drift',
+            mlStatus: '/ml-status',
+            featureImportance: '/feature-importance'
+        },
+        apiCalls: [] as string[],
+        fetchJson: (url: string) => {
+            window.apiCalls.push(url);
+            return Promise.resolve(url === '/ml-status' ? modelStatus : response);
+        },
         aiLoadingHtml: () => '<div>loading</div>',
         aiApiErrorHtml: (error: string) => '<div>error:' + error + '</div>',
         escapeHtml: (value: unknown) => String(value)
@@ -71,12 +82,38 @@ describe('AI dashboard telemetry quality labels', () => {
     });
 
     it('explains that starter weights are not trained feature importance', async () => {
-        const window = loadMlPanels({ error: 'model_untrained' });
+        const window = loadMlPanels(
+            { error: 'model_untrained' },
+            { mlOnline: true, modelTrained: false }
+        );
 
         const html = await render(window, 'aiRenderFeatureImportance');
 
         expect(html).toContain('Model nie jest wytrenowany');
         expect(html).not.toContain('0.0000');
+        expect(window.apiCalls).toEqual(['/ml-status']);
+    });
+
+    it('does not request feature importance when there is no active model', async () => {
+        const window = loadMlPanels({}, { mlOnline: false, modelTrained: false });
+
+        const html = await render(window, 'aiRenderFeatureImportance');
+
+        expect(html).toContain('Brak aktywnego modelu');
+        expect(window.apiCalls).toEqual(['/ml-status']);
+    });
+
+    it('loads feature importance after status confirms a trained model', async () => {
+        const window = loadMlPanels({
+            modelVersion: 'v1',
+            features: [{ featureName: 'liczba rur', importance: 0.75 }]
+        });
+
+        const html = await render(window, 'aiRenderFeatureImportance');
+
+        expect(html).toContain('Ważność cech aktywnego modelu');
+        expect(html).toContain('liczba rur');
+        expect(window.apiCalls).toEqual(['/ml-status', '/feature-importance']);
     });
 
     it('does not show shadow AUC when model lineage cannot be matched', async () => {

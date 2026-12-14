@@ -299,6 +299,19 @@ export async function snapshotForSave(items, packageCount = undefined) {
     return refresh(items);
 }
 
+/**
+ * Build order lubricant snapshots from the linked offer, not stale module state.
+ * @param {unknown} offerSnapshot
+ * @param {Array<unknown>} items
+ * @param {number|undefined} packageCount
+ */
+export async function snapshotForOrder(offerSnapshot, items, packageCount = undefined) {
+    restore(offerSnapshot);
+    const originalSnapshot = getSnapshot();
+    const orderSnapshot = await snapshotForSave(items, packageCount);
+    return { originalSnapshot, orderSnapshot };
+}
+
 export async function recalculateForItems(items) {
     if (!enabled) return { ...EMPTY_SNAPSHOT };
     return refresh(items);

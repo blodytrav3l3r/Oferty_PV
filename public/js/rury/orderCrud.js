@@ -272,6 +272,10 @@ window.createOrderFromOffer = createOrderFromOffer;
 
 async function finalizeOrderFromOffer(offer, kartaBudowyData) {
     const orderId = 'order_rury_' + Date.now();
+    const savedOffer =
+        offer?.id && typeof getOfferRuryById === 'function'
+            ? getOfferRuryById(offer.id) || offer
+            : offer;
     const offerNumber = document.getElementById('offer-number')?.value?.trim() || '';
 
     const clientName = document.getElementById('client-name')?.value?.trim() || '';
@@ -335,11 +339,12 @@ async function finalizeOrderFromOffer(offer, kartaBudowyData) {
         );
 
         const lubricantModule = await import('./offerLubricant.js');
-        const lubricantOriginalSnapshot = lubricantModule.getSnapshot();
-        const lubricantSnapshot = await lubricantModule.snapshotForSave(
-            snapshotItems,
-            window.pendingOrderCreationData.lubricantPackageCount
-        );
+        const { originalSnapshot: lubricantOriginalSnapshot, orderSnapshot: lubricantSnapshot } =
+            await lubricantModule.snapshotForOrder(
+                savedOffer?.lubricant,
+                snapshotItems,
+                window.pendingOrderCreationData.lubricantPackageCount
+            );
 
         const orderItems = structuredClone(snapshotItems);
         orderItems.forEach((it) => {

@@ -64,10 +64,16 @@ describe('historia snapshotu środka w ofertach rur', () => {
         const restore = source
             .match(/export function restore\(value\) \{[\s\S]*?\n}/)?.[0]
             ?.replace('export function restore', 'function restore');
+        const getSnapshot = source
+            .match(/export function getSnapshot\(\) \{[\s\S]*?\n}/)?.[0]
+            ?.replace('export function getSnapshot', 'function getSnapshot');
         const snapshotForSave = source
             .match(/export async function snapshotForSave\(items[^)]*\) \{[\s\S]*?\n}/)?.[0]
             ?.replace('export async function snapshotForSave', 'async function snapshotForSave');
-        if (!restore || !snapshotForSave)
+        const snapshotForOrder = source
+            .match(/export async function snapshotForOrder\(offerSnapshot,[\s\S]*?\n}/)?.[0]
+            ?.replace('export async function snapshotForOrder', 'async function snapshotForOrder');
+        if (!restore || !snapshotForSave || !snapshotForOrder || !getSnapshot)
             throw new Error('Nie znaleziono helperów snapshotu środka');
 
         const calculationCalls: Array<{ items: unknown[]; manualQuantityKg: number }> = [];
@@ -104,12 +110,18 @@ describe('historia snapshotu środka w ofertach rur', () => {
             module: { exports: {} as Record<string, unknown> }
         };
         vm.runInNewContext(
-            `${restore}\n${snapshotForSave}\nmodule.exports = { restore, snapshotForSave, state: () => ({ snapshot, enabled }), calculationCalls };`,
+            `${restore}\n${getSnapshot}\n${snapshotForSave}\n${snapshotForOrder}\nmodule.exports = { restore, getSnapshot, snapshotForSave, snapshotForOrder, state: () => ({ snapshot, enabled }), calculationCalls };`,
             context
         );
         return context.module.exports as {
             restore: (value: unknown) => void;
+            getSnapshot: () => unknown;
             snapshotForSave: (items: unknown[], packageCount?: number) => Promise<unknown>;
+            snapshotForOrder: (
+                offerSnapshot: unknown,
+                items: unknown[],
+                packageCount?: number
+            ) => Promise<{ originalSnapshot: unknown; orderSnapshot: unknown }>;
             state: () => { snapshot: unknown; enabled: boolean };
             calculationCalls: Array<{ items: unknown[]; manualQuantityKg: number }>;
         };
@@ -145,15 +157,62 @@ describe('historia snapshotu środka w ofertach rur', () => {
         const orderItems = [{ uid: 'rur-1' }];
         helpers.restore(offerSnapshot);
 
-        const orderSnapshot = (await helpers.snapshotForSave(orderItems, 3)) as {
-            packageCount: number;
-            quantityKg: number;
-            priceNetto: number;
+        const { originalSnapshot, orderSnapshot } = (await helpers.snapshotForOrder(
+            offerSnapshot,
+            orderItems,
+            3
+        )) as {
+            originalSnapshot: unknown;
+            orderSnapshot: {
+                packageCount: number;
+                quantityKg: number;
+                priceNetto: number;
+            };
         };
 
+        expect(originalSnapshot).toEqual(offerSnapshot);
         expect(orderSnapshot).toMatchObject({ packageCount: 3, quantityKg: 15, priceNetto: 675 });
         expect(helpers.calculationCalls).toEqual([{ items: orderItems, manualQuantityKg: 15 }]);
         expect(helpers.state()).toEqual({ snapshot: offerSnapshot, enabled: true });
+    });
+
+    test('nie przenosi starego włączonego stanu do zamówienia z wyłączonej oferty', async () => {
+        const helpers = loadSnapshotHelpers();
+        const previousSnapshot = {
+            enabled: true,
+            rawKg: 1.2,
+            packageKg: 5,
+            quantityKg: 5,
+            packageCount: 1,
+            priceNetto: 225,
+            manualOverride: false,
+            adminApproved: false,
+            connections: [],
+            rates: [],
+            version: { id: 'l-v1', version: 'Lv1', sha256: 'a'.repeat(64) }
+        };
+        const disabledOfferSnapshot = {
+            enabled: false,
+            rawKg: 0,
+            packageKg: 5,
+            quantityKg: 0,
+            packageCount: 0,
+            priceNetto: 0,
+            manualOverride: false,
+            adminApproved: false,
+            connections: [],
+            rates: [],
+            version: null,
+            previousSnapshot
+        };
+        helpers.restore(previousSnapshot);
+
+        const result = await helpers.snapshotForOrder(disabledOfferSnapshot, [{ uid: 'rur-1' }], 3);
+
+        expect(result.originalSnapshot).toEqual(disabledOfferSnapshot);
+        expect(result.orderSnapshot).toEqual(disabledOfferSnapshot);
+        expect(helpers.calculationCalls).toEqual([]);
+        expect(helpers.state().enabled).toBe(false);
     });
 
     test('tworzenie zamówienia przekazuje liczbę wiaderek z tabeli Zamów do snapshotu', () => {
@@ -164,8 +223,7 @@ describe('historia snapshotu środka w ofertach rur', () => {
 
         expect(source).toContain("document.getElementById('offer-summary-lubricant-packages')");
         expect(source).toContain('lubricantPackageCount,');
-        expect(source).toMatch(
-            /snapshotForSave\(\s*snapshotItems,\s*window\.pendingOrderCreationData\.lubricantPackageCount\s*\)/
-        );
+        expect(source).toMatch(/getOfferRuryById\(offer\.id\)\s*\|\|\s*offer/);
+        expect(source).toMatch(/snapshotForOrder\(\s*savedOffer\?\.lubricant,/);
     });
 });
