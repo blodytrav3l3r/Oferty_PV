@@ -509,26 +509,7 @@ async function showSectionStudnie(id) {
         if (typeof scrollOfferTotalIntoView === 'function') {
             requestAnimationFrame(() => scrollOfferTotalIntoView());
         }
-
-        // Baner kontekstu
-        const ctxBanner = document.getElementById('offer-context-banner-studnie');
-        const ctxBadge = document.getElementById('offer-context-badge-studnie');
-        const ctxText = document.getElementById('offer-context-text-studnie');
-        if (ctxBanner && ctxBadge && ctxText) {
-            if (orderEditMode) {
-                // Tryb zamówienia identyfikuje zielony banner na górze sekcji.
-                ctxBanner.style.display = 'none';
-            } else if (editingOfferIdStudnie) {
-                // Edycja oferty ma własny nagłówek sekcji — linia kontekstu zbędna.
-                ctxBanner.style.display = 'none';
-            } else {
-                ctxBanner.style.display = 'block';
-                ctxBadge.textContent = 'Nowa oferta';
-                ctxText.innerHTML =
-                    '— Dodaj produkty w zakładce <a href="#" data-csp="showSection" data-csp-args=\'["builder"]\'>Konfiguracja</a>.';
-            }
-            if (window.lucide) lucide.createIcons();
-        }
+        if (window.lucide) lucide.createIcons();
     }
 }
 
