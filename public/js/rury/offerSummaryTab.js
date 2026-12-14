@@ -81,8 +81,6 @@ function renderOfferSummaryTab() {
 }
 
 function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAllocation) {
-    const previousLubricantOrderInput = document.getElementById('offer-summary-lubricant-packages');
-    const previousLubricantOrderCount = Number(previousLubricantOrderInput?.value);
     const currentOfferId = window.editingOfferId || '';
     const container = document.getElementById('offer-tab-summary-body');
     if (!container) return;
@@ -472,7 +470,10 @@ function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAlloc
         offerLubricantSnapshot && offerLubricantSnapshot.enabled
             ? Number(offerLubricantSnapshot.priceNetto) || 0
             : 0;
-    if (currentLubricantPrice > 0 || offerLubricantPrice > 0) {
+    const offerHasLubricant = showPriceComparison
+        ? Boolean(offerLubricantSnapshot?.enabled)
+        : Boolean(lubricantSnapshot?.enabled);
+    if (offerHasLubricant || currentLubricantPrice > 0 || offerLubricantPrice > 0) {
         totalNetto += currentLubricantPrice;
         if (showPriceComparison) totalOffer += offerLubricantPrice;
         const lubricantDiff = currentLubricantPrice - offerLubricantPrice;
@@ -499,19 +500,14 @@ function renderOfferSummaryTableTab(transportResult, costPerTrip, transportAlloc
                     (offerLubricantSnapshot && offerLubricantSnapshot.packageKg)
             ) || 0;
         const packageQuantityKg = packageCount * packageKg || quantityKg;
-        const selectedPackageCount =
-            previousLubricantOrderInput?.dataset.offerId === currentOfferId &&
-            Number.isSafeInteger(previousLubricantOrderCount) &&
-            previousLubricantOrderCount > 0
-                ? previousLubricantOrderCount
-                : Math.max(packageCount, 1);
+        const selectedPackageCount = orderEditModeActive ? packageCount : 0;
         html += `<tbody><tr class="rury-lubricant-offer-row">
-            <td></td><td>—</td>
+            <td class="text-center"><input type="checkbox" class="offer-summary-lubricant-checkbox" aria-label="Środek poślizgowy uwzględniony w ofercie" ${offerHasLubricant ? 'checked' : ''} disabled></td><td>—</td>
             <td class="offer-summary-product-cell">Środek poślizgowy — opakowanie ${packageKg || packageQuantityKg} kg</td>
             <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
             <td style="text-align:center; font-weight: var(--fw-semibold); white-space:nowrap;">${packageCount} szt.</td>
             <td class="text-center text-nowrap offer-summary-order-cell" data-csp-stop="1">
-                <span class="rury-input-suffix-wrap"><input type="number" id="offer-summary-lubricant-packages" data-offer-id="${escapeHtmlAttr(currentOfferId)}" class="order-partial-qty" value="${selectedPackageCount}" min="1" step="1" title="Liczba wiaderek do zamówienia" aria-label="Liczba wiaderek środka poślizgowego do zamówienia [szt.]"><span class="rury-input-suffix" aria-hidden="true">szt.</span></span>
+                <span class="rury-input-suffix-wrap"><input type="number" id="offer-summary-lubricant-packages" data-offer-id="${escapeHtmlAttr(currentOfferId)}" value="${selectedPackageCount}" min="0" step="1" readonly aria-readonly="true" title="Ilość wyliczana z wybranych rur"><span class="rury-input-suffix" aria-hidden="true">szt.</span></span>
             </td>
             <td style="font-weight: var(--fw-bold); color:var(--success); white-space:nowrap;">${fmt(currentLubricantPrice)} PLN</td>
             ${showPriceComparison ? `<td>${fmt(offerLubricantPrice)} PLN</td><td class="${diffClass}">${diffSign}${fmt(lubricantDiff)} PLN</td>` : ''}
@@ -574,6 +570,65 @@ window.toggleAllOfferSummaryForOrder = function (checked) {
         cb.checked = checked;
     });
 };
+
+(() => {
+    async function updateRuryOrderLubricantPreview() {
+        const input = /** @type {HTMLInputElement|null} */ (
+            document.getElementById('offer-summary-lubricant-packages')
+        );
+        if (!input || window.orderEditMode) return;
+        const sequence = Number(input.dataset.previewSequence || 0) + 1;
+        input.dataset.previewSequence = String(sequence);
+        const selectedItems =
+            typeof window.collectSelectedItemsForOrder === 'function'
+                ? window.collectSelectedItemsForOrder()
+                : [];
+        if (selectedItems.length === 0) {
+            input.value = '0';
+            input.placeholder = '';
+            input.title = 'Ilość wyliczana z wybranych rur';
+            input.removeAttribute('aria-invalid');
+            return;
+        }
+        try {
+            const lubricant = await import('./offerLubricant.js');
+            const source = lubricant.getSnapshot();
+            const preview = /** @type {{packageCount?:number}} */ (
+                await lubricant.calculateOrderPreview(source, selectedItems)
+            );
+            if (sequence === Number(input.dataset.previewSequence) && input.isConnected) {
+                input.value = String(preview.packageCount || 0);
+                input.placeholder = '';
+                input.title = 'Ilość wyliczana z wybranych rur';
+                input.removeAttribute('aria-invalid');
+            }
+        } catch (error) {
+            if (sequence === Number(input.dataset.previewSequence) && input.isConnected) {
+                input.value = '';
+                input.placeholder = '—';
+                input.title = 'Nie udało się przeliczyć ilości. Ponów wybór lub spróbuj ponownie.';
+                input.setAttribute('aria-invalid', 'true');
+            }
+            logger.warn(
+                'offerSummary',
+                'Nie udało się przeliczyć wiaderek dla wybranych rur',
+                error
+            );
+        }
+    }
+
+    document.addEventListener('change', (event) => {
+        const target = event.target;
+        if (
+            target instanceof HTMLInputElement &&
+            (target.matches('.offer-summary-checkbox') ||
+                target.matches('.offer-summary-order-cell .order-partial-qty') ||
+                target.id === 'select-all-offer-summary')
+        ) {
+            updateRuryOrderLubricantPreview();
+        }
+    });
+})();
 
 window.updateOfferSummarySelectionCount = function () {
     const total = document.querySelectorAll('.offer-summary-checkbox').length;

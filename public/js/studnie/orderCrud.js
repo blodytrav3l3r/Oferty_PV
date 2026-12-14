@@ -97,7 +97,6 @@ async function calculateOrderLubricantSnapshot(sourceSnapshot, selectedWells) {
     );
     const result = await calculateLubricant(connections, {
         versionId: sourceSnapshot.version && sourceSnapshot.version.id,
-        manualQuantityKg: sourceSnapshot.manualOverride ? sourceSnapshot.quantityKg : undefined,
         adminApproval: sourceSnapshot.adminApproved === true
     });
     return buildOrderLubricantSnapshotFromCalculation(result);
@@ -117,7 +116,6 @@ async function reconcileOrderLubricantSnapshot(order, orderWells) {
     if (unchanged) return structuredClone(current);
     const result = await calculateLubricant(connections, {
         versionId: current.version && current.version.id,
-        manualQuantityKg: current.manualOverride ? current.quantityKg : undefined,
         adminApproval: current.adminApproved === true
     });
     return buildOrderLubricantSnapshotFromCalculation(result);

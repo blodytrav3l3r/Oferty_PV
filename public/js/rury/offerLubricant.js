@@ -23,7 +23,7 @@ let enabled = false;
 let refreshTimer = null;
 let requestSequence = 0;
 
-function connectionInput(items) {
+function connectionInput(items, useOrderQuantities = false) {
     const grouped = new Map();
     for (const item of Array.isArray(items) ? items : []) {
         const product =
@@ -33,7 +33,9 @@ function connectionInput(items) {
         const dn =
             typeof getProductDiameter === 'function' ? getProductDiameter(item.productId) : null;
         const connections = Number(
-            window.orderEditMode ? (item.orderedQuantity ?? item.quantity) : item.quantity
+            useOrderQuantities || window.orderEditMode
+                ? (item.orderedQuantity ?? item.quantity)
+                : item.quantity
         );
         if (!dn || !Number.isFinite(connections) || connections < 0) {
             throw new Error(
@@ -143,15 +145,17 @@ function renderOfferTotals() {
     if (typeof window.updateOfferSummary === 'function') window.updateOfferSummary();
 }
 
-async function requestCalculation(items, manualQuantityKg = undefined) {
-    const connections = connectionInput(items);
+async function requestCalculation(items, manualQuantityKg = undefined, calculationOptions = {}) {
+    const connections = connectionInput(items, calculationOptions.useOrderQuantities === true);
     const { calculateLubricant } = await import('../shared/lubricantClient.js');
+    const calculationSnapshot = calculationOptions.sourceSnapshot || snapshot;
     const options = {
-        ...(snapshot.version ? { versionId: snapshot.version.id } : {}),
+        ...(calculationSnapshot.version ? { versionId: calculationSnapshot.version.id } : {}),
+        ...(calculationSnapshot.adminApproved ? { adminApproval: true } : {}),
         ...(manualQuantityKg !== undefined
             ? { manualQuantityKg }
-            : snapshot.manualOverride
-              ? { manualQuantityKg: snapshot.quantityKg }
+            : !calculationOptions.ignoreManualOverride && calculationSnapshot.manualOverride
+              ? { manualQuantityKg: calculationSnapshot.quantityKg }
               : {})
     };
     try {
@@ -179,6 +183,20 @@ async function requestCalculation(items, manualQuantityKg = undefined) {
             adminApproval: true
         });
     }
+}
+
+/** @param {unknown} offerSnapshot @param {Array<unknown>} items */
+export async function calculateOrderPreview(offerSnapshot, items) {
+    const source = /** @type {{enabled?:boolean}|null} */ (
+        offerSnapshot && typeof offerSnapshot === 'object' ? offerSnapshot : null
+    );
+    if (!source?.enabled) return structuredClone(offerSnapshot);
+    const result = await requestCalculation(items, undefined, {
+        sourceSnapshot: offerSnapshot,
+        useOrderQuantities: true,
+        ignoreManualOverride: true
+    });
+    return toSnapshot(result);
 }
 
 function toSnapshot(result) {
@@ -303,12 +321,11 @@ export async function snapshotForSave(items, packageCount = undefined) {
  * Build order lubricant snapshots from the linked offer, not stale module state.
  * @param {unknown} offerSnapshot
  * @param {Array<unknown>} items
- * @param {number|undefined} packageCount
  */
-export async function snapshotForOrder(offerSnapshot, items, packageCount = undefined) {
+export async function snapshotForOrder(offerSnapshot, items) {
     restore(offerSnapshot);
     const originalSnapshot = getSnapshot();
-    const orderSnapshot = await snapshotForSave(items, packageCount);
+    const orderSnapshot = await calculateOrderPreview(originalSnapshot, items);
     return { originalSnapshot, orderSnapshot };
 }
 

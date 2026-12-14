@@ -104,6 +104,28 @@ export function buildStudnieLubricantConnections(wells, products) {
     return connections;
 }
 
+/** @param {unknown} sourceSnapshot @param {unknown[]} selectedWells */
+export async function calculateOrderLubricantPreview(sourceSnapshot, selectedWells) {
+    const source =
+        /** @type {{enabled?:boolean,version?:{id?:string},adminApproved?:boolean}|null} */ (
+            sourceSnapshot && typeof sourceSnapshot === 'object' ? sourceSnapshot : null
+        );
+    if (!source?.enabled) return { packageCount: 0, quantityKg: 0 };
+    const connections = buildStudnieLubricantConnections(
+        selectedWells,
+        Array.isArray(window.studnieProducts) ? window.studnieProducts : []
+    );
+    if (connections.length === 0) return { packageCount: 0, quantityKg: 0 };
+    const result = await calculateLubricant(connections, {
+        ...(source.version?.id ? { versionId: source.version.id } : {}),
+        ...(source.adminApproved ? { adminApproval: true } : {})
+    });
+    return {
+        packageCount: Number(result.calculation?.packageCount) || 0,
+        quantityKg: Number(result.calculation?.quantityKg) || 0
+    };
+}
+
 /** @param {CatalogProduct} product @returns {string|null} */
 function resolveSealTypeId(product) {
     if (typeof product.sealTypeId === 'string' && product.sealTypeId.trim()) {

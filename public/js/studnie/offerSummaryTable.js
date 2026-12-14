@@ -45,6 +45,15 @@ function calcTransportShare(totalTransport, totalWeight, wellWeight) {
 function renderOfferSummaryTable(order, orderChanges, totals) {
     const wellChanges = (orderChanges && orderChanges.wells) || {};
     const showOrderSelection = !orderEditMode;
+    const summaryContainer = document.getElementById('offer-summary-body');
+    if (summaryContainer) {
+        const offerId = String(editingOfferIdStudnie || '');
+        if (!showOrderSelection || summaryContainer.dataset.orderLubricantOfferId !== offerId) {
+            summaryContainer.dataset.orderLubricantOfferId = offerId;
+            summaryContainer.dataset.orderLubricantPackageCount = '0';
+            summaryContainer.dataset.orderLubricantPreviewError = 'false';
+        }
+    }
     const orderedWellIds =
         showOrderSelection && typeof getOrderedWellIds === 'function'
             ? getOrderedWellIds(editingOfferIdStudnie)
@@ -324,6 +333,7 @@ function renderOfferSummaryFooter(
     separateTransport,
     hasPricingError
 ) {
+    const summaryContainer = document.getElementById('offer-summary-body');
     let baseColspan = 7;
     if (showOrderSelection) baseColspan += 1;
 
@@ -344,8 +354,13 @@ function renderOfferSummaryFooter(
         const label = productIndex ? `${productIndex} · ${lubricantLabel}` : lubricantLabel;
         const safeLabel =
             typeof window.escapeHtml === 'function' ? window.escapeHtml(label) : label;
+        const orderPackageCount =
+            summaryContainer?.dataset.orderLubricantPreviewError === 'true'
+                ? 'Błąd'
+                : String(Number(summaryContainer?.dataset.orderLubricantPackageCount) || 0);
         html += `<tr id="studnie-lubricant-row">
-          <td colspan="${baseColspan}" class="studnie-lubricant-row-label">${safeLabel}</td>
+          ${showOrderSelection ? '<td class="text-center"><input type="checkbox" class="studnie-lubricant-order-checkbox" aria-label="Środek poślizgowy uwzględniony w ofercie" disabled checked></td>' : ''}
+          <td colspan="${baseColspan - (showOrderSelection ? 1 : 0)}" class="studnie-lubricant-row-label">${safeLabel}${showOrderSelection ? ` <span class="studnie-lubricant-order-quantity">Do zamówienia: <strong data-order-package-count>${orderPackageCount}</strong> wiaderek</span>` : ''}</td>
           ${showPriceComparison ? '<td class="text-right pad-sm"></td>' : ''}
           <td class="studnie-lubricant-row-price">${fmt(lubricantPrice)} PLN</td>
           ${showPriceComparison ? '<td class="text-right pad-sm"></td>' : ''}
@@ -480,6 +495,85 @@ function renderOfferSummaryFooter(
     html += '</tfoot>';
     return html;
 }
+
+(() => {
+    document.addEventListener('change', (event) => {
+        const target = event.target;
+        if (
+            !(target instanceof HTMLInputElement) ||
+            (!target.matches('.well-order-checkbox[data-well-index]') &&
+                target.id !== 'select-all-wells-for-order')
+        ) {
+            return;
+        }
+        updateStudnieOrderLubricantPreview();
+    });
+
+    async function updateStudnieOrderLubricantPreview() {
+        const countElement = document.querySelector('[data-order-package-count]');
+        const panel = document.getElementById('studnie-lubricant-controls');
+        if (!countElement || !panel?.dataset.snapshot) return;
+        const sequence = Number(countElement.dataset.previewSequence || 0) + 1;
+        countElement.dataset.previewSequence = String(sequence);
+        const selectedWells =
+            typeof collectSelectedWellsForOrder === 'function'
+                ? collectSelectedWellsForOrder()
+                : [];
+        if (selectedWells.length === 0) {
+            countElement.textContent = '0';
+            countElement.removeAttribute('title');
+            const summaryContainer = document.getElementById('offer-summary-body');
+            if (summaryContainer) {
+                summaryContainer.dataset.orderLubricantPackageCount = '0';
+                summaryContainer.dataset.orderLubricantPreviewError = 'false';
+            }
+            return;
+        }
+        try {
+            const lubricant = await import('./offerLubricant.js');
+            const sourceSnapshot = JSON.parse(panel.dataset.snapshot);
+            const preview = await lubricant.calculateOrderLubricantPreview(
+                sourceSnapshot,
+                selectedWells
+            );
+            if (
+                sequence === Number(countElement.dataset.previewSequence) &&
+                countElement.isConnected
+            ) {
+                const summaryContainer = document.getElementById('offer-summary-body');
+                if (summaryContainer) {
+                    summaryContainer.dataset.orderLubricantPackageCount = String(
+                        preview.packageCount || 0
+                    );
+                    summaryContainer.dataset.orderLubricantPreviewError = 'false';
+                }
+                countElement.textContent = String(preview.packageCount || 0);
+                countElement.removeAttribute('title');
+            }
+        } catch (error) {
+            if (
+                sequence === Number(countElement.dataset.previewSequence) &&
+                countElement.isConnected
+            ) {
+                countElement.textContent = 'Błąd';
+                countElement.title =
+                    'Nie udało się przeliczyć ilości. Ponów wybór lub spróbuj ponownie.';
+                const summaryContainer = document.getElementById('offer-summary-body');
+                if (summaryContainer) {
+                    summaryContainer.dataset.orderLubricantPackageCount = '0';
+                    summaryContainer.dataset.orderLubricantPreviewError = 'true';
+                }
+            }
+            if (typeof logger !== 'undefined') {
+                logger.warn(
+                    'offerSummaryTable',
+                    'Nie udało się przeliczyć wiaderek dla wybranych studni',
+                    error
+                );
+            }
+        }
+    }
+})();
 
 /* ===== Rejestracja globali ===== */
 window.renderOfferSummaryTable = renderOfferSummaryTable;

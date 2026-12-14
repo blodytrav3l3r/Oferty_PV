@@ -83,4 +83,27 @@ describe('snapshot środka poślizgowego w zamówieniu studni', () => {
             100.1
         );
     });
+
+    test('wiersz środka odzwierciedla wybór w ofercie i pokazuje przeliczone wiaderka', () => {
+        const source = fs.readFileSync(
+            path.join(__dirname, '../../public/js/studnie/offerSummaryTable.js'),
+            'utf8'
+        );
+
+        expect(source).toContain('class="studnie-lubricant-order-checkbox"');
+        expect(source).toContain('disabled checked');
+        expect(source).toContain('String(preview.packageCount || 0)');
+    });
+
+    test('zamówienie przelicza ilość dla wybranych studni automatycznie', () => {
+        const source = fs.readFileSync(
+            path.join(__dirname, '../../public/js/studnie/orderCrud.js'),
+            'utf8'
+        );
+
+        expect(source).toMatch(
+            /calculateOrderLubricantSnapshot\(\s*offer\.lubricant,\s*selectedWellsCopy\s*\)/
+        );
+        expect(source).not.toContain('manualQuantityKg: sourceSnapshot.quantityKg');
+    });
 });

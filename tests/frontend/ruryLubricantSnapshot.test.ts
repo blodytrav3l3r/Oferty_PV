@@ -73,28 +73,49 @@ describe('historia snapshotu środka w ofertach rur', () => {
         const snapshotForOrder = source
             .match(/export async function snapshotForOrder\(offerSnapshot,[\s\S]*?\n}/)?.[0]
             ?.replace('export async function snapshotForOrder', 'async function snapshotForOrder');
-        if (!restore || !snapshotForSave || !snapshotForOrder || !getSnapshot)
+        const calculateOrderPreview = source
+            .match(/export async function calculateOrderPreview\(offerSnapshot,[\s\S]*?\n}/)?.[0]
+            ?.replace(
+                'export async function calculateOrderPreview',
+                'async function calculateOrderPreview'
+            );
+        if (
+            !restore ||
+            !snapshotForSave ||
+            !snapshotForOrder ||
+            !getSnapshot ||
+            !calculateOrderPreview
+        )
             throw new Error('Nie znaleziono helperów snapshotu środka');
 
-        const calculationCalls: Array<{ items: unknown[]; manualQuantityKg: number }> = [];
+        const calculationCalls: Array<{
+            items: unknown[];
+            manualQuantityKg?: number;
+            options?: unknown;
+        }> = [];
         const context = {
             requestSequence: 0,
             snapshot: {},
             enabled: false,
+            EMPTY_SNAPSHOT: { enabled: false, packageCount: 0, quantityKg: 0, packageKg: 5 },
             calculationCalls,
             structuredClone: (value: unknown) => JSON.parse(JSON.stringify(value)),
             showSnapshot: () => undefined,
             renderOfferTotals: () => undefined,
-            requestCalculation: async (items: unknown[], manualQuantityKg: number) => {
-                calculationCalls.push({ items, manualQuantityKg });
+            requestCalculation: async (
+                items: unknown[],
+                manualQuantityKg?: number,
+                options?: unknown
+            ) => {
+                calculationCalls.push({ items, manualQuantityKg, options });
                 return {
                     calculation: {
-                        rawKg: 1.2,
+                        rawKg: 6.1,
                         packageKg: 5,
-                        packageCount: manualQuantityKg / 5,
-                        quantityKg: manualQuantityKg,
-                        priceNetto: manualQuantityKg * 45,
-                        manualOverride: true,
+                        packageCount: 2,
+                        quantityKg: 10,
+                        priceNetto: 450,
+                        manualOverride: false,
                         adminApproved: false,
                         rates: [],
                         warnings: []
@@ -110,7 +131,7 @@ describe('historia snapshotu środka w ofertach rur', () => {
             module: { exports: {} as Record<string, unknown> }
         };
         vm.runInNewContext(
-            `${restore}\n${getSnapshot}\n${snapshotForSave}\n${snapshotForOrder}\nmodule.exports = { restore, getSnapshot, snapshotForSave, snapshotForOrder, state: () => ({ snapshot, enabled }), calculationCalls };`,
+            `${restore}\n${getSnapshot}\n${snapshotForSave}\n${calculateOrderPreview}\n${snapshotForOrder}\nmodule.exports = { restore, getSnapshot, snapshotForSave, snapshotForOrder, state: () => ({ snapshot, enabled }), calculationCalls };`,
             context
         );
         return context.module.exports as {
@@ -142,7 +163,7 @@ describe('historia snapshotu środka w ofertach rur', () => {
         expect(await helpers.snapshotForSave([])).toEqual(disabledSnapshot);
     });
 
-    test('zapis zamówienia przyjmuje wybraną liczbę wiaderek bez zmiany snapshotu oferty', async () => {
+    test('zapis zamówienia automatycznie przelicza wiaderka bez zmiany snapshotu oferty', async () => {
         const helpers = loadSnapshotHelpers();
         const offerSnapshot = {
             enabled: true,
@@ -154,13 +175,12 @@ describe('historia snapshotu środka w ofertach rur', () => {
             manualOverride: false,
             version: { id: 'l-v1', version: 'Lv1', sha256: 'a'.repeat(64) }
         };
-        const orderItems = [{ uid: 'rur-1' }];
+        const orderItems = [{ uid: 'rur-1', orderedQuantity: 3 }];
         helpers.restore(offerSnapshot);
 
         const { originalSnapshot, orderSnapshot } = (await helpers.snapshotForOrder(
             offerSnapshot,
-            orderItems,
-            3
+            orderItems
         )) as {
             originalSnapshot: unknown;
             orderSnapshot: {
@@ -171,9 +191,72 @@ describe('historia snapshotu środka w ofertach rur', () => {
         };
 
         expect(originalSnapshot).toEqual(offerSnapshot);
-        expect(orderSnapshot).toMatchObject({ packageCount: 3, quantityKg: 15, priceNetto: 675 });
-        expect(helpers.calculationCalls).toEqual([{ items: orderItems, manualQuantityKg: 15 }]);
+        expect(orderSnapshot).toMatchObject({ packageCount: 2, quantityKg: 10, priceNetto: 450 });
+        expect(helpers.calculationCalls).toEqual([
+            {
+                items: orderItems,
+                manualQuantityKg: undefined,
+                options: {
+                    sourceSnapshot: offerSnapshot,
+                    useOrderQuantities: true,
+                    ignoreManualOverride: true
+                }
+            }
+        ]);
         expect(helpers.state()).toEqual({ snapshot: offerSnapshot, enabled: true });
+    });
+
+    test('pozycja środka w zamówieniu odzwierciedla ofertę, a ilość wiaderek jest tylko do odczytu', () => {
+        const summary = fs.readFileSync(
+            path.join(__dirname, '../../public/js/rury/offerSummaryTab.js'),
+            'utf8'
+        );
+        const orderCrud = fs.readFileSync(
+            path.join(__dirname, '../../public/js/rury/orderCrud.js'),
+            'utf8'
+        );
+
+        expect(summary).toContain('class="offer-summary-lubricant-checkbox"');
+        expect(summary).toMatch(/id="offer-summary-lubricant-packages"[^>]*readonly/);
+        expect(orderCrud).not.toContain('lubricantPackageCount');
+    });
+
+    test('przelicza zamówienie rur z orderedQuantity i stawką z wersji oferty', () => {
+        const source = fs.readFileSync(
+            path.join(__dirname, '../../public/js/rury/offerLubricant.js'),
+            'utf8'
+        );
+
+        expect(source).toMatch(/function connectionInput\(items, useOrderQuantities = false\)/);
+        expect(source).toMatch(/useOrderQuantities\s*\|\|\s*window\.orderEditMode/);
+        expect(source).toMatch(/calculateOrderPreview\(offerSnapshot, items\)/);
+        expect(source).toMatch(/snapshotForOrder\(offerSnapshot, items\)/);
+    });
+
+    test('wylicza połączenia rur z ilości wybranej do zamówienia', () => {
+        const source = fs.readFileSync(
+            path.join(__dirname, '../../public/js/rury/offerLubricant.js'),
+            'utf8'
+        );
+        const connectionInput = source.match(
+            /function connectionInput\(items, useOrderQuantities = false\) \{[\s\S]*?\n\}/
+        )?.[0];
+        if (!connectionInput) throw new Error('Nie znaleziono helpera połączeń rur');
+        const context = {
+            window: { orderEditMode: false },
+            getRuryProductById: () => ({ category: 'Rury' }),
+            getProductDiameter: () => 1000,
+            module: { exports: {} as Record<string, unknown> }
+        };
+        vm.runInNewContext(`${connectionInput}\nmodule.exports = connectionInput;`, context);
+        const calculateConnections = context.module.exports as unknown as (
+            items: Array<Record<string, unknown>>,
+            useOrderQuantities?: boolean
+        ) => Array<{ dn: string; connections: number }>;
+        const items = [{ productId: 'pipe', quantity: 12, orderedQuantity: 3 }];
+
+        expect(calculateConnections(items, true)).toEqual([{ dn: '1000', connections: 3 }]);
+        expect(calculateConnections(items, false)).toEqual([{ dn: '1000', connections: 12 }]);
     });
 
     test('nie przenosi starego włączonego stanu do zamówienia z wyłączonej oferty', async () => {
@@ -221,8 +304,7 @@ describe('historia snapshotu środka w ofertach rur', () => {
             'utf8'
         );
 
-        expect(source).toContain("document.getElementById('offer-summary-lubricant-packages')");
-        expect(source).toContain('lubricantPackageCount,');
+        expect(source).not.toContain('lubricantPackageCount');
         expect(source).toMatch(/getOfferRuryById\(offer\.id\)\s*\|\|\s*offer/);
         expect(source).toMatch(/snapshotForOrder\(\s*savedOffer\?\.lubricant,/);
     });
