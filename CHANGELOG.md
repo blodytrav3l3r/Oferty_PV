@@ -4,6 +4,12 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 
 ---
 
+### [1.69.3](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.69.2...v1.69.3) (2026-12-14)
+
+### Bug Fixes
+
+- **studnie:** zabezpiecz brak dataset stopki ([0f6ddd5](https://github.com/blodytrav3l3r/Oferty_PV/commit/0f6ddd5f9660b3f2e1833a0076b87ecd6f8ef2b1))
+
 ### [1.69.2](https://github.com/blodytrav3l3r/Oferty_PV/compare/v1.69.1...v1.69.2) (2026-12-14)
 
 ### Bug Fixes

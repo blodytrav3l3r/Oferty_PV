@@ -1,6 +1,6 @@
 # Proces wydawniczy (Release Process)
 
-**Wersja:** 1.69.2<br>
+**Wersja:** 1.69.3<br>
 **Ostatnia aktualizacja:** 2026-12-06 — sprawdzono bieżący tag oraz rozdzielono release aplikacji od wdrożenia serwera.
 
 Marker `Wersja` jest automatycznie synchronizowany z bieżącą wersją projektu i
