@@ -66,7 +66,6 @@ function buildOrderLubricantSnapshotFromCalculation(result) {
         packageKg: result.calculation.packageKg,
         packageCount: result.calculation.packageCount,
         priceNetto: result.calculation.priceNetto,
-        productIndex: result.productIndex,
         manualOverride: result.calculation.manualOverride,
         adminApproved: result.calculation.adminApproved,
         connections: result.connections,

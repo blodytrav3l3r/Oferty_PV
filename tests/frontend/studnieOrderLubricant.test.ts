@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { lubricantOfferSnapshotSchema } from '../../src/validators/lubricantOfferSchemas';
 
 interface OrderLubricantApi {
     buildOrderLubricantSnapshotFromCalculation: (result: any) => any;
@@ -34,6 +35,7 @@ describe('snapshot środka poślizgowego w zamówieniu studni', () => {
     test('utrwala wersję cennika, ilość ręczną i połączenia dla wybranych studni', () => {
         const api = loadApi();
         const response = {
+            productIndex: 'Y-S-ADHP',
             version: { id: 'lubricant-1', version: 'L1', sha256: 'a'.repeat(64) },
             connections: [
                 { dn: 1000, connections: 2, sealTypeId: 'GSG' },
@@ -72,6 +74,11 @@ describe('snapshot środka poślizgowego w zamówieniu studni', () => {
             rates: response.calculation.rates,
             version: response.version
         });
+        expect(
+            lubricantOfferSnapshotSchema.safeParse(
+                api.buildOrderLubricantSnapshotFromCalculation(response)
+            ).success
+        ).toBe(true);
     });
 
     test('dolicza pozycję raz i nie dolicza wyłączonego snapshotu', () => {
