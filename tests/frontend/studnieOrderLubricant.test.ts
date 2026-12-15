@@ -32,6 +32,40 @@ function loadApi(): OrderLubricantApi {
 }
 
 describe('snapshot środka poślizgowego w zamówieniu studni', () => {
+    test('ujawnia przyczynę odrzucenia zapisu przez serwer', async () => {
+        const source = fs.readFileSync(
+            path.join(__dirname, '../../public/js/studnie/orderHelpers.js'),
+            'utf8'
+        );
+        const save = source.match(
+            /async function putSingleOrderStudnie\(order\) \{[\s\S]*?\n\}/
+        )?.[0];
+        if (!save) throw new Error('Nie znaleziono zapisu zamówienia');
+        const errors: string[] = [];
+        const context = {
+            ordersStudnie: [],
+            prepareStudnieOrderPositions: (orders: unknown[]) => orders,
+            hasStableStudniePositionIds: () => true,
+            authHeaders: () => ({}),
+            getOrderBaseUpdatedAt: () => undefined,
+            measureSingleOrderPayload: () => {},
+            fetch: async () => ({
+                ok: false,
+                status: 400,
+                json: async () => ({ error: 'Nieprawidłowy środek poślizgowy' })
+            }),
+            logger: {
+                error: (_scope: string, _message: string, error: Error) =>
+                    errors.push(error.message)
+            },
+            showToast: () => {},
+            module: { exports: {} as { save?: (order: object) => Promise<boolean> } }
+        };
+        vm.runInNewContext(`${save}\nmodule.exports.save = putSingleOrderStudnie;`, context);
+        expect(await context.module.exports.save!({ id: 'order-1' })).toBe(false);
+        expect(errors).toEqual(['Nieprawidłowy środek poślizgowy']);
+    });
+
     test('utrwala wersję cennika, ilość ręczną i połączenia dla wybranych studni', () => {
         const api = loadApi();
         const response = {

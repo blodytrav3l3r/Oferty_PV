@@ -418,7 +418,10 @@ async function putSingleOrderStudnie(order) {
                     : undefined;
             return handleOrderConflict(order, conflictBody, extra);
         }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+            const errorBody = await res.json().catch(() => ({}));
+            throw new Error(errorBody?.error || `HTTP ${res.status}`);
+        }
         // P2/P3: version/updatedAt z odpowiedzi serwera (SSoT); brak pól = legacy.
         const okPutBody = await res.json().catch(() => ({}));
         markOrderSaved(
