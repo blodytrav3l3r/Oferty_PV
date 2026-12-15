@@ -86,7 +86,7 @@ describe('syncLubricantOrderPositionId', () => {
 
 describe('projectLubricantSnapshotWithPositionId', () => {
     test('nie ufa ID z JSON i dodaje tylko identyfikator z relacji serwerowej', () => {
-        const snapshot = { enabled: true, ID_PZK: 999, quantityKg: 5 };
+        const snapshot = { enabled: true, ID_PZK: 999, productIndex: 'Y-S-ADHP', quantityKg: 5 };
 
         expect(projectLubricantSnapshotWithPositionId(snapshot, null)).toEqual({
             enabled: true,

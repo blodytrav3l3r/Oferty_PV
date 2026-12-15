@@ -259,7 +259,12 @@ export function projectLubricantSnapshotWithPositionId(
     idPzk: number | null | undefined
 ): Record<string, unknown> | null {
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
-    const { ID_PZK: _untrustedId, ...safeSnapshot } = snapshot as Record<string, unknown>;
+    // Starszy frontend wysyłał indeks produktu obok wersji cennika.
+    const {
+        ID_PZK: _untrustedId,
+        productIndex: _legacyProductIndex,
+        ...safeSnapshot
+    } = snapshot as Record<string, unknown>;
     return idPzk === null || idPzk === undefined
         ? safeSnapshot
         : { ...safeSnapshot, ID_PZK: idPzk };
