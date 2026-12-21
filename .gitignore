@@ -179,3 +179,14 @@ e2e-appname-server.log
 /CLAUDE.md
 /.caveman.json
 /.graphifyignore
+
+# Prywatne profile klientów i lokalne paczki wydania
+/.customer-private/
+/deliverables/
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+*.dump
+.env.*
+!.env.example

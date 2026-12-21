@@ -1,5 +1,7 @@
 1 Pliki przykładowe
 node_modules
+.customer-private/
+deliverables/
 /generated/prisma-postgres
 dist
 .next

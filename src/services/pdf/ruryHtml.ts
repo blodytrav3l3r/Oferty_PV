@@ -336,7 +336,7 @@ export async function generateRuryHTML(data: RuryOfferData): Promise<string> {
     html = html.replace(/\{\{TABELA_TRANSPORTU\}\}/g, '');
     html = html.replace(/\{\{PODSUMOWANIE\}\}/g, summary);
     html = html.replace(/\{\{SEKCJA_UWAGI\}\}/g, sekcjaUwagi);
-    html = html.replace(/\{\{WARUNKI_STATYCZNE\}\}/g, warunkiStatyczne);
+    html = html.replace(/\{\{WARUNKI_STATYCZNE\}\}/g, () => warunkiStatyczne);
     html = html.replace(/\{\{DANE_KONTAKTOWE\}\}/g, daneKontaktowe);
     html = html.replace(/\{\{BASE_URL\}\}\/images\/letterhead-header\.png/g, naglowekBase64);
     html = html.replace(/\{\{BASE_URL\}\}\/images\/letterhead-footer\.png/g, stopkaBase64);
@@ -345,60 +345,6 @@ export async function generateRuryHTML(data: RuryOfferData): Promise<string> {
     return html;
 }
 
-function buildRuryStaticTermsHTML(): string {
-    return `
-    <span style="font-size:9pt;font-weight:700;color:#${DOCX_COLORS.headerText};margin-bottom:5px;display:block;">Informacje dodatkowe i ogólne warunki:</span>
-
-    <p>Transport rur w średnicach DN 300 – DN 2200 odbywa się na jednorazowych podkładach drewnianych jako „Zabezpieczenie transportu". Koszt podkładów zostanie zafakturowany na fakturze VAT wg poniższego zestawienia (wartości w tabeli podają cenę Zabezpieczenia transportu do jednej sztuki rury).</p>
-
-    <table style="width:100%;border-collapse:collapse;margin:8px 0;font-size:7.5pt;">
-      <thead>
-        <tr style="background:#${DOCX_COLORS.headerBg};">
-          <th style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:4px;">Zabezpieczenie transportu wg średnicy rur</th>
-          <th style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:4px;">Cena netto [PLN]</th>
-          <th style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:4px;">Zabezpieczenie transportu wg średnicy rur</th>
-          <th style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:4px;">Cena netto [PLN]</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 300</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">13,00</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 1400</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">90,00</td></tr>
-        <tr><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 400</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">13,00</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 1500</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">90,00</td></tr>
-        <tr><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 500</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">14,00</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 1600</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">90,00</td></tr>
-        <tr><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 600</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">20,00</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 1800</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">230,00</td></tr>
-        <tr><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 800</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">20,00</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 2000</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">310,00</td></tr>
-        <tr><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 1000</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">40,00</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 2200</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">310,00</td></tr>
-        <tr><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu DN 1200</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">50,00</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;">Zabezpieczenie transportu WPUST ULICZNY</td><td style="border:0.5pt solid #${DOCX_COLORS.tableBorder};padding:3px;text-align:center;">14,00</td></tr>
-      </tbody>
-    </table>
-
-    <p>Dla rur powyżej średnicy DN1200 oferujemy kotwy montażowe 45 PLN/szt. w rurze są montowane dwie kotwy.<br />Sprzęgi uniwersalne mogą być przez nas dostarczane za kaucją 2300 PLN/szt., na wyraźne zamówienie. Po zwrocie w stanie nieuszkodzonym zostanie z kaucji potrącone 40% jako koszty własne P.V. Prefabet S.A. i amortyzacja.</p>
-
-    <p>Do montażu rur i studni P.V. Prefabet Kluczbork S.A. oferuje środek poślizgowy w wiaderkach 5kg w cenie 225 PLN.<br />Dedykowany środek poślizgowy ułatwia montaż, nie wpływa negatywnie na uszczelki przez co gwarantujemy szczelność naszych wyrobów. W celu prawidłowego montażu rur i studni do każdego transportu studni i co do drugiego transportu rur należy uwzględnić 5kg środka poślizgowego. Koszt środka poślizgowego stanowi osobną pozycję na fakturze. Zastosowanie innych środków o nieznanym składzie chemicznym może negatywnie wpłynąć na szczelność połączeń, a tym samym wyklucza odpowiedzialność gwarancyjną Producenta.</p>
-
-    <p style="margin-top:10px;"><strong>Termin realizacji zamówienia:</strong> I partia towaru według indywidualnych ustaleń z doradcą techniczno-handlowym. Zamówienie należy złożyć w formie pisemnej z wszystkimi istotnymi parametrami potrzebnymi do zrealizowania zamówienia.</p>
-
-    <p style="margin-top:5px;">Odstąpienie od złożonego zamówienia powoduje konieczność zapłaty 100% wartości wyprodukowanego towaru oraz pokrycie kosztów przygotowania produkcji.</p>
-
-    <p style="margin-top:10px;">Ceny podane w ofercie uwzględniają rabat obowiązujący przy terminowym uregulowaniu należności oraz przy zamówieniu całości asortymentu objętego ofertą.</p>
-
-    <p style="margin-top:10px;">Po otrzymaniu zamówienia na kwotę wyższą niż 50 tys. PLN netto P.V. Prefabet Kluczbork S.A. przedstawi umowę określającą warunki dostaw, która zostanie podpisana przed rozpoczęciem dostaw.<br />P.V. Prefabet Kluczbork S.A. ubezpiecza wszystkie transakcje z odroczonym terminem płatności, w związku z tym sprzedaż na przelew może nastąpić po weryfikacji przez firmę ubezpieczeniową i ubezpieczeniu transakcji. Procedura ubezpieczenia trwa do 10 dni roboczych, a wszelkie formalności i koszty leżą po stronie P.V. Prefabet Kluczbork S.A.</p>
-
-    <p style="margin-top:10px;">Wszelkie spory mogące wyniknąć w związku z realizacją zamówienia, Strony poddają pod rozstrzygnięcie sądu powszechnego właściwego dla siedziby Dostawcy.</p>
-
-    <p style="margin-top:10px;">Niewymienione elementy dodatkowe (elementy do wbudowania, powłoki itp.) nie są częścią tej oferty.<br />Wszelkie zmiany ilościowe bądź jakościowe w zamówieniu korygowane będą poprzez wystawienie kolejnej oferty cenowej lub ustaleniach między stronami.<br />Cena loco budowa przy zamówieniu na całość zadania i dostawie pełnych transportów 24-tonowych. W przypadku niepełnych dostaw zostanie doliczony dodatkowy koszt transportu.</p>
-
-    <p style="margin-top:10px;">Drogi dojazdowe do miejsca budowy muszą być przejezdne dla pojazdów ciężkich (ładowność 24 tony). Zleceniodawca jest odpowiedzialny za zapewnienie odpowiedniego dojazdu i miejsca rozładunku na budowie. Rozładunek oraz wynajęcie dźwigu na miejscu budowy leży po stronie zamawiającego.<br />Oferta standardowa obejmuje jedno miejsce rozładunku. W przypadku, gdy miejsc rozładunku jest więcej - za każde dodatkowe miejsce rozładunku klient płaci 500 PLN.<br />Standardowy czas rozładunku wyrobów wynosi maksymalnie do 1,5 godz. Za każdą następną rozpoczętą godzinę klient zapłaci 200 PLN netto. Czas liczony jest od momentu zgłoszenia przez kierowcę osobie upoważnionej gotowości do rozładunku.</p>
-
-    <p style="margin-top:10px;">W przypadku wzrostu cen materiałów wsadowych (cement, kruszywa, usługi transportowe itp.) powyżej 3 % zastrzegamy sobie prawo zmiany cen.</p>
-
-    <p style="margin-top:10px;">Na oferowane prefabrykaty betonowe i żelbetowe udzielamy 36 miesięcy gwarancji licząc od daty podpisania dokumentu WZ pod warunkiem montażu ze sztuką budowlaną i zgodnie z dokumentacją techniczną producenta (instrukcje montażu wyrobów do pobrania na stronie <a href="https://www.pv-prefabet.com.pl" style="color:#${DOCX_COLORS.titleText};text-decoration:none;">www.pv-prefabet.com.pl</a>).<br />W zamówieniach prosimy powoływać się na nr niniejszej oferty.</p>
-
-    <p style="margin-top:10px;">Parametry techniczne oferowanych wyrobów, według odpowiednich deklaracji dostępnych na <a href="https://www.pv-prefabet.com.pl" style="color:#${DOCX_COLORS.titleText};text-decoration:none;">https://www.pv-prefabet.com.pl</a> lub po przesłaniu przez odpowiedni dział P.V. Prefabet Kluczbork S.A.</p>
-
-    <p style="margin-top:10px;">Obligatoryjnym załącznikiem do niniejszej oferty są Ogólne Warunki Sprzedaży dostępne na stronie internetowej <a href="https://www.pv-prefabet.com.pl" style="color:#${DOCX_COLORS.titleText};text-decoration:none;">www.pv-prefabet.com.pl</a> oraz Polityka Prywatności dostępna na stronie internetowej <a href="https://www.pv-prefabet.com.pl/rodo-dane" style="color:#${DOCX_COLORS.titleText};text-decoration:none;">www.pv-prefabet.com.pl/rodo-dane</a></p>
-
-    <p style="margin-top:15px;font-weight:bold;font-size:8.5pt;">Dziękujemy Państwu za zainteresowanie ofertą naszej firmy i mamy nadzieję na dalszą owocną współpracę.</p>
-  `.trim();
+export function buildRuryStaticTermsHTML(): string {
+    return loadPdfTemplate(path.join(resolvePublicDir(), 'templates', 'warunkiRury.html')).trim();
 }
-
-export { buildRuryStaticTermsHTML };

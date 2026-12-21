@@ -1,0 +1,8 @@
+{
+    "example": true,
+    "company": "Firma przykładowa",
+    "rury": [{ "text": "Dokument przykładowy. Sprzedawca ustala warunki dostawy rur z odbiorcą." }],
+    "studnie": [{ "text": "Dokument przykładowy. Sprzedawca ustala warunki dostawy z odbiorcą." }],
+    "security": [],
+    "loops": []
+}

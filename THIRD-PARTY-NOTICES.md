@@ -5,7 +5,7 @@ Informacje o oprogramowaniu firm trzecich używanym w projekcie
 
 > Plik generowany automatycznie z `package-lock.json` oraz zasobów w `public/` przez `npm run licenses:generate`. Nie edytuj ręcznie — zmień generator `scripts/generate-licenses.mjs`.
 
-Dane na dzień: **2026-12-14**.
+Dane na dzień: **2026-12-21**.
 
 ## 1. Licencja projektu
 
@@ -16,8 +16,8 @@ Licencje zależności dotyczą wyłącznie wskazanych składników i nie zmienia
 
 ## 2. Model dystrybucji i zakres dokumentu
 
-- Wpisy bez flagi dev w lockfile: **325**; nie jest to inwentaryzacja rzeczywiście zainstalowanych pakietów.
-- Wpisy z flagą dev w lockfile: **981**. Zakres zależy od instalacji, platformy i sposobu dystrybucji.
+- Wpisy bez flagi dev w lockfile: **323**; nie jest to inwentaryzacja rzeczywiście zainstalowanych pakietów.
+- Wpisy z flagą dev w lockfile: **983**. Zakres zależy od instalacji, platformy i sposobu dystrybucji.
 - Zasoby spoza npm (vendored): SheetJS, font Inter, subset ikon Lucide — są serwowane z `public/` i wymagają atrybucji.
 - Obecność devDependencies oraz ich obowiązki należy zweryfikować w rzeczywistym obrazie Docker i pozostałych artefaktach.
 - Oznaczenia `[prod]` / `[dev]` w sekcji 7 pochodzą z flagi dev w lockfile i nie dowodzą, czy dany pakiet znalazł się w konkretnym artefakcie.
@@ -34,7 +34,7 @@ Licencje zależności dotyczą wyłącznie wskazanych składników i nie zmienia
 | MIT and ISC             |    1 |   0 | Permisywna                 |     tak      |
 | Python-2.0              |    1 |   0 | Permisywna                 |     tak      |
 | Apache-2.0              |   39 |  22 | Permisywna (NOTICE)        |     tak      |
-| BlueOak-1.0.0           |    8 |   2 | Permisywna (bez atrybucji) |     nie      |
+| BlueOak-1.0.0           |    6 |   4 | Permisywna (bez atrybucji) |     nie      |
 | 0BSD                    |    0 |   1 | Permisywna (bez atrybucji) |     nie      |
 | MIT-0                   |    0 |   1 | Permisywna (bez atrybucji) |     nie      |
 | MIT OR CC0-1.0          |    0 |   5 | Dualna — wybór licencji    |     nie      |
@@ -653,7 +653,7 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 - core-util-is@1.0.3 [prod]
 - cosmiconfig@9.0.2 [dev]
 - create-require@1.1.1 [dev]
-- cross-spawn@7.0.6 [prod]
+- cross-spawn@7.1.2 [prod]
 - cssstyle@4.6.0 [dev]
 - csstype@3.2.3 [prod]
 - dargs@7.0.0 [dev]
@@ -692,7 +692,7 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 - dynamic-dedupe@0.3.0 [dev]
 - eastasianwidth@0.2.0 [dev]
 - ee-first@1.1.1 [prod]
-- effect@3.20.0 [prod]
+- effect@3.22.6 [prod]
 - emittery@0.13.1 [dev]
 - emoji-regex@10.6.0 [prod]
 - emoji-regex@8.0.0 [dev]
@@ -1222,7 +1222,7 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 - wrap-ansi@7.0.0 [dev]
 - wrap-ansi@8.1.0 [dev]
 - wrap-ansi@9.0.2 [prod]
-- ws@8.22.0 [prod]
+- ws@8.23.4 [prod]
 - xmlchars@2.2.0 [dev]
 - xtend@4.0.2 [prod]
 - yargs@16.2.2 [dev]
@@ -1318,13 +1318,13 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 - picocolors@1.1.1 [dev]
 - rimraf@2.7.1 [dev]
 - saxes@6.0.0 [dev]
-- semver@5.7.2 [dev]
-- semver@5.7.2 [dev]
-- semver@6.3.1 [dev]
-- semver@6.3.1 [dev]
-- semver@6.3.1 [dev]
-- semver@6.3.1 [dev]
-- semver@7.8.5 [dev]
+- semver@5.7.3 [dev]
+- semver@5.7.3 [dev]
+- semver@6.3.2 [dev]
+- semver@6.3.2 [dev]
+- semver@6.3.2 [dev]
+- semver@6.3.2 [dev]
+- semver@7.8.6 [dev]
 - setprototypeof@1.2.0 [prod]
 - signal-exit@3.0.7 [dev]
 - signal-exit@3.0.7 [prod]
@@ -1474,18 +1474,18 @@ Lista zawiera wpisy `package-lock.json`; oznaczenia prod/dev nie potwierdzają z
 - webdriver-bidi-protocol@1.0.1 [prod]
 - xml-name-validator@5.0.0 [dev]
 
-### BlueOak-1.0.0 (10; prod: 8, dev: 2)
+### BlueOak-1.0.0 (10; prod: 6, dev: 4)
 
-- @isaacs/cliui@9.0.0 [prod]
-- glob@11.1.0 [prod]
+- @isaacs/nonrecursive-glob-match@1.1.9 [prod]
+- glob@14.0.6 [prod]
 - jackspeak@3.4.3 [dev]
-- jackspeak@4.2.3 [prod]
-- lru-cache@11.5.3 [prod]
-- minimatch@10.2.6 [prod]
+- lru-cache@11.6.4 [prod]
+- minimatch@10.2.6 [dev]
+- minimatch@11.0.20 [prod]
 - minipass@7.1.3 [prod]
-- package-json-from-dist@1.0.1 [prod]
+- package-json-from-dist@1.0.1 [dev]
 - path-scurry@1.11.1 [dev]
-- path-scurry@2.0.2 [prod]
+- path-scurry@3.0.3 [prod]
 
 ### 0BSD (1; prod: 0, dev: 1)
 

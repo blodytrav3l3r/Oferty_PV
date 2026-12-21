@@ -31,10 +31,18 @@ describe('pakiet aktywnych cenników', () => {
     });
 
     it('stosuje domyślny indeks dla historycznego pakietu bez nowego pola', () => {
-        const [config] = artifact.items.lubricant.pricelist_item_lubricant;
-        expect(config.productIndex ?? 'Y-S-ADHP').toBe('Y-S-ADHP');
-        expect(transformPackageRow('pricelist_item_lubricant', config).productIndex).toBe(
+        const [{ productIndex: _index, ...legacyConfig }] =
+            artifact.items.lubricant.pricelist_item_lubricant;
+        expect(transformPackageRow('pricelist_item_lubricant', legacyConfig).productIndex).toBe(
             'Y-S-ADHP'
+        );
+    });
+
+    it('zachowuje własny indeks środka z pakietu instalacyjnego', () => {
+        const [config] = artifact.items.lubricant.pricelist_item_lubricant;
+        const custom = { ...config, productIndex: 'DEMO-SMP' };
+        expect(transformPackageRow('pricelist_item_lubricant', custom).productIndex).toBe(
+            'DEMO-SMP'
         );
     });
 
@@ -44,17 +52,22 @@ describe('pakiet aktywnych cenników', () => {
     });
 
     it('zachowuje poprzedni checksum studni, gdy wersja historyczna nie ma typów uszczelek', () => {
-        const version = artifact.versions.studnie;
-        const legacyRows = artifact.items.studnie.pricelist_item_studnie.map(
-            ({ sealTypeId: _ignored, ...row }) => row
-        );
+        // Stały wzorzec nie zależy od katalogu produktów konkretnego klienta.
+        const legacyRow = {
+            id: 'legacy:ring',
+            versionId: 'legacy',
+            name: 'Test',
+            category: 'Test',
+            componentType: 'krag',
+            price: '12.00'
+        };
 
         expect(
-            packageVersionSha('studnie', version.id, {
+            packageVersionSha('studnie', legacyRow.versionId, {
                 ...artifact.items.studnie,
-                pricelist_item_studnie: legacyRows
+                pricelist_item_studnie: [legacyRow]
             })
-        ).toBe('41705f6c179285c2c22749b31adb2b699017cda7cfdb06a11f45af0f79cf0eae');
+        ).toBe('027d20ea5770d8d194c63c789d615da828c4e0fbab2ff656ef714af8a3c146b6');
     });
 
     it.each(ACTIVE_PACKAGE_TYPES)('%s: liczności zgodne z wierszami', (type) => {

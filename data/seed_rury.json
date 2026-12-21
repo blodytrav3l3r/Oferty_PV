@@ -1,682 +1,655 @@
 [
     {
         "id": "PEHD-3MM",
-        "name": "Wkładka PEHD 3mm (1 m²)",
+        "name": "Wkładka PEHD 3mm DEMO",
         "category": "Akcesoria PEHD",
-        "price": 290,
-        "transport": 0,
+        "price": 30,
+        "transport": null,
         "weight": 0,
         "area": 1
     },
     {
         "id": "PEHD-4MM",
-        "name": "Wkładka PEHD 4mm (1 m²)",
+        "name": "Wkładka PEHD 4mm DEMO",
         "category": "Akcesoria PEHD",
-        "price": 290,
-        "transport": 0,
+        "price": 40,
+        "transport": null,
         "weight": 0,
         "area": 1
     },
     {
-        "id": "RGZ-2-14-30-BU",
-        "name": "RURA WITROS ŻELBETOWA II 1400 / 3000 BU",
-        "category": "Duże Rury Żelbetowe",
-        "price": 3800,
-        "transport": 4,
-        "weight": 5880,
-        "area": 13.2
-    },
-    {
-        "id": "RGZ-2-14-30-BU-BU",
-        "name": "RURA WITROS ŻELBETOWA II 1400 / 3000 BU-BU (Bosy-Bosy)",
-        "category": "Duże Rury Żelbetowe",
-        "price": 3800,
-        "transport": 4,
-        "weight": 5880,
-        "area": 13.2
-    },
-    {
-        "id": "RGZ-2-15-30-BU",
-        "name": "RURA WITROS ŻELBETOWA II 1500 / 3000 BU",
-        "category": "Duże Rury Żelbetowe",
-        "price": 4200,
-        "transport": 4,
-        "weight": 6250,
-        "area": 14.14
-    },
-    {
-        "id": "RGZ-2-15-30-BU-BU",
-        "name": "RURA WITROS ŻELBETOWA II 1500 / 3000 BU-BU (Bosy-Bosy)",
-        "category": "Duże Rury Żelbetowe",
-        "price": 4200,
-        "transport": 4,
-        "weight": 6250,
-        "area": 14.14
-    },
-    {
-        "id": "RGZ-2-16-30-BU",
-        "name": "RURA WITROS ŻELBETOWA II 1600 / 3000 BU",
-        "category": "Duże Rury Żelbetowe",
-        "price": 4600,
-        "transport": 3,
-        "weight": 7085,
-        "area": 15.08
-    },
-    {
-        "id": "RGZ-2-16-30-BU-BU",
-        "name": "RURA WITROS ŻELBETOWA II 1600 / 3000 BU-BU (Bosy-Bosy)",
-        "category": "Duże Rury Żelbetowe",
-        "price": 4600,
-        "transport": 3,
-        "weight": 7085,
-        "area": 15.08
-    },
-    {
-        "id": "RGZ-2-18-30-BU",
-        "name": "RURA WITROS ŻELBETOWA II 1800 / 3000 BU",
-        "category": "Duże Rury Żelbetowe",
-        "price": 6000,
-        "transport": 3,
-        "weight": 8395,
-        "area": 16.97
-    },
-    {
-        "id": "RGZ-2-18-30-BU-BU",
-        "name": "RURA WITROS ŻELBETOWA II 1800 / 3000 BU-BU (Bosy-Bosy)",
-        "category": "Duże Rury Żelbetowe",
-        "price": 6000,
-        "transport": 3,
-        "weight": 8395,
-        "area": 16.97
-    },
-    {
-        "id": "RGZ-2-20-30-BU",
-        "name": "RURA WITROS ŻELBETOWA II 2000 / 3000 BU",
-        "category": "Duże Rury Żelbetowe",
-        "price": 7000,
-        "transport": 2,
-        "weight": 10365,
-        "area": 18.85
-    },
-    {
-        "id": "RGZ-2-20-30-BU-BU",
-        "name": "RURA WITROS ŻELBETOWA II 2000 / 3000 BU-BU (Bosy-Bosy)",
-        "category": "Duże Rury Żelbetowe",
-        "price": 7000,
-        "transport": 2,
-        "weight": 10365,
-        "area": 18.85
-    },
-    {
-        "id": "RGZ-2-22-25-BU",
-        "name": "RURA WITROS ŻELBETOWA II 2200 / 2500 BU",
-        "category": "Duże Rury Żelbetowe",
-        "price": 7000,
-        "transport": 2,
-        "weight": 10365,
-        "area": 18.85
-    },
-    {
-        "id": "RGZ-2-22-25-BU-BU",
-        "name": "RURA WITROS ŻELBETOWA II 2200 / 2500 BU-BU (Bosy-Bosy)",
-        "category": "Duże Rury Żelbetowe",
-        "price": 7000,
-        "transport": 2,
-        "weight": 10365,
-        "area": 18.85
-    },
-    {
-        "id": "RTB-0-03-25-K00",
-        "name": "RURA WITROS BETONOWA BKZ-C 40/50 300 / 2500",
+        "id": "RTB-0-03-10-K00",
+        "name": "Rura Betonowa 300 / 1000 DEMO",
         "category": "Rury Betonowe",
-        "price": 420,
+        "price": 80,
+        "transport": 68,
+        "weight": 350,
+        "area": 0.6
+    },
+    {
+        "id": "RTB-0-03-20-K00",
+        "name": "Rura Betonowa 300 / 2000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 130,
         "transport": 43,
         "weight": 550,
-        "area": 2.36
+        "area": 1.2
     },
     {
-        "id": "RTB-0-04-25-K00",
-        "name": "RURA WITROS BETONOWA BKZ-C 40/50 400 / 2500",
+        "id": "RTB-0-04-10-K00",
+        "name": "Rura Betonowa 400 / 1000 DEMO",
         "category": "Rury Betonowe",
-        "price": 460,
+        "price": 90,
+        "transport": 60,
+        "weight": 400,
+        "area": 0.8
+    },
+    {
+        "id": "RTB-0-04-20-K00",
+        "name": "Rura Betonowa 400 / 2000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 140,
+        "transport": 40,
+        "weight": 600,
+        "area": 1.6
+    },
+    {
+        "id": "RTB-0-05-10-K00",
+        "name": "Rura Betonowa 500 / 1000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 100,
+        "transport": 53,
+        "weight": 450,
+        "area": 1
+    },
+    {
+        "id": "RTB-0-05-20-K00",
+        "name": "Rura Betonowa 500 / 2000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 150,
+        "transport": 36,
+        "weight": 650,
+        "area": 2
+    },
+    {
+        "id": "RTB-0-06-10-K00",
+        "name": "Rura Betonowa 600 / 1000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 110,
+        "transport": 48,
+        "weight": 500,
+        "area": 1.2
+    },
+    {
+        "id": "RTB-0-06-20-K00",
+        "name": "Rura Betonowa 600 / 2000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 160,
         "transport": 34,
         "weight": 700,
-        "area": 3.15
+        "area": 2.4
     },
     {
-        "id": "RTB-0-05-25-K00",
-        "name": "RURA WITROS BETONOWA BKZ-C 40/50 500 / 2500",
+        "id": "RTB-0-08-10-K00",
+        "name": "Rura Betonowa 800 / 1000 DEMO",
         "category": "Rury Betonowe",
-        "price": 620,
-        "transport": 25,
-        "weight": 930,
-        "area": 3.93
+        "price": 130,
+        "transport": 40,
+        "weight": 600,
+        "area": 1.6
     },
     {
-        "id": "RTB-0-06-25-K00",
-        "name": "RURA WITROS BETONOWA BKZ-C 40/50 600 / 2500",
+        "id": "RTB-0-08-20-K00",
+        "name": "Rura Betonowa 800 / 2000 DEMO",
         "category": "Rury Betonowe",
-        "price": 660,
-        "transport": 20,
-        "weight": 1190,
-        "area": 4.72
+        "price": 180,
+        "transport": 30,
+        "weight": 800,
+        "area": 3.2
     },
     {
-        "id": "RTB-0-08-25-K00",
-        "name": "RURA WITROS BETONOWA BKZ-C 40/50 800 / 2500",
+        "id": "RTB-0-10-10-K00",
+        "name": "Rura Betonowa 1000 / 1000 DEMO",
         "category": "Rury Betonowe",
-        "price": 990,
-        "transport": 12,
-        "weight": 1900,
-        "area": 6.29
+        "price": 150,
+        "transport": 34,
+        "weight": 700,
+        "area": 2
     },
     {
-        "id": "RJB-0-06-30-K00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 600/900 / 3000",
-        "category": "Rury Jajowe Betonowe",
-        "price": 2500,
-        "transport": 8,
-        "weight": 2900,
-        "area": 7.07
+        "id": "RTB-0-10-20-K00",
+        "name": "Rura Betonowa 1000 / 2000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 200,
+        "transport": 26,
+        "weight": 900,
+        "area": 4
     },
     {
-        "id": "RJB-0-06-30-K00-BU",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 600/900 / 3000 (Bosy-Bosy)",
-        "category": "Rury Jajowe Betonowe",
-        "price": 2500,
-        "transport": 8,
-        "weight": 2900,
-        "area": 7.07
+        "id": "RTB-0-12-10-K00",
+        "name": "Rura Betonowa 1200 / 1000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 170,
+        "transport": 30,
+        "weight": 800,
+        "area": 2.4
     },
     {
-        "id": "RJB-0-08-30-K00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 800/1200 / 3000",
-        "category": "Rury Jajowe Betonowe",
-        "price": 2900,
-        "transport": 5,
-        "weight": 4500,
-        "area": 9.43
-    },
-    {
-        "id": "RJB-0-08-30-K00-BU",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 800/1200 / 3000 (Bosy-Bosy)",
-        "category": "Rury Jajowe Betonowe",
-        "price": 2900,
-        "transport": 5,
-        "weight": 4500,
-        "area": 9.43
-    },
-    {
-        "id": "RJB-0-10-30-K00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 1000/1500 / 3000",
-        "category": "Rury Jajowe Betonowe",
-        "price": 3400,
-        "transport": 4,
-        "weight": 6200,
-        "area": 11.79
-    },
-    {
-        "id": "RJB-0-10-30-K00-BU",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 1000/1500 / 3000 (Bosy-Bosy)",
-        "category": "Rury Jajowe Betonowe",
-        "price": 3400,
-        "transport": 4,
-        "weight": 6200,
-        "area": 11.79
-    },
-    {
-        "id": "RJZ-0-06-30-B00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 600/900 / 3000 żelbetowa (Bosy-Bosy)",
-        "category": "Rury Jajowe Żelbetowe",
-        "price": 3200,
-        "transport": 8,
-        "weight": 2900,
-        "area": 7.07
-    },
-    {
-        "id": "RJZ-0-06-30-K00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 600/900 / 3000 żelbetowa",
-        "category": "Rury Jajowe Żelbetowe",
-        "price": 3200,
-        "transport": 8,
-        "weight": 2900,
-        "area": 7.07
-    },
-    {
-        "id": "RJZ-0-08-30-B00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 800/1200 / 3000 żelbetowa (Bosy-Bosy)",
-        "category": "Rury Jajowe Żelbetowe",
-        "price": 3800,
-        "transport": 5,
-        "weight": 4500,
-        "area": 9.43
-    },
-    {
-        "id": "RJZ-0-08-30-K00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 800/1200 / 3000 żelbetowa",
-        "category": "Rury Jajowe Żelbetowe",
-        "price": 3800,
-        "transport": 5,
-        "weight": 4500,
-        "area": 9.43
-    },
-    {
-        "id": "RJZ-0-10-30-B00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 1000/1500 / 3000 żelbetowa (Bosy-Bosy)",
-        "category": "Rury Jajowe Żelbetowe",
-        "price": 4500,
-        "transport": 4,
-        "weight": 6200,
-        "area": 11.79
-    },
-    {
-        "id": "RJZ-0-10-30-K00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 1000/1500 / 3000 żelbetowa",
-        "category": "Rury Jajowe Żelbetowe",
-        "price": 4500,
-        "transport": 4,
-        "weight": 6200,
-        "area": 11.79
-    },
-    {
-        "id": "RJZ-0-12-30-B00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 1200/1800 / 3000 żelbetowa (Bosy-Bosy)",
-        "category": "Rury Jajowe Żelbetowe",
-        "price": 7500,
-        "transport": 3,
-        "weight": 7275,
-        "area": 14.14
-    },
-    {
-        "id": "RJZ-0-12-30-K00",
-        "name": "RURA O PRZEKROJU JAJOWYM C40/50 1200/1800 / 3000 żelbetowa",
-        "category": "Rury Jajowe Żelbetowe",
-        "price": 7500,
-        "transport": 3,
-        "weight": 7275,
-        "area": 14.14
-    },
-    {
-        "id": "RTZ-2-03-10-B00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II B-C 40/50 300 / 1000",
-        "category": "Rury Żelbetowe KL. A",
-        "price": 350,
-        "transport": 86,
-        "weight": 220,
-        "area": 0.95
+        "id": "RTB-0-12-20-K00",
+        "name": "Rura Betonowa 1200 / 2000 DEMO",
+        "category": "Rury Betonowe",
+        "price": 220,
+        "transport": 24,
+        "weight": 1000,
+        "area": 4.8
     },
     {
         "id": "RTZ-2-03-10-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 300 / 1000",
+        "name": "Rura Żelbetowa KL. A 300 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 350,
-        "transport": 86,
-        "weight": 220,
-        "area": 0.95
+        "price": 90,
+        "transport": 68,
+        "weight": 350,
+        "area": 0.6
     },
     {
-        "id": "RTZ-2-03-25-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 300 / 2500",
+        "id": "RTZ-2-03-20-K00",
+        "name": "Rura Żelbetowa KL. A 300 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 550,
+        "price": 140,
         "transport": 43,
         "weight": 550,
-        "area": 2.36
-    },
-    {
-        "id": "RTZ-2-04-10-B00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II B-C 40/50 400 / 1000",
-        "category": "Rury Żelbetowe KL. A",
-        "price": 450,
-        "transport": 68,
-        "weight": 280,
-        "area": 1.26
+        "area": 1.2
     },
     {
         "id": "RTZ-2-04-10-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 400 / 1000",
+        "name": "Rura Żelbetowa KL. A 400 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 450,
-        "transport": 68,
-        "weight": 280,
-        "area": 1.26
+        "price": 100,
+        "transport": 60,
+        "weight": 400,
+        "area": 0.8
     },
     {
-        "id": "RTZ-2-04-25-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 400 / 2500",
+        "id": "RTZ-2-04-20-K00",
+        "name": "Rura Żelbetowa KL. A 400 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 650,
-        "transport": 34,
-        "weight": 700,
-        "area": 3.15
-    },
-    {
-        "id": "RTZ-2-05-10-B00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II B-C 40/50 500 / 1000",
-        "category": "Rury Żelbetowe KL. A",
-        "price": 550,
-        "transport": 50,
-        "weight": 372,
-        "area": 1.58
+        "price": 150,
+        "transport": 40,
+        "weight": 600,
+        "area": 1.6
     },
     {
         "id": "RTZ-2-05-10-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA BKZ-C 40/50 500 / 1000",
+        "name": "Rura Żelbetowa KL. A 500 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 550,
-        "transport": 50,
-        "weight": 372,
-        "area": 1.58
+        "price": 110,
+        "transport": 53,
+        "weight": 450,
+        "area": 1
     },
     {
-        "id": "RTZ-2-05-25-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 500 / 2500",
+        "id": "RTZ-2-05-20-K00",
+        "name": "Rura Żelbetowa KL. A 500 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 800,
-        "transport": 25,
-        "weight": 930,
-        "area": 3.93
-    },
-    {
-        "id": "RTZ-2-06-10-B00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II B-C 40/50 600 / 1000",
-        "category": "Rury Żelbetowe KL. A",
-        "price": 650,
-        "transport": 40,
-        "weight": 476,
-        "area": 1.89
+        "price": 160,
+        "transport": 36,
+        "weight": 650,
+        "area": 2
     },
     {
         "id": "RTZ-2-06-10-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 600 / 1000",
+        "name": "Rura Żelbetowa KL. A 600 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 650,
-        "transport": 40,
-        "weight": 476,
-        "area": 1.89
+        "price": 120,
+        "transport": 48,
+        "weight": 500,
+        "area": 1.2
     },
     {
-        "id": "RTZ-2-06-25-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 600 / 2500",
+        "id": "RTZ-2-06-20-K00",
+        "name": "Rura Żelbetowa KL. A 600 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 950,
-        "transport": 20,
-        "weight": 1190,
-        "area": 4.72
-    },
-    {
-        "id": "RTZ-2-08-10-B00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II B-C 40/50 800 / 1000",
-        "category": "Rury Żelbetowe KL. A",
-        "price": 850,
-        "transport": 24,
-        "weight": 760,
-        "area": 2.52
+        "price": 170,
+        "transport": 34,
+        "weight": 700,
+        "area": 2.4
     },
     {
         "id": "RTZ-2-08-10-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 800 / 1000",
+        "name": "Rura Żelbetowa KL. A 800 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 850,
-        "transport": 24,
-        "weight": 760,
-        "area": 2.52
+        "price": 140,
+        "transport": 40,
+        "weight": 600,
+        "area": 1.6
     },
     {
-        "id": "RTZ-2-08-25-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 800 / 2500",
+        "id": "RTZ-2-08-20-K00",
+        "name": "Rura Żelbetowa KL. A 800 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 1450,
-        "transport": 12,
-        "weight": 1900,
-        "area": 6.29
-    },
-    {
-        "id": "RTZ-2-10-10-B00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II B-C 40/50 1000 / 1000",
-        "category": "Rury Żelbetowe KL. A",
-        "price": 1500,
-        "transport": 16,
-        "weight": 1196,
-        "area": 3.15
+        "price": 190,
+        "transport": 30,
+        "weight": 800,
+        "area": 3.2
     },
     {
         "id": "RTZ-2-10-10-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 1000 / 1000",
+        "name": "Rura Żelbetowa KL. A 1000 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 1500,
-        "transport": 16,
-        "weight": 1196,
-        "area": 3.15
+        "price": 160,
+        "transport": 34,
+        "weight": 700,
+        "area": 2
     },
     {
-        "id": "RTZ-2-10-25-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 1000 / 2500",
+        "id": "RTZ-2-10-20-K00",
+        "name": "Rura Żelbetowa KL. A 1000 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 2000,
-        "transport": 8,
-        "weight": 2990,
-        "area": 7.86
-    },
-    {
-        "id": "RTZ-2-12-10-B00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II B-C 40/50 1200 / 1000",
-        "category": "Rury Żelbetowe KL. A",
-        "price": 1700,
-        "transport": 12,
-        "weight": 1650,
-        "area": 3.77
+        "price": 210,
+        "transport": 26,
+        "weight": 900,
+        "area": 4
     },
     {
         "id": "RTZ-2-12-10-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 1200 / 1000",
+        "name": "Rura Żelbetowa KL. A 1200 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 1700,
-        "transport": 12,
-        "weight": 1650,
-        "area": 3.77
+        "price": 180,
+        "transport": 30,
+        "weight": 800,
+        "area": 2.4
     },
     {
-        "id": "RTZ-2-12-25-K00",
-        "name": "RURA WITROS KL. A ŻELBETOWA II BKZ-C 40/50 1200 / 2500",
+        "id": "RTZ-2-12-20-K00",
+        "name": "Rura Żelbetowa KL. A 1200 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. A",
-        "price": 2600,
-        "transport": 6,
-        "weight": 4125,
-        "area": 9.43
-    },
-    {
-        "id": "RTZ-1-03-10-B00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I B-C 40/50 300 / 1000",
-        "category": "Rury Żelbetowe KL. S",
-        "price": 650,
-        "transport": 86,
-        "weight": 220,
-        "area": 0.95
+        "price": 230,
+        "transport": 24,
+        "weight": 1000,
+        "area": 4.8
     },
     {
         "id": "RTZ-1-03-10-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 300 / 1000",
+        "name": "Rura Żelbetowa KL. S 300 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 650,
-        "transport": 86,
-        "weight": 220,
-        "area": 0.95
+        "price": 100,
+        "transport": 68,
+        "weight": 350,
+        "area": 0.6
     },
     {
-        "id": "RTZ-1-03-25-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 300 / 2500",
+        "id": "RTZ-1-03-20-K00",
+        "name": "Rura Żelbetowa KL. S 300 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 650,
+        "price": 150,
         "transport": 43,
         "weight": 550,
-        "area": 2.36
-    },
-    {
-        "id": "RTZ-1-04-10-B00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I B-C 40/50 400 / 1000",
-        "category": "Rury Żelbetowe KL. S",
-        "price": 750,
-        "transport": 68,
-        "weight": 280,
-        "area": 1.26
+        "area": 1.2
     },
     {
         "id": "RTZ-1-04-10-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 400 / 1000",
+        "name": "Rura Żelbetowa KL. S 400 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 750,
-        "transport": 68,
-        "weight": 280,
-        "area": 1.26
+        "price": 110,
+        "transport": 60,
+        "weight": 400,
+        "area": 0.8
     },
     {
-        "id": "RTZ-1-04-25-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 400 / 2500",
+        "id": "RTZ-1-04-20-K00",
+        "name": "Rura Żelbetowa KL. S 400 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 750,
-        "transport": 34,
-        "weight": 700,
-        "area": 3.15
-    },
-    {
-        "id": "RTZ-1-05-10-B00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I B-C 40/50 500 / 1000",
-        "category": "Rury Żelbetowe KL. S",
-        "price": 850,
-        "transport": 50,
-        "weight": 372,
-        "area": 1.58
+        "price": 160,
+        "transport": 40,
+        "weight": 600,
+        "area": 1.6
     },
     {
         "id": "RTZ-1-05-10-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 500 / 1000",
+        "name": "Rura Żelbetowa KL. S 500 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 850,
-        "transport": 50,
-        "weight": 372,
-        "area": 1.58
+        "price": 120,
+        "transport": 53,
+        "weight": 450,
+        "area": 1
     },
     {
-        "id": "RTZ-1-05-25-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 500 / 2500",
+        "id": "RTZ-1-05-20-K00",
+        "name": "Rura Żelbetowa KL. S 500 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 850,
-        "transport": 25,
-        "weight": 930,
-        "area": 3.93
-    },
-    {
-        "id": "RTZ-1-06-10-B00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I B-C 40/50 600 / 1000",
-        "category": "Rury Żelbetowe KL. S",
-        "price": 1100,
-        "transport": 40,
-        "weight": 476,
-        "area": 1.89
+        "price": 170,
+        "transport": 36,
+        "weight": 650,
+        "area": 2
     },
     {
         "id": "RTZ-1-06-10-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 600 / 1000",
+        "name": "Rura Żelbetowa KL. S 600 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 1100,
-        "transport": 40,
-        "weight": 476,
-        "area": 1.89
+        "price": 130,
+        "transport": 48,
+        "weight": 500,
+        "area": 1.2
     },
     {
-        "id": "RTZ-1-06-25-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 600 / 2500",
+        "id": "RTZ-1-06-20-K00",
+        "name": "Rura Żelbetowa KL. S 600 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 1100,
-        "transport": 20,
-        "weight": 1190,
-        "area": 4.72
-    },
-    {
-        "id": "RTZ-1-08-10-B00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I B-C 40/50 800 / 1000",
-        "category": "Rury Żelbetowe KL. S",
-        "price": 1750,
-        "transport": 24,
-        "weight": 760,
-        "area": 2.52
+        "price": 180,
+        "transport": 34,
+        "weight": 700,
+        "area": 2.4
     },
     {
         "id": "RTZ-1-08-10-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 800 / 1000",
+        "name": "Rura Żelbetowa KL. S 800 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 1750,
-        "transport": 24,
-        "weight": 760,
-        "area": 2.52
+        "price": 150,
+        "transport": 40,
+        "weight": 600,
+        "area": 1.6
     },
     {
-        "id": "RTZ-1-08-25-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 800 / 2500",
+        "id": "RTZ-1-08-20-K00",
+        "name": "Rura Żelbetowa KL. S 800 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 1750,
-        "transport": 12,
-        "weight": 1900,
-        "area": 6.29
-    },
-    {
-        "id": "RTZ-1-10-10-B00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I B-C 40/50 1000 / 1000",
-        "category": "Rury Żelbetowe KL. S",
-        "price": 2200,
-        "transport": 16,
-        "weight": 1196,
-        "area": 3.15
+        "price": 200,
+        "transport": 30,
+        "weight": 800,
+        "area": 3.2
     },
     {
         "id": "RTZ-1-10-10-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 1000 / 1000",
+        "name": "Rura Żelbetowa KL. S 1000 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 2200,
-        "transport": 16,
-        "weight": 1196,
-        "area": 3.15
+        "price": 170,
+        "transport": 34,
+        "weight": 700,
+        "area": 2
     },
     {
-        "id": "RTZ-1-10-25-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 1000 / 2500",
+        "id": "RTZ-1-10-20-K00",
+        "name": "Rura Żelbetowa KL. S 1000 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 2200,
-        "transport": 8,
-        "weight": 2990,
-        "area": 7.86
-    },
-    {
-        "id": "RTZ-1-12-10-B00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I B-C 40/50 1200 / 1000",
-        "category": "Rury Żelbetowe KL. S",
-        "price": 2900,
-        "transport": 12,
-        "weight": 1650,
-        "area": 3.77
+        "price": 220,
+        "transport": 26,
+        "weight": 900,
+        "area": 4
     },
     {
         "id": "RTZ-1-12-10-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 1200 / 1000",
+        "name": "Rura Żelbetowa KL. S 1200 / 1000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 2900,
-        "transport": 12,
-        "weight": 1650,
-        "area": 3.77
+        "price": 190,
+        "transport": 30,
+        "weight": 800,
+        "area": 2.4
     },
     {
-        "id": "RTZ-1-12-25-K00",
-        "name": "RURA WITROS KL. S ŻELBETOWA I BKZ-C 40/50 1200 / 2500",
+        "id": "RTZ-1-12-20-K00",
+        "name": "Rura Żelbetowa KL. S 1200 / 2000 DEMO",
         "category": "Rury Żelbetowe KL. S",
-        "price": 2900,
+        "price": 240,
+        "transport": 24,
+        "weight": 1000,
+        "area": 4.8
+    },
+    {
+        "id": "RGZ-2-14-20-BU",
+        "name": "Rura żelbetowa 1400 / 2000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 240,
+        "transport": 7,
+        "weight": 3400,
+        "area": 5.6
+    },
+    {
+        "id": "RGZ-2-14-30-BU",
+        "name": "Rura żelbetowa 1400 / 3000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 290,
+        "transport": 5,
+        "weight": 4400,
+        "area": 8.4
+    },
+    {
+        "id": "RGZ-2-15-20-BU",
+        "name": "Rura żelbetowa 1500 / 2000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 250,
         "transport": 6,
-        "weight": 4125,
-        "area": 9.43
+        "weight": 3500,
+        "area": 6
+    },
+    {
+        "id": "RGZ-2-15-30-BU",
+        "name": "Rura żelbetowa 1500 / 3000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 300,
+        "transport": 5,
+        "weight": 4500,
+        "area": 9
+    },
+    {
+        "id": "RGZ-2-16-20-BU",
+        "name": "Rura żelbetowa 1600 / 2000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 260,
+        "transport": 6,
+        "weight": 3600,
+        "area": 6.4
+    },
+    {
+        "id": "RGZ-2-16-30-BU",
+        "name": "Rura żelbetowa 1600 / 3000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 310,
+        "transport": 5,
+        "weight": 4600,
+        "area": 9.6
+    },
+    {
+        "id": "RGZ-2-18-20-BU",
+        "name": "Rura żelbetowa 1800 / 2000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 280,
+        "transport": 6,
+        "weight": 3800,
+        "area": 7.2
+    },
+    {
+        "id": "RGZ-2-18-30-BU",
+        "name": "Rura żelbetowa 1800 / 3000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 330,
+        "transport": 5,
+        "weight": 4800,
+        "area": 10.8
+    },
+    {
+        "id": "RGZ-2-20-20-BU",
+        "name": "Rura żelbetowa 2000 / 2000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 300,
+        "transport": 6,
+        "weight": 4000,
+        "area": 8
+    },
+    {
+        "id": "RGZ-2-20-30-BU",
+        "name": "Rura żelbetowa 2000 / 3000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 350,
+        "transport": 4,
+        "weight": 5000,
+        "area": 12
+    },
+    {
+        "id": "RGZ-2-22-20-BU",
+        "name": "Rura żelbetowa 2200 / 2000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 320,
+        "transport": 5,
+        "weight": 4200,
+        "area": 8.8
+    },
+    {
+        "id": "RGZ-2-22-30-BU",
+        "name": "Rura żelbetowa 2200 / 3000 BU DEMO",
+        "category": "Duże Rury Żelbetowe",
+        "price": 370,
+        "transport": 4,
+        "weight": 5200,
+        "area": 13.2
+    },
+    {
+        "id": "RJB-0-06-20-K00",
+        "name": "Rura jajowa 600/900 / 2000 DEMO",
+        "category": "Rury Jajowe Betonowe",
+        "price": 160,
+        "transport": 9,
+        "weight": 2600,
+        "area": 2.4
+    },
+    {
+        "id": "RJB-0-06-30-K00",
+        "name": "Rura jajowa 600/900 / 3000 DEMO",
+        "category": "Rury Jajowe Betonowe",
+        "price": 210,
+        "transport": 6,
+        "weight": 3600,
+        "area": 3.6
+    },
+    {
+        "id": "RJB-0-08-20-K00",
+        "name": "Rura jajowa 800/1200 / 2000 DEMO",
+        "category": "Rury Jajowe Betonowe",
+        "price": 180,
+        "transport": 8,
+        "weight": 2800,
+        "area": 3.2
+    },
+    {
+        "id": "RJB-0-08-30-K00",
+        "name": "Rura jajowa 800/1200 / 3000 DEMO",
+        "category": "Rury Jajowe Betonowe",
+        "price": 230,
+        "transport": 6,
+        "weight": 3800,
+        "area": 4.8
+    },
+    {
+        "id": "RJB-0-10-20-K00",
+        "name": "Rura jajowa 1000/1500 / 2000 DEMO",
+        "category": "Rury Jajowe Betonowe",
+        "price": 200,
+        "transport": 8,
+        "weight": 3000,
+        "area": 4
+    },
+    {
+        "id": "RJB-0-10-30-K00",
+        "name": "Rura jajowa 1000/1500 / 3000 DEMO",
+        "category": "Rury Jajowe Betonowe",
+        "price": 250,
+        "transport": 6,
+        "weight": 4000,
+        "area": 6
+    },
+    {
+        "id": "RJB-0-12-20-K00",
+        "name": "Rura jajowa 1200/1800 / 2000 DEMO",
+        "category": "Rury Jajowe Betonowe",
+        "price": 220,
+        "transport": 7,
+        "weight": 3200,
+        "area": 4.8
+    },
+    {
+        "id": "RJB-0-12-30-K00",
+        "name": "Rura jajowa 1200/1800 / 3000 DEMO",
+        "category": "Rury Jajowe Betonowe",
+        "price": 270,
+        "transport": 5,
+        "weight": 4200,
+        "area": 7.2
+    },
+    {
+        "id": "RJZ-0-06-20-K00",
+        "name": "Rura jajowa 600/900 / 2000 DEMO",
+        "category": "Rury Jajowe Żelbetowe",
+        "price": 170,
+        "transport": 9,
+        "weight": 2600,
+        "area": 2.4
+    },
+    {
+        "id": "RJZ-0-06-30-K00",
+        "name": "Rura jajowa 600/900 / 3000 DEMO",
+        "category": "Rury Jajowe Żelbetowe",
+        "price": 220,
+        "transport": 6,
+        "weight": 3600,
+        "area": 3.6
+    },
+    {
+        "id": "RJZ-0-08-20-K00",
+        "name": "Rura jajowa 800/1200 / 2000 DEMO",
+        "category": "Rury Jajowe Żelbetowe",
+        "price": 190,
+        "transport": 8,
+        "weight": 2800,
+        "area": 3.2
+    },
+    {
+        "id": "RJZ-0-08-30-K00",
+        "name": "Rura jajowa 800/1200 / 3000 DEMO",
+        "category": "Rury Jajowe Żelbetowe",
+        "price": 240,
+        "transport": 6,
+        "weight": 3800,
+        "area": 4.8
+    },
+    {
+        "id": "RJZ-0-10-20-K00",
+        "name": "Rura jajowa 1000/1500 / 2000 DEMO",
+        "category": "Rury Jajowe Żelbetowe",
+        "price": 210,
+        "transport": 8,
+        "weight": 3000,
+        "area": 4
+    },
+    {
+        "id": "RJZ-0-10-30-K00",
+        "name": "Rura jajowa 1000/1500 / 3000 DEMO",
+        "category": "Rury Jajowe Żelbetowe",
+        "price": 260,
+        "transport": 6,
+        "weight": 4000,
+        "area": 6
+    },
+    {
+        "id": "RJZ-0-12-20-K00",
+        "name": "Rura jajowa 1200/1800 / 2000 DEMO",
+        "category": "Rury Jajowe Żelbetowe",
+        "price": 230,
+        "transport": 7,
+        "weight": 3200,
+        "area": 4.8
+    },
+    {
+        "id": "RJZ-0-12-30-K00",
+        "name": "Rura jajowa 1200/1800 / 3000 DEMO",
+        "category": "Rury Jajowe Żelbetowe",
+        "price": 280,
+        "transport": 5,
+        "weight": 4200,
+        "area": 7.2
     },
     {
         "id": "TR-RURY",
-        "name": "Transport rur (kurs)",
+        "name": "Transport rur DEMO",
         "category": "Transport",
         "price": 0,
         "transport": null,
@@ -685,173 +658,200 @@
     },
     {
         "id": "Y-U-GZ-U-14-BU",
-        "name": "USZCZELKA DO RUR WITROS DN 1400",
+        "name": "Uszczelka DN 1400 DEMO",
         "category": "Uszczelki",
-        "price": 190,
+        "price": 14,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "Y-U-GZ-U-15-BU",
-        "name": "USZCZELKA DO RUR WITROS DN 1500",
+        "name": "Uszczelka DN 1500 DEMO",
         "category": "Uszczelki",
-        "price": 205,
+        "price": 15,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "Y-U-GZ-U-16-BU",
-        "name": "USZCZELKA DO RUR WITROS DN 1600",
+        "name": "Uszczelka DN 1600 DEMO",
         "category": "Uszczelki",
-        "price": 205,
+        "price": 16,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "Y-U-GZ-U-18-BU",
-        "name": "USZCZELKA DO RUR WITROS DN 1800",
+        "name": "Uszczelka DN 1800 DEMO",
         "category": "Uszczelki",
-        "price": 210,
+        "price": 18,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "Y-U-GZ-U-2000",
-        "name": "USZCZELKI DO RUR WITROS DN 2000",
+        "name": "Uszczelka DN 2000 DEMO",
         "category": "Uszczelki",
-        "price": 225,
+        "price": 20,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "Y-U-GZ-U-2200",
-        "name": "USZCZELKI DO RUR WITROS DN 2200",
+        "name": "Uszczelka DN 2200 DEMO",
         "category": "Uszczelki",
-        "price": 225,
+        "price": 22,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-0300",
-        "name": "Zabezpieczenie transportu rura DN300",
+        "name": "Zabezpieczenie transportu DN300 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 30,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-0400",
-        "name": "Zabezpieczenie transportu rura DN400",
+        "name": "Zabezpieczenie transportu DN400 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 40,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-0500",
-        "name": "Zabezpieczenie transportu rura DN500",
+        "name": "Zabezpieczenie transportu DN500 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 50,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-0600",
-        "name": "Zabezpieczenie transportu rura DN600",
+        "name": "Zabezpieczenie transportu DN600 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 60,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-0800",
-        "name": "Zabezpieczenie transportu rura DN800",
+        "name": "Zabezpieczenie transportu DN800 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 80,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-1000",
-        "name": "Zabezpieczenie transportu rura DN1000",
+        "name": "Zabezpieczenie transportu DN1000 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 100,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-1200",
-        "name": "Zabezpieczenie transportu rura DN1200",
+        "name": "Zabezpieczenie transportu DN1200 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 120,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-1400",
-        "name": "Zabezpieczenie transportu rura DN1400",
+        "name": "Zabezpieczenie transportu DN1400 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 140,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-1500",
-        "name": "Zabezpieczenie transportu rura DN1500",
+        "name": "Zabezpieczenie transportu DN1500 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 150,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-1600",
-        "name": "Zabezpieczenie transportu rura DN1600",
+        "name": "Zabezpieczenie transportu DN1600 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 160,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-1800",
-        "name": "Zabezpieczenie transportu rura DN1800",
+        "name": "Zabezpieczenie transportu DN1800 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 180,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-2000",
-        "name": "Zabezpieczenie transportu rura DN2000",
+        "name": "Zabezpieczenie transportu DN2000 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 200,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
         "area": null
     },
     {
         "id": "ZT-2200",
-        "name": "Zabezpieczenie transportu rura DN2200",
+        "name": "Zabezpieczenie transportu DN2200 DEMO",
         "category": "Zabezpieczenie transportu",
-        "price": 220,
+        "price": 5,
         "transport": null,
-        "weight": null,
+        "weight": 0,
+        "area": null
+    },
+    {
+        "id": "ZT-2400",
+        "name": "Zabezpieczenie transportu DN2400 DEMO",
+        "category": "Zabezpieczenie transportu",
+        "price": 5,
+        "transport": null,
+        "weight": 0,
+        "area": null
+    },
+    {
+        "id": "ZT-2500",
+        "name": "Zabezpieczenie transportu DN2500 DEMO",
+        "category": "Zabezpieczenie transportu",
+        "price": 5,
+        "transport": null,
+        "weight": 0,
+        "area": null
+    },
+    {
+        "id": "ZT-2600",
+        "name": "Zabezpieczenie transportu DN2600 DEMO",
+        "category": "Zabezpieczenie transportu",
+        "price": 5,
+        "transport": null,
+        "weight": 0,
         "area": null
     }
 ]

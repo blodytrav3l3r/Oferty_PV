@@ -2,15 +2,19 @@
 
 Nowe instalacje S.O.K. na Windows i Linux używają wersjonowanego pakietu
 [`data/pricelists/active-pricelists.json`](../../data/pricelists/active-pricelists.json).
-Plik zawiera po jednej zatwierdzonej aktywnej wersji cennika rur, studni i PRECO,
-ich pozycje i konieczne aktywne override'y. Nie zawiera ofert, klientów,
+Publiczne repozytorium zawiera przykładowe dane dla rur, studni, PRECO i środka
+poślizgowego. Przykład zachowuje strukturę wymaganą przez instalator i kalkulatory,
+ale nie jest cennikiem do wyceny handlowej. Klient musi zastąpić ceny oraz dane
+produktów własnym zatwierdzonym pakietem przed użyciem komercyjnym.
+Plik zawiera po jednej wersji każdego typu, ich pozycje i konieczne aktywne
+override'y. Nie zawiera ofert, klientów,
 użytkowników ani historii wersji.
 
 Instalatory budują obraz, uruchamiają migracje PostgreSQL i seed, walidują
 pakiet oraz jego SHA-256 przez `scripts/import-active-pricelists.ts`, importują
 cenniki do pustego zakresu i dopiero potem uruchamiają aplikację. Importer
 sprawdza liczniki, statusy, kompletność tabel oraz hash każdej wersji i całości.
-Pakiet jest jedynym źródłem cen dla świeżej instalacji.
+Pakiet jest jedynym źródłem przykładowych cen dla świeżej instalacji.
 
 ## Weryfikacja pakietu
 

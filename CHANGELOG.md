@@ -976,7 +976,7 @@ Wszystkie znaczące zmiany w tym projekcie są dokumentowane w tym pliku.
 ### Bug Fixes
 
 - **studnie:** wydruki zlecenia i etykiety wykonane z edytora doliczają się do liczników „Wydruki” w kartotece zleceń (ten sam endpoint co wydruki z listy, po potwierdzeniu [Drukuj])
-- **studnie:** numer studni klienta i numer zlecenia P.V. na etykiecie opraw są widoczne — dopasowanie fontu do komórki przeniesione do `silentPrint` (inline skrypt szablonu blokował CSP w iframe wydruku)
+- **studnie:** numer studni klienta i numer zlecenia producenta na etykiecie opraw są widoczne — dopasowanie fontu do komórki przeniesione do `silentPrint` (inline skrypt szablonu blokował CSP w iframe wydruku)
 
 ---
 

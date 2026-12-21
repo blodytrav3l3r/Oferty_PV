@@ -4,6 +4,11 @@ Ten katalog dokumentuje pakiety systemowe (poza npm) obecne w obrazach
 dostarczanych z S.O.K. Nie zawiera tekstów licencji — te są w obrazach albo
 w `public/licenses/` — tylko inwentarze i sposób ich pozyskania.
 
+Inwentarz obrazu aplikacji opisany niżej pochodzi z poprzedniego digestu i nie
+odpowiada obecnemu `Dockerfile`. Repozytorium publiczne udostępnia źródła do
+samodzielnego budowania. Jeżeli sprzedawca przekazuje gotowy obraz, musi przed
+dystrybucją odtworzyć inwentarz i noty dla dokładnego obrazu klienta.
+
 ## Zakres i źródła danych
 
 | Obraz                | Rola                                   | Wersja systemu          | Digest                                                                    | Inwentarz                                                                               |
@@ -11,8 +16,9 @@ w `public/licenses/` — tylko inwentarze i sposób ich pozyskania.
 | `sok-app:latest`     | obraz aplikacji (build z `Dockerfile`) | Debian 12.15 (bookworm) | `sha256:a0dd004e3f0e04b5524c81f9c16faa66eb2674f2163fc627d6163086235b86ce` | [`dpkg-inventory-app-image.txt`](dpkg-inventory-app-image.txt) — 229 pakietów           |
 | `postgres:18-alpine` | baza danych (Compose)                  | Alpine 3.24.4           | `sha256:b6972e1115a4ff8eba5d7f7d19184926d1e16d7d1136ae1e1a7ebf286da0f015` | [`apk-inventory-postgres.txt`](apk-inventory-postgres.txt) — 53 pakiety, format `pakiet | wersja | licencja` |
 
-Obraz aplikacji bazuje na `node:22-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee`
-(Debian 12.15) i dodaje biblioteki runtime oraz `postgresql-client-18` z repo
+Historycznie zindeksowany obraz aplikacji bazował na
+`node:22-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee`
+(Debian 12.15) i dodawał biblioteki runtime oraz `postgresql-client-18` z repo
 PGDG (zainstalowana wersja klienta: 18.6). Digesty obrazów są przypięte
 w `Dockerfile`, `docker-compose.yml` i `docker-compose.postgres-test.yml`, więc
 inwentarze odpowiadają dokładnie tym wersjom. Po podniesieniu digestu inwentarz

@@ -86,7 +86,7 @@ Po udanej instalacji używaj `start-docker.bat`, aby uruchomić istniejące kont
 
 Instalator tworzy lokalne sekrety i ogranicza ACL pliku `.env`. Pierwsze hasło administratora otworzy w Notatniku w pliku `data/install-admin-password.txt`; zmień je po pierwszym logowaniu. Instalator nie kasuje istniejących wolumenów. Jeśli Windows musi włączyć WSL 2, pojawi się prośba UAC i może być potrzebny restart. Docker Desktop wymaga akceptacji warunków przy pierwszym uruchomieniu; komercyjne użycie w większych organizacjach może wymagać płatnej subskrypcji.
 
-Instalator automatycznie waliduje i importuje trzy zatwierdzone aktywne cenniki z `data/pricelists/active-pricelists.json` po migracjach PostgreSQL i przed uruchomieniem serwera. Nie wymaga starego komputera, eksportu ani ręcznego wskazywania pliku. Pakiet zawiera 1023 pozycje i sumę SHA-256 weryfikowaną przez importer.
+Instalator automatycznie waliduje i importuje przykładowe dane cennikowe z `data/pricelists/active-pricelists.json` po migracjach PostgreSQL i przed uruchomieniem serwera. Publiczne repozytorium zawiera wyłącznie przykładowe ceny dla czterech wersji danych. Przed użyciem handlowym klient musi wprowadzić własne, zatwierdzone ceny.
 
 `install.bat` pozostaje instalatorem developerskim z zależnościami Node.js; nie służy do nowego komputera bez przygotowanej bazy. Jeśli poprzednia instalacja została przerwana po utworzeniu wolumenu, wznowienie wymaga `install-new-pc.bat -ResumeExistingVolume`, potwierdzenia `RESUME` oraz osobnej zgody `MIGRATE AND SEED` na migracje i seed w istniejącej bazie.
 
@@ -100,7 +100,7 @@ Docker Engine i PostgreSQL są używane na licencjach open source bez opłaty za
 
 1. Przygotuj pełny folder S.O.K. na serwerze; pakiet aktywnych cenników jest dołączony do `data/pricelists/`.
 2. Uruchom instalację jako administrator: `sudo bash install-linux-server.sh`.
-3. Instalator automatycznie zweryfikuje checksum pakietu, zaimportuje trzy aktywne cenniki do PostgreSQL i uruchomi S.O.K. po kontroli gotowości.
+3. Instalator automatycznie zweryfikuje sumę pakietu, zaimportuje przykładowe dane do PostgreSQL i uruchomi S.O.K. po kontroli gotowości.
 4. Przy nowej konfiguracji `.env` pierwsze hasło administratora znajdziesz w `~/.config/sok/install-admin-password.txt`; zmień je po pierwszym logowaniu. Przy zachowanym `.env` instalator nie zgaduje bieżącego hasła — użyj istniejących danych logowania.
 5. S.O.K. będzie nasłuchiwał lokalnie na serwerze pod `http://127.0.0.1:3000`. Aby użytkownicy firmowi mogli łączyć się z innych komputerów, skonfiguruj reverse proxy HTTPS i firmowy DNS zgodnie z [instrukcją HTTPS](docs/DEPLOY_HTTPS_IT.md). Nie otwieraj portu PostgreSQL ani socketu Dockera. Nie instaluj operatorów S.O.K. do grupy `docker` — dostęp do niej daje uprawnienia równoważne administratorowi.
 
@@ -259,7 +259,7 @@ pracowników skonfiguruj przez reverse proxy HTTPS.
 
 ### Przenoszenie aktywnych cenników
 
-Przy przejściu ze starszej instalacji zachowuj wyłącznie aktualnie aktywne cenniki rur, studni i PRECO. Oferty, klienci, użytkownicy, sesje, zamówienia, logi, drafty i historia wersji nie są przenoszone. Pełny backup starej bazy nie jest formatem migracji PostgreSQL.
+Przy przejściu ze starszej instalacji zachowuj wyłącznie aktualne wersje cenników rur, studni, PRECO i środka poślizgowego. Oferty, klienci, użytkownicy, sesje, zamówienia, logi, drafty i historia wersji nie są przenoszone. Pełny backup starej bazy nie jest formatem migracji PostgreSQL.
 
 Instalatory Windows i Linux walidują checksum pakietu aktywnych cenników i importują go po migracjach oraz seedzie, a przed pierwszym startem serwera. Szczegóły formatu, liczników i kolejności opisuje [pakiet aktywnych cenników](docs/cutover/active-pricelists.md).
 
@@ -279,7 +279,7 @@ Aplikacja używa wersjonowanych migracji PostgreSQL. Dla istniejącego hosta Lin
 | `DEFAULT_ADMIN_PASSWORD`              | Hasło administratora (przy pierwszym uruchomieniu)                                                                | —                                                           | **Tak**         |
 | `DATABASE_URL`                        | Jawny URL roli runtime PostgreSQL 18; wymagany przez runtime i CLI                                                | `postgresql://user:secret@localhost:5432/sok?schema=public` | **Tak**         |
 | `MIGRATION_DATABASE_URL`              | Połączenie PostgreSQL roli migratora; tylko migracje i kontrolowane granty                                        | Chroniony lokalny `.env` lub inne źródło sekretów           | **Tak**         |
-| `BACKUP_DATABASE_URL`                 | Połączenie PostgreSQL roli backupu z prawami odczytu                                                              | Chroniony lokalny `.env` lub inne źródło sekretów           | **Tak**         |
+| `BACKUP_DATABASE_URL`                 | Opcjonalne połączenie PostgreSQL roli backupu; brak wyłącza automatyczne kopie                                    | Puste lub chroniony lokalny `.env`                          | Nie             |
 | `ID_PZK_ALLOCATOR_DATABASE_URL`       | Osobna lokalna baza sekwencji ID_PZK, rola runtime `sok_app`                                                      | Chroniony lokalny `.env`                                    | **Tak**         |
 | `ID_PZK_ALLOCATOR_ADMIN_DATABASE_URL` | Bootstrap i weryfikacja bazy ID_PZK; nie przekazuj do procesu aplikacji                                           | Chroniony lokalny `.env`                                    | **Tak**         |
 | `POSTGRES_DB`                         | Nazwa bazy w Docker Compose                                                                                       | `sok`                                                       | Tak dla Compose |
@@ -532,13 +532,13 @@ Kolumna „Warstwa": L1 to plik uruchamiany przez użytkownika (banner, pytania,
 
 ### Backup i przenoszenie bazy
 
-| Komenda                         | Opis                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------- |
-| `npm run backup`                | Wykonaj backup PostgreSQL w formacie custom `pg_dump` (`.dump`)                  |
-| `npm run backup:check`          | Sprawdź świeżość ostatniego backupu (exit 1 = brak lub > 26 h)                   |
-| `npm run restore <plik.dump>`   | Restore PostgreSQL; ustaw `RESTORE_DB_URL` w env, nie przekazuj URL/hasła w argv |
-| `npm run backup:install-cron`   | Zainstaluj cron backupu (Windows)                                                |
-| `npm run backup:uninstall-cron` | Odinstaluj cron backupu (Windows)                                                |
+| Komenda                         | Opis                                                                                                             |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `npm run backup`                | Wykonaj backup PostgreSQL w formacie custom `pg_dump` (`.dump`)                                                  |
+| `npm run backup:check`          | Sprawdź świeżość kopii (exit 1 przy braku/starości, jeśli skonfigurowano; bez konfiguracji raportuje `disabled`) |
+| `npm run restore <plik.dump>`   | Restore PostgreSQL; ustaw `RESTORE_DB_URL` w env, nie przekazuj URL/hasła w argv                                 |
+| `npm run backup:install-cron`   | Zainstaluj cron backupu (Windows)                                                                                |
+| `npm run backup:uninstall-cron` | Odinstaluj cron backupu (Windows)                                                                                |
 
 ### Wersjonowanie
 

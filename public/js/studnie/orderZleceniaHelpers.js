@@ -23,10 +23,8 @@ function parseWysokoscGlebokosc(productName) {
     return { wysokosc: 0, glebokosc: 0 };
 }
 
-function getStudniaDIN(dn) {
-    if ([1000, 1200].includes(dn)) return 'AT/2009-03-1733';
-    if ([1500, 2000, 2500].includes(dn)) return 'PN-EN 1917:2004';
-    return 'AT/2009-03-1733';
+function getStudniaDIN(_dn) {
+    return '';
 }
 
 function calcStopnieExecution(angle) {

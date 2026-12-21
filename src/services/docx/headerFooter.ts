@@ -2,6 +2,7 @@ import { Paragraph, TextRun, Header, Footer, PageNumber, ImageRun, AlignmentType
 import { DOCX_COLORS } from './colors';
 import { FONT, COLOR_GRAY_HEADER } from './constants';
 import { loadImageData } from './helpers';
+import { documentProfile } from './profile';
 
 // ─── Nagłówek / Stopka z obrazkami ─────────────────────────────────
 
@@ -14,7 +15,7 @@ export function buildImageHeader(): Header {
                 new Paragraph({
                     children: [
                         new TextRun({
-                            text: 'P.V. PREFABET KLUCZBORK S.A.',
+                            text: documentProfile.company,
                             bold: true,
                             size: 28,
                             font: FONT,

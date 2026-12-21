@@ -33,6 +33,8 @@ data/pricelists/**
 
 # Keep local configuration and generated files out of allowed trees.
 **/.env*
+**/.customer-private/
+**/deliverables/
 **/.claude/
 **/.codex/
 **/.agents/

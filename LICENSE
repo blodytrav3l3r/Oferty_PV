@@ -16,10 +16,15 @@ Niniejsze oprogramowanie (zwane dalej "Oprogramowaniem") jest udostępniane na p
 
 Na podstawie niniejszej licencji wolno:
 - Przeglądać, analizować i studiować kod źródłowy
+- Korzystać z publicznego repozytorium i tworzyć fork wyłącznie w zakresie dozwolonym przez warunki GitHub; samo udostępnienie kodu w GitHub nie udziela licencji komercyjnej poza usługą GitHub
 - Instalować i uruchamiać Oprogramowanie na własne potrzeby, w tym w działalności gospodarczej, po uzyskaniu ważnej licencji komercyjnej od Uprawnionego
 - Tworzyć kopie zapasowe Oprogramowania
 
-Uprawniony zachowuje prawo do używania, modyfikowania, oferowania, sprzedaży i licencjonowania Oprogramowania. Uprawnieni dystrybutorzy mogą udostępniać kopie i udzielać licencji klientom w imieniu Uprawnionego. Klient może korzystać z Oprogramowania komercyjnie w zakresie określonym w zakupionej licencji. Dalsza sprzedaż, sublicencjonowanie lub publiczna redystrybucja przez klienta wymagają odrębnej pisemnej zgody Uprawnionego.
+Po zawarciu odrębnej umowy komercyjnej klient może otrzymać kod źródłowy oraz prawo do jego zwielokrotnienia w zakresie potrzebnym do budowania, instalacji, uruchomienia i utrzymania własnej instancji Oprogramowania na własnej infrastrukturze. Umowa określa, czy klient może modyfikować kod i powierzyć jego obsługę wykonawcy. Nie udziela ona prawa do publicznego rozpowszechniania, dalszej sprzedaży ani sublicencjonowania Oprogramowania, chyba że umowa stanowi inaczej. Umowa komercyjna ma pierwszeństwo przed niniejszą licencją w zakresie przyznanych w niej praw.
+
+Uprawniony zachowuje prawo do używania, modyfikowania, oferowania, sprzedaży i licencjonowania Oprogramowania. Uprawnieni dystrybutorzy mogą udostępniać kopie i udzielać licencji klientom w imieniu Uprawnionego.
+
+Niniejsza licencja nie ogranicza uprawnień, których nie można wyłączyć umową, w szczególności wynikających z art. 75 ust. 2–3 ustawy o prawie autorskim i prawach pokrewnych.
 
 ## 3. Ograniczenia — wymagana zgoda Uprawnionego
 
@@ -55,10 +60,15 @@ This software (the "Software") is made available under the following terms. Usin
 
 Under this license, you may:
 - View, analyze, and study the source code
+- Access the public repository and create a fork only as permitted by GitHub's terms; publication on GitHub alone does not grant a commercial license outside GitHub
 - Install and run the Software for your own purposes, including business use, under a valid commercial license from the Rights Holder
 - Create backup copies of the Software
 
-The Rights Holder retains the right to use, modify, offer, sell, and license the Software. Authorized distributors may provide copies and grant customer licenses on behalf of the Rights Holder. A customer may use the Software commercially within the scope of the purchased license. Further sale, sublicensing, or public redistribution by a customer requires separate written permission from the Rights Holder.
+After entering into a separate commercial agreement, a customer may receive the source code and reproduce it as needed to build, install, run, and maintain the customer's own instance of the Software on the customer's infrastructure. The agreement states whether the customer may modify the code and engage a contractor to maintain it. It does not grant a right to publicly distribute, resell, or sublicense the Software unless the agreement says otherwise. The commercial agreement takes precedence over this license for the rights it grants.
+
+The Rights Holder retains the right to use, modify, offer, sell, and license the Software. Authorized distributors may provide copies and grant customer licenses on behalf of the Rights Holder.
+
+This license does not restrict rights that cannot be excluded by contract, including those under Article 75(2)–(3) of the Polish Copyright and Related Rights Act.
 
 ## 3. Restrictions — Rights Holder's consent required
 
