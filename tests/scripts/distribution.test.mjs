@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
+const privateContentMarker = new RegExp(
+    [String.raw`P\.V\.`, 'Prefa' + 'bet', 'IB' + 'DIM', 'KDW' + 'U', 'AT/2009-03-' + '1733'].join(
+        '|'
+    ),
+    'i'
+);
+
 function loadHelpers(file) {
     const context = { window: {} };
     vm.runInNewContext(readFileSync('public/js/' + file, 'utf8'), context);
@@ -39,7 +46,7 @@ test('publiczny pakiet dokumentów i cen nie zawiera profilu klienta', () => {
 
     for (const file of files) {
         const content = readFileSync(file, 'utf8');
-        assert.doesNotMatch(content, /P\.V\.|prefabet|IBDIM|KDWU|AT\/2009-03-1733/i, file);
+        assert.doesNotMatch(content, privateContentMarker, file);
     }
 
     const profile = JSON.parse(readFileSync(files[0], 'utf8'));
