@@ -1,3 +1,24 @@
+// Zachowaj wybór ze starszej karty tylko na czas jej edycji.
+const _setKartaProfileChoice = (id, savedValue) => {
+    const select = document.getElementById(id);
+    if (!select) return;
+    select.querySelector?.('option[data-saved-choice]')?.remove();
+    const selected = select.querySelector?.('option[selected]');
+    const value = savedValue || selected?.value || select.options?.[0]?.value || '';
+    if (
+        value &&
+        select.options &&
+        !Array.from(select.options).some((item) => item.value === value)
+    ) {
+        const option = document.createElement('option');
+        option.textContent = value;
+        option.value = value;
+        option.dataset.savedChoice = 'true';
+        select.append(option);
+    }
+    select.value = value;
+};
+
 function _resetKartaBudowyForm() {
     const fields = [
         'step4-email-faktura',
@@ -28,10 +49,11 @@ function _resetKartaBudowyForm() {
         if (el) el.value = '';
     });
 
+    _setKartaProfileChoice('step4-rodzaj-transportu');
+    _setKartaProfileChoice('step4-przejscia-szczelne');
     const textDefaults = {
         'step4-warunki-platnosci': 'przelew',
         'step4-zabezpieczenie-transportu': 'Nie dotyczy',
-        'step4-rodzaj-transportu': 'Transport P.V.',
         'step4-wlasciwosci-betonu': 'C40/50',
         'step4-rodzaj-stopni': 'Nie dotyczy',
         'step4-rodzaj-studni': 'Nie dotyczy',
@@ -44,7 +66,6 @@ function _resetKartaBudowyForm() {
         'step4-slepa-kineta': 'Nie dotyczy',
         'step4-redukcja-kinety': 'Nie dotyczy',
         'step4-przejscia-tulejowe': 'Nie dotyczy',
-        'step4-przejscia-szczelne': 'Nie dotyczy',
         'step4-przejscia-zamowione': 'Nie dotyczy',
         'step4-pozostale-wlasciwosci': ''
     };
@@ -457,7 +478,6 @@ function _applyExistingKartaBudowyData(existingData, primaryOfferNumber) {
         'slepaKinetaUwagi',
         'redukcjaKinety',
         'przejsciaTulejowe',
-        'przejsciaSzczelne',
         'wlasciwosciBetonu',
         'pozostaleWlasciwosci',
         'przejsciaZamowione',
@@ -471,11 +491,12 @@ function _applyExistingKartaBudowyData(existingData, primaryOfferNumber) {
     });
 
     window.ClientContacts.kartaBudowy.restore(existingData);
+    _setKartaProfileChoice('step4-rodzaj-transportu', existingData.rodzajTransportu);
+    _setKartaProfileChoice('step4-przejscia-szczelne', existingData.przejsciaSzczelne);
 
     const selectMappings = [
         { field: 'warunkiPlatnosci', id: 'step4-warunki-platnosci' },
         { field: 'zabezpieczenieTransportu', id: 'step4-zabezpieczenie-transportu' },
-        { field: 'rodzajTransportu', id: 'step4-rodzaj-transportu' },
         { field: 'rodzajStudni', id: 'step4-rodzaj-studni' }
     ];
     selectMappings.forEach(({ field, id }) => {
@@ -783,7 +804,9 @@ function applyCopiedKartaBudowyData(sourceData) {
     setValue('step4-wyliczony-transport', sourceData.wyliczonyTransport || '');
     window.ClientContacts.kartaBudowy.restore(sourceData);
     setSelect('step4-zabezpieczenie-transportu', sourceData.zabezpieczenieTransportu);
-    setSelect('step4-rodzaj-transportu', sourceData.rodzajTransportu);
+    if (sourceData.rodzajTransportu) {
+        _setKartaProfileChoice('step4-rodzaj-transportu', sourceData.rodzajTransportu);
+    }
     setSelect('step4-rodzaj-stopni', sourceData.rodzajStopni);
     setValue('step4-rodzaj-stopni-inne', sourceData.rodzajStopniInne || '');
     setSelect('step4-rodzaj-studni', sourceData.rodzajStudni);
@@ -799,7 +822,9 @@ function applyCopiedKartaBudowyData(sourceData) {
     setValue('step4-slepa-kineta-uwagi', sourceData.slepaKinetaUwagi || '');
     setSelect('step4-redukcja-kinety', sourceData.redukcjaKinety);
     setSelect('step4-przejscia-tulejowe', sourceData.przejsciaTulejowe);
-    setSelect('step4-przejscia-szczelne', sourceData.przejsciaSzczelne);
+    if (sourceData.przejsciaSzczelne) {
+        _setKartaProfileChoice('step4-przejscia-szczelne', sourceData.przejsciaSzczelne);
+    }
     setSelect('step4-wlasciwosci-betonu', sourceData.wlasciwosciBetonu);
     setValue('step4-pozostale-wlasciwosci', sourceData.pozostaleWlasciwosci || '');
     setSelect('step4-przejscia-zamowione', sourceData.przejsciaZamowione);
@@ -867,7 +892,7 @@ function collectKartaBudowyDataStep4() {
         document.getElementById('step4-zabezpieczenie-transportu')?.value || 'Nie dotyczy'
     ).trim();
     const rodzajTransportu = (
-        document.getElementById('step4-rodzaj-transportu')?.value || 'Transport P.V.'
+        document.getElementById('step4-rodzaj-transportu')?.value || ''
     ).trim();
     const rodzajStopni = (
         document.getElementById('step4-rodzaj-stopni')?.value || 'Nie dotyczy'
