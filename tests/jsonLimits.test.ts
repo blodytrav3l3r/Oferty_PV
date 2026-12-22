@@ -142,7 +142,7 @@ describe('P1.3 limity JSON per-route', () => {
     it('mała trasa działa normalnie dla zwykłego payloadu', async () => {
         const res = await request(app).get('/api/settings/year-letter');
         expect(res.statusCode).toBe(200);
-        expect(res.body).toHaveProperty('letter', '');
+        expect(res.body).toHaveProperty('letter', 'A');
     });
 
     it('duży legalny payload oferty rur (~1,4mb) przechodzi limit 50mb', async () => {

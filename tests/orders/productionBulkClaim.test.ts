@@ -479,6 +479,26 @@ beforeEach(() => {
 });
 
 describe('POST /claim-production-numbers/:userId', () => {
+    test('new-year production claim uses the next configured year letter', async () => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-12-31T23:30:00.000Z'));
+        store.settings = { year_letter_2026: 'N' };
+
+        try {
+            const app = createApp();
+            const res = await request(app)
+                .post('/api/orders-studnie/claim-production-number/u1')
+                .send({});
+
+            expect(res.status).toBe(200);
+            expect(res.body.number).toBe('O/00001/27');
+            expect(res.body.yearLetter).toBe('O');
+            expect(store.claims[0].year).toBe(2027);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     test('claim 5 → sekwencyjne numery z zakresu bez dziur', async () => {
         const app = createApp();
         const res = await request(app)

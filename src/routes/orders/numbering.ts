@@ -13,6 +13,7 @@ import { logger } from '../../utils/logger';
 import { HOT_TX_OPTS } from '../../utils/hotTx';
 import { formatProductionNumber } from '../../utils/productionNumber';
 import { getNumberingYear } from '../../utils/numberingYear';
+import { getYearLetter } from '../../services/yearLetter';
 
 const router = express.Router();
 
@@ -107,9 +108,7 @@ router.get('/recycled', requireAuth, async (_req, res) => {
     try {
         const year = getNumberingYear();
         const yearShort = String(year).slice(-2);
-        const letterKey = 'year_letter_' + year;
-        const letterRow = await prisma.settings.findUnique({ where: { key: letterKey } });
-        const yearLetter = letterRow ? letterRow.value : '?';
+        const yearLetter = await getYearLetter(year);
         const rows = await prisma.recycled_production_numbers_global.findMany({
             where: { year },
             orderBy: { seqNumber: 'asc' }
@@ -267,11 +266,7 @@ router.post('/claim-production-number/:userId', requireAuth, WRITE_LIMITER, asyn
         if (!user) return res.status(404).json({ error: 'Użytkownik nie znaleziony' });
 
         // Pobierz literę roku
-        const letterKey = 'year_letter_' + year;
-        const letterRow = await prisma.settings.findUnique({
-            where: { key: letterKey }
-        });
-        const yearLetter = letterRow?.value || '?';
+        const yearLetter = await getYearLetter(year);
 
         // P0-B: atomowy claim najniższych wolnych numerów z zakresu opiekuna.
         const [nextNumber] = await claimProductionSeqs(userId, year, 1);
@@ -380,11 +375,7 @@ router.post('/claim-production-numbers/:userId', requireAuth, WRITE_LIMITER, asy
             return res.status(404).json(notFound);
         }
 
-        const letterKey = 'year_letter_' + year;
-        const letterRow = await prisma.settings.findUnique({
-            where: { key: letterKey }
-        });
-        const yearLetter = letterRow?.value || '?';
+        const yearLetter = await getYearLetter(year);
 
         const seqs = await claimProductionSeqs(userId, year, count);
         const numbers = seqs.map((seq) => formatProductionNumber(yearLetter, seq, year));

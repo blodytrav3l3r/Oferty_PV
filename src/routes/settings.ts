@@ -8,6 +8,8 @@ import {
     DEFAULT_MAGAZYN_CODES
 } from '../validators/offerSchemas';
 import { logger } from '../utils/logger';
+import { getNumberingYear } from '../utils/numberingYear';
+import { getYearLetter } from '../services/yearLetter';
 
 const router = express.Router();
 
@@ -15,12 +17,9 @@ const router = express.Router();
 
 router.get('/year-letter', requireAuth, async (_req, res) => {
     try {
-        const year = new Date().getFullYear();
-        const key = 'year_letter_' + year;
-        const row = await prisma.settings.findUnique({
-            where: { key }
-        });
-        res.json({ letter: row ? row.value : '', year });
+        const year = getNumberingYear();
+        const letter = await getYearLetter(year);
+        res.json({ letter, year });
     } catch (e: unknown) {
         const message = e instanceof Error ? e.message : 'Unknown error';
         logger.error('Settings', 'Błąd serwera', message);
@@ -37,7 +36,7 @@ router.put(
         try {
             const { letter } = req.body;
 
-            const year = new Date().getFullYear();
+            const year = getNumberingYear();
             const key = 'year_letter_' + year;
 
             await prisma.settings.upsert({
